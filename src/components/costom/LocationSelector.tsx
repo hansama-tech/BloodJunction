@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, MapPin } from "lucide-react";
+import { Loader2, MapPin, Navigation } from "lucide-react";
+import { toast } from "@/components/ui/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 
 interface LocationData {
     fullAddress: string;
@@ -32,11 +34,12 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
     const [results, setResults] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
     const [isOpen, setIsOpen] = useState(false);
+    const [locating, setLocating] = useState(false);
 
     useEffect(() => {
         // Debounce search
         const delayDebounceFn = setTimeout(async () => {
-            if (query.length > 2 && isOpen) {
+            if (query.length > 2 && isOpen && !locating) {
                 setLoading(true);
                 try {
                     if (LOCATION_PROVIDER === "mapbox") {
@@ -70,7 +73,7 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
         }, 500);
 
         return () => clearTimeout(delayDebounceFn);
-    }, [query, isOpen]);
+    }, [query, isOpen, locating]);
 
     const handleSelect = (feature: any) => {
         setIsOpen(false);
@@ -129,6 +132,95 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
         }
     };
 
+    const handleCurrentLocation = () => {
+        if (!navigator.geolocation) {
+            toast({
+                title: "Geolocation not supported",
+                description: "Your browser does not support location services.",
+                variant: "destructive"
+            });
+            return;
+        }
+
+        setLocating(true);
+        navigator.geolocation.getCurrentPosition(
+            async (position) => {
+                const { latitude, longitude } = position.coords;
+                try {
+                    // Reverse Geocoding using Nominatim
+                    const response = await fetch(
+                        `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json&addressdetails=1`,
+                        {
+                            headers: {
+                                "User-Agent": "BloodBankApp/1.0 (admin@example.com)"
+                            }
+                        }
+                    );
+                    const data = await response.json();
+
+                    if (data) {
+                        const address = data.address || {};
+                        const city = address.city || address.town || address.village || address.suburb || address.municipality || "";
+                        const district = address.state_district || address.county || "";
+                        const state = address.state || "";
+                        const pincode = address.postcode || "";
+                        const village = address.suburb || address.neighbourhood || data.name || "";
+
+                        setQuery(data.display_name);
+                        onLocationSelect({
+                            fullAddress: data.display_name,
+                            city: city || district,
+                            state,
+                            district,
+                            pincode,
+                            village,
+                            coordinates: [longitude, latitude]
+                        });
+
+                        toast({
+                            title: "Location detected",
+                            description: `Found: ${city || district}`,
+                        });
+                    }
+                } catch (error) {
+                    console.error("Reverse geocoding error:", error);
+                    toast({
+                        title: "Error",
+                        description: "Could not fetch address details for your location.",
+                        variant: "destructive"
+                    });
+                } finally {
+                    setLocating(false);
+                }
+            },
+            (error) => {
+                console.error("Geolocation error:", error);
+                let msg = "Could not access your location.";
+                if (error.code === 1) {
+                    msg = "Location access denied. Please click the lock icon in the address bar to enable.";
+                    toast({
+                        title: "Location Error",
+                        description: msg,
+                        variant: "destructive",
+                        action: (
+                            <ToastAction altText="Refresh page" onClick={() => window.location.reload()}>
+                                Refresh Page
+                            </ToastAction>
+                        ),
+                    });
+                } else {
+                    toast({
+                        title: "Location Error",
+                        description: msg,
+                        variant: "destructive"
+                    });
+                }
+                setLocating(false);
+            },
+            { enableHighAccuracy: true, timeout: 10000 }
+        );
+    };
+
     return (
         <div className="relative w-full">
             <div className="relative">
@@ -142,24 +234,44 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
                     }}
                     onFocus={() => setIsOpen(true)}
                     placeholder={placeholder}
-                    className="pl-10 h-12 text-md shadow-sm border-gray-200 focus-visible:ring-primary w-full"
+                    className="pl-10 pr-12 h-12 text-md shadow-sm border-gray-200 focus-visible:ring-primary w-full"
                 />
-                {loading && (
-                    <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-primary w-5 h-5" />
-                )}
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                    {loading || locating ? (
+                        <Loader2 className="animate-spin text-primary w-5 h-5" />
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={handleCurrentLocation}
+                            className="p-1.5 hover:bg-red-50 text-gray-400 hover:text-primary rounded-lg transition-colors group relative"
+                            title="Use my current location"
+                        >
+                            <Navigation size={18} />
+                            <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 bg-gray-900 text-white text-[10px] font-bold rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
+                                Detect My Location
+                            </span>
+                        </button>
+                    )}
+                </div>
             </div>
 
             {/* Dropdown Results */}
-            {isOpen && results.length > 0 && (
+            {isOpen && results.length > 0 && !locating && (
                 <div className="absolute z-50 w-full mt-1 bg-white rounded-lg shadow-lg border border-gray-100 max-h-60 overflow-y-auto">
-                    {results.map((feature) => (
+                    {results.map((feature, idx) => (
                         <div
-                            key={feature.id}
+                            key={LOCATION_PROVIDER === "mapbox" ? feature.id : `osm-${idx}`}
                             onClick={() => handleSelect(feature)}
                             className="px-4 py-3 hover:bg-red-50 cursor-pointer border-b border-gray-50 last:border-0 flex flex-col gap-0.5"
                         >
-                            <span className="font-semibold text-gray-900">{LOCATION_PROVIDER === "mapbox" ? feature.text : (feature.name || feature.display_name.split(',')[0])}</span>
-                            <span className="text-sm text-gray-500 truncate">{LOCATION_PROVIDER === "mapbox" ? feature.place_name : feature.display_name}</span>
+                            <span className="font-semibold text-gray-900 text-left">
+                                {LOCATION_PROVIDER === "mapbox"
+                                    ? feature.text
+                                    : (feature.name || (feature.display_name ? feature.display_name.split(',')[0] : 'Unknown'))}
+                            </span>
+                            <span className="text-sm text-gray-500 truncate text-left">
+                                {LOCATION_PROVIDER === "mapbox" ? feature.place_name : feature.display_name}
+                            </span>
                         </div>
                     ))}
                 </div>
