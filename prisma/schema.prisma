@@ -1,0 +1,167 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String  @id @default(auto()) @map("_id") @db.ObjectId
+  fullName  String
+  email     String @unique
+  userName  String?
+  bloodType String?
+  password  String
+  passResToken String?
+
+  events   EventBlock[]
+  newses NewsBlock[]
+  blogs  BlogBlock[]
+  donors   BloodDonors[]
+  requests BloodRequest[]
+  bloodBanks BloodBank[] 
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model BloodDonors {
+  id               String   @id @default(auto()) @map("_id") @db.ObjectId
+  User             User?    @relation(fields: [userId], references: [id])
+  userId           String?   
+  fullName         String
+  email            String?
+  bloodGroup       String
+  gender           String
+  mobileNo         String
+  lastDonationDate String?
+  birthDate        String
+  weight           String
+  state            String
+  district         String
+  city             String
+  pincode          String
+  village          String
+  fullAddress      String?
+  latitude         Float?
+  longitude        Float?
+  smsAlert         String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model EventBlock {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  User        User?    @relation(fields: [userId], references: [id])
+  userId      String? 
+  title       String
+  address     String
+  mobileNo    String?
+  author      String?
+  email       String
+  date        String
+  time        String?
+  image       String?
+  description String
+  fullAddress String?
+  latitude    Float?
+  longitude   Float?
+  status      Status   @default(PENDING)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model NewsBlock {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  User        User?    @relation(fields: [userId], references: [id])
+  userId      String?  
+  title       String
+  author      String?
+  image       String?
+  email       String
+  description String
+  status      Status   @default(PENDING)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model BlogBlock {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  User        User?    @relation(fields: [userId], references: [id])
+  userId      String?  
+  title       String
+  author      String?
+  email       String
+  image       String?
+  description String
+  status      Status   @default(PENDING)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model BloodBank {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  User        User?    @relation(fields: [userId], references: [id])
+  userId      String?  
+  organization String
+  state        String
+  district     String
+  city         String
+  pincode      String
+  address      String
+  mobileNo     String
+  altMobileNo  String?
+  email        String?
+  website      String?
+  serviceTime  String?
+  image        String?
+  fullAddress  String?
+  latitude     Float?
+  longitude    Float?
+  status       Status   @default(PENDING)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model BloodRequest {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  User            User?    @relation(fields: [userId], references: [id])
+  userId          String? 
+  patientName     String
+  DoctorName      String
+  bloodGroup      String
+  state           String
+  district        String
+  city            String
+  pincode         String
+  hospitalAddress String
+  bloodQuantity   String
+  needDate        String
+  mobileNo        String
+  priorityType    String
+  email           String?
+  message         String?
+  fullAddress     String?
+  latitude        Float?
+  longitude       Float?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Contact {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  email     String
+  subject   String
+  message   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum Status {
+  PENDING
+  APPROVED
+  REJECTED
+}

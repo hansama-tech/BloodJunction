@@ -1,0 +1,136 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222.2 84% 4.9%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 84% 4.9%;
+
+    --primary: 346 87% 43%; /* Premium Ruby/Crimson Red */
+    --primary-foreground: 210 40% 98%;
+
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 346 87% 43%;
+
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 222.2 84% 4.9%;
+    --foreground: 210 40% 98%;
+
+    --card: 222.2 84% 4.9%;
+    --card-foreground: 210 40% 98%;
+
+    --popover: 222.2 84% 4.9%;
+    --popover-foreground: 210 40% 98%;
+
+    --primary: 346 87% 55%; 
+    --primary-foreground: 210 40% 98%;
+
+    --secondary: 217.2 32.6% 17.5%;
+    --secondary-foreground: 210 40% 98%;
+
+    --muted: 217.2 32.6% 17.5%;
+    --muted-foreground: 215 20.2% 65.1%;
+
+    --accent: 217.2 32.6% 17.5%;
+    --accent-foreground: 210 40% 98%;
+
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 217.2 32.6% 17.5%;
+    --input: 217.2 32.6% 17.5%;
+    --ring: 346 87% 55%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Base App Padding */
+.main_Page {
+  @apply px-4 sm:px-8 lg:px-24 py-12;
+}
+
+.ptf_page {
+  @apply px-4 sm:px-24 lg:px-72 py-8;
+}
+
+/* Modern Utilities replacing legacy CSS */
+.glass-panel {
+  @apply bg-white/80 backdrop-blur-md border border-white/20 shadow-xl;
+}
+
+.glass-nav {
+  @apply bg-white/60 backdrop-blur-lg border-b border-gray-200/50 supports-[backdrop-filter]:bg-white/60;
+}
+
+.soft-shadow {
+  @apply shadow-lg shadow-gray-200/50;
+}
+
+.hover-lift {
+  @apply transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/10;
+}
+
+/* Legacy Overrides: Forward-compatibility with older components */
+.box_shadow {
+  @apply shadow-xl shadow-gray-200/50 border border-gray-100/50 rounded-2xl;
+}
+.inbox_shadow {
+  @apply shadow-inner;
+}
+.redius {
+  @apply rounded-2xl;
+}
+.input_size {
+  @apply py-6;
+}
+
+/* Fancy Background Elements */
+.bg-grid-pattern {
+  background-image: linear-gradient(to right, #e2e8f0 1px, transparent 1px),
+    linear-gradient(to bottom, #e2e8f0 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(circle at center, black, transparent 80%);
+}
+
+.blob-shape {
+  border-radius: 41% 59% 70% 30% / 32% 40% 60% 68%;
+}
+
+/* Legacy Road Map Styling mapped to modern tailwind prose (kept for fallback) */
+.roadmap-content h1 { @apply text-3xl font-bold my-4 text-gray-900; }
+.roadmap-content h2 { @apply text-2xl font-bold my-4 text-gray-800; }
+.roadmap-content p { @apply text-base my-2 text-gray-600 leading-relaxed; }
+.roadmap-content a { @apply text-primary hover:underline; }
+.roadmap-content ul { @apply list-disc pl-5 my-2 text-gray-600; }
+.roadmap-content img { @apply rounded-xl shadow-lg my-4 max-w-full; }
