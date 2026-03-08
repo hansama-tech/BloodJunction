@@ -24,7 +24,7 @@ const AllBloodBank = ({ filterData }: any) => {
           No Blood Banks Found
         </h1>
         <p className="text-gray-500 max-w-xs mx-auto">
-          We couldn't find any blood banks matching your criteria in this location.
+          We couldn&apos;t find any blood banks matching your criteria in this location.
         </p>
       </div>
     );

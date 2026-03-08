@@ -161,14 +161,14 @@ const ApproveBloodBank = () => {
                                     </h2>
                                   )}
 
-                                  {e.website && (
+                                  {/* {e.website && (
                                     <Link
                                       href={"montu.bio"}
                                       className="text-blue-600"
                                     >
                                       🌐 {e.website}
                                     </Link>
-                                  )}
+                                  )} */}
 
                                   {e.serviceTime && (
                                     <h2 className="text-lg">
@@ -275,14 +275,14 @@ const ApproveBloodBank = () => {
                                     </h2>
                                   )}
 
-                                  {e.website && (
+                                  {/* {e.website && (
                                     <Link
                                       href={"montu.bio"}
                                       className="text-blue-600"
                                     >
                                       🌐 {e.website}
                                     </Link>
-                                  )}
+                                  )} */}
 
                                   {e.serviceTime && (
                                     <h2 className="text-lg">
@@ -379,14 +379,14 @@ const ApproveBloodBank = () => {
                                       </h2>
                                     )}
 
-                                    {e.website && (
+                                    {/* {e.website && (
                                       <Link
                                         href={"montu.bio"}
                                         className="text-blue-600"
                                       >
                                         🌐 {e.website}
                                       </Link>
-                                    )}
+                                    )} */}
 
                                     {e.serviceTime && (
                                       <h2 className="text-lg">

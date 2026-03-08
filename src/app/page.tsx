@@ -20,6 +20,8 @@ import LiveBloodRequired from "@/components/costom/LiveBloodRequired";
 import axios from "axios";
 import LiveRequestDonar from "@/components/costom/LiveRequestDonar";
 import DonationReception from "@/components/costom/DonationReception";
+import Testimonials from "@/components/costom/Testimonials";
+import FAQ from "@/components/costom/FAQ";
 import { ArrowRight, Activity, Users, HeartPulse, Building2, Search, Heart } from "lucide-react";
 
 export default function Home() {
@@ -146,13 +148,19 @@ export default function Home() {
                 </div>
               </div>
             </div>
+
+            {/* Added Sections */}
+            <Testimonials />
+            <FAQ />
+
           </div>
           <div className="w-full lg:w-1/4">
             <LiveRequestDonar />
           </div>
         </div>
+
         {/* Premium Stats Footer */}
-        <div className="w-full mt-16 bg-white rounded-3xl soft-shadow border border-gray-100 p-8 sm:p-12 relative overflow-hidden">
+        <div className="w-full mt-24 bg-white rounded-3xl soft-shadow border border-gray-100 p-8 sm:p-12 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-64 bg-red-50 rounded-full blur-3xl -mx-20 -my-20"></div>
           <div className="relative z-10">
             <div className="text-center max-w-3xl mx-auto mb-12">

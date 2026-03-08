@@ -23,6 +23,7 @@ import Cookies from "js-cookie";
 
 import { Menu } from "lucide-react";
 import { Button } from "../ui/button";
+import Logo from "./Logo";
 
 const Navbar = () => {
   const [tokanId, setTokanId] = useState<any>(null);
@@ -47,9 +48,11 @@ const Navbar = () => {
   return (
     <nav className="sticky top-0 z-50 glass-nav transition-all duration-300">
       <div className="flex px-4 sm:px-8 lg:px-24 justify-between border-b border-gray-100/50 py-4 items-center">
-        <Link href="/" className="font-extrabold text-primary text-2xl tracking-tight flex items-center gap-2">
-          {/* BloodUnites. */}
-          bloodJunction<span className="text-red-500">.</span>
+        <Link href="/" className="font-extrabold text-primary text-2xl tracking-tight flex items-center gap-2 group">
+          <Logo size={36} className="group-hover:scale-110 transition-transform duration-300" />
+          <span className="bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent">
+            blood<span className="text-primary">Junction</span>
+          </span>
         </Link>
         <ul className="hidden md:flex gap-6 text-gray-700 font-medium text-[15px] items-center">
           <li>
@@ -166,9 +169,6 @@ const Navbar = () => {
             </SheetContent>
           </Sheet>
         </div>
-      </div>
-      <div>
-        <img src="" alt="" />
       </div>
     </nav>
   );

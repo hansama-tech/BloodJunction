@@ -100,7 +100,7 @@ const Contact = () => {
                   <div>
                     <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Call Us</p>
                     <Link href="tel:+919876543210" className="text-gray-900 font-bold hover:text-blue-600 transition-colors">
-                      +91 98765 43210
+                      +91 9023632585
                     </Link>
                   </div>
                 </div>
@@ -112,7 +112,7 @@ const Contact = () => {
                   <div>
                     <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Our Location</p>
                     <p className="text-gray-900 font-bold">
-                      Surat, Gujarat, India
+                      vav-tharad, Gujarat, India
                     </p>
                   </div>
                 </div>

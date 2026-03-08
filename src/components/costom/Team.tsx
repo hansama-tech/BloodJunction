@@ -50,13 +50,13 @@ const TeamPage = () => {
             </p>
 
             <div className="flex items-center justify-center gap-3 w-full">
-              <Link
+              {/* <Link
                 href="https://www.montu.bio"
                 target="_blank"
                 className="w-10 h-10 rounded-xl bg-gray-50 flex items-center justify-center text-gray-400 hover:bg-gray-900 hover:text-white transition-all duration-300"
               >
                 <Globe className="w-5 h-5" />
-              </Link>
+              </Link> */}
               <Link
                 href="https://www.linkedin.com/in/montu-mali"
                 target="_blank"

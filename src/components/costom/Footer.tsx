@@ -1,6 +1,7 @@
 import { Linkedin, Instagram, Facebook, Twitter, Heart, Mail, Phone, MapPin } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import Logo from "./Logo";
 
 const Footer = () => {
   return (
@@ -11,8 +12,11 @@ const Footer = () => {
       <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-16">
         {/* Brand Section */}
         <div className="space-y-6">
-          <Link href="/" className="font-black text-2xl tracking-tighter text-gray-900 flex items-center gap-2">
-            bloodJunction<span className="text-primary text-4xl leading-none">.</span>
+          <Link href="/" className="font-black text-2xl tracking-tighter text-gray-900 flex items-center gap-2 group">
+            <Logo size={32} className="group-hover:scale-110 transition-transform duration-300" />
+            <span className="bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent">
+              blood<span className="text-primary">Junction</span>
+            </span>
           </Link>
           <p className="text-gray-500 text-sm leading-relaxed max-w-xs">
             Empowering communities through seamless blood donation technology.
