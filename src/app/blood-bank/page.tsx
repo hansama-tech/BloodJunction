@@ -21,7 +21,7 @@ const BloodBank = () => {
   const [selectedCityName, setSelectedCityName] = useState("");
   const [searchLat, setSearchLat] = useState<number | null>(null);
   const [searchLng, setSearchLng] = useState<number | null>(null);
-  const [searchRadius, setSearchRadius] = useState("everywhere");
+  const [searchRadius, setSearchRadius] = useState("30");
 
   const [bloodbankData, setBloodBankData] = useState<any>();
 
@@ -103,7 +103,7 @@ const BloodBank = () => {
 
               {/* Distance Filter */}
               <div className="w-full md:w-1/4">
-                <Select onValueChange={(value) => setSearchRadius(value)}>
+                <Select defaultValue="30" onValueChange={(value) => setSearchRadius(value)}>
                   <SelectTrigger className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-14 px-4 shadow-sm font-semibold text-gray-700 w-full">
                     <SelectValue placeholder="Distance" />
                   </SelectTrigger>

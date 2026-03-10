@@ -1,0 +1,55 @@
+{
+  "nav": {
+    "home": "Home",
+    "blood_banks": "Blood Banks",
+    "events": "Events",
+    "news": "News",
+    "blogs": "Blogs",
+    "more": "More",
+    "about": "About Us",
+    "contact": "Contact Us",
+    "login": "Login",
+    "profile": "My Profile"
+  },
+  "hero": {
+    "donation_badge": "Every donation saves up to 3 lives",
+    "title_start": "Every Drop",
+    "title_highlight": "Counts",
+    "title_end": ", Every Life Matters",
+    "subtitle": "Join our mission to bridge the gap between blood donors and those in need. Simple, fast, and transparent.",
+    "cta_donate": "Donate Blood",
+    "cta_find": "Find Blood",
+    "find_donor": "Find Donor",
+    "impact_title": "The bloodJunction Impact",
+    "impact_desc": "By uniting donors and blood banks on a single platform, we are building a lifeline for individuals confronting dire circumstances. Every number represents a renewed opportunity for survival.",
+    "active_users": "Active Users",
+    "reg_donors": "Registered Donors",
+    "handled_req": "Requests Handled",
+    "donors_dir": "Registered Donors Directory"
+  },
+  "footer": {
+    "brand_desc": "Empowering communities through seamless blood donation technology. Join our mission to ensure no life is lost due to blood shortage.",
+    "quick_links": "Quick Links",
+    "resources": "Resources",
+    "get_involved": "Get Involved",
+    "save_life": "Save a Life Today",
+    "cta_desc": "Your contribution can make a difference. Sign up to donate or volunteer.",
+    "donate_now": "DONATE NOW",
+    "about": "About Our Mission",
+    "become_donor": "Become a Donor",
+    "search_donors": "Search for Donors",
+    "partner_banks": "Partner Blood Banks",
+    "contact": "Contact Support"
+  },
+  "common": {
+    "loading": "Loading...",
+    "error": "Something went wrong",
+    "success": "Success",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "call": "Call Now",
+    "email": "Send Email",
+    "contact": "Contact"
+  }
+}

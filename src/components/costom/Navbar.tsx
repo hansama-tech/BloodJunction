@@ -24,8 +24,11 @@ import Cookies from "js-cookie";
 import { Menu } from "lucide-react";
 import { Button } from "../ui/button";
 import Logo from "./Logo";
+import { useLanguage } from "@/context/LanguageContext";
+import LanguageSwitcher from "./LanguageSwitcher";
 
 const Navbar = () => {
+  const { t } = useLanguage();
   const [tokanId, setTokanId] = useState<any>(null);
   const [userName, setUserName] = useState<any>("");
 
@@ -54,42 +57,44 @@ const Navbar = () => {
             blood<span className="text-primary">Junction</span>
           </span>
         </Link>
-        <ul className="hidden md:flex gap-6 text-gray-700 font-medium text-[15px] items-center">
+        <ul className="hidden xl:flex gap-6 text-gray-700 font-medium text-[15px] items-center">
           <li>
-            <Link href="/" className="hover:text-primary transition-colors">Home</Link>
+            <Link href="/" className="hover:text-primary transition-colors">{t('nav.home')}</Link>
           </li>
           <li>
-            <Link href="/blood-bank" className="hover:text-primary transition-colors">Blood Banks</Link>
+            <Link href="/blood-bank" className="hover:text-primary transition-colors">{t('nav.blood_banks')}</Link>
           </li>
           <li>
-            <Link href="/event" className="hover:text-primary transition-colors">Events</Link>
+            <Link href="/event" className="hover:text-primary transition-colors">{t('nav.events')}</Link>
           </li>
           <li>
-            <Link href="/news" className="hover:text-primary transition-colors">News</Link>
+            <Link href="/news" className="hover:text-primary transition-colors">{t('nav.news')}</Link>
           </li>
           <li>
-            <Link href="/blogs" className="hover:text-primary transition-colors">Blogs</Link>
+            <Link href="/blogs" className="hover:text-primary transition-colors">{t('nav.blogs')}</Link>
           </li>
 
           <Menubar className="border-none bg-transparent m-0 p-0 shadow-none">
             <MenubarMenu>
-              <MenubarTrigger className="cursor-pointer hover:text-primary transition-colors data-[state=open]:text-primary data-[state=open]:bg-transparent">More</MenubarTrigger>
+              <MenubarTrigger className="cursor-pointer hover:text-primary transition-colors data-[state=open]:text-primary data-[state=open]:bg-transparent">{t('nav.more')}</MenubarTrigger>
               <MenubarContent className="min-w-[120px] rounded-xl glass-panel border-gray-100">
                 <MenubarItem className="cursor-pointer hover:bg-red-50 rounded-md">
                   <Link href="/about" className="w-full">
-                    About Us
+                    {t('nav.about')}
                   </Link>
                 </MenubarItem>
                 <MenubarItem className="cursor-pointer hover:bg-red-50 rounded-md">
                   <Link href="/contact" className="w-full">
-                    Contact Us
+                    {t('nav.contact')}
                   </Link>
                 </MenubarItem>
               </MenubarContent>
             </MenubarMenu>
           </Menubar>
         </ul>
-        <div className="hidden md:block mr-1">
+        <div className="hidden md:flex items-center gap-4">
+          <LanguageSwitcher />
+          <div className="h-6 w-[1px] bg-gray-100 mx-1"></div>
           {tokanId ? (
             <Link href="/profile" className="items-center h-fit hover-lift inline-block">
               <Avatar className="h-10 w-10 border-2 border-primary/20 bg-red-50">
@@ -102,7 +107,7 @@ const Navbar = () => {
             </Link>
           ) : (
             <Link href="/login">
-              <Button className="rounded-full px-6 font-semibold shadow-md hover:shadow-lg transition-all">Login</Button>
+              <Button className="rounded-full px-6 font-semibold shadow-md hover:shadow-lg transition-all">{t('nav.login')}</Button>
             </Link>
           )}
         </div>
@@ -140,30 +145,34 @@ const Navbar = () => {
                 </SheetTitle>
               </SheetHeader>
 
-              <ul className="flex flex-col gap-2 mt-6 text-gray-800 font-medium text-lg">
+              <div className="mt-6 flex justify-between items-center px-4">
+                <LanguageSwitcher />
+              </div>
+
+              <ul className="flex flex-col gap-2 mt-4 text-gray-800 font-medium text-lg">
                 <Link className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors" href="/">
-                  Home
+                  {t('nav.home')}
                 </Link>
                 <Link className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors" href="/blood-bank">
-                  Blood Banks
+                  {t('nav.blood_banks')}
                 </Link>
                 <Link className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors" href="/event">
-                  Events
+                  {t('nav.events')}
                 </Link>
                 <Link className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors" href="/news">
-                  News
+                  {t('nav.news')}
                 </Link>
                 <Link className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors" href="/blogs">
-                  Blogs
+                  {t('nav.blogs')}
                 </Link>
                 <Link className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors" href="/about">
-                  About Us
+                  {t('nav.about')}
                 </Link>
                 <Link className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors" href="/contact">
-                  Contact Us
+                  {t('nav.contact')}
                 </Link>
                 <Link className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors text-primary font-bold mt-2" href="/profile">
-                  My Profile
+                  {t('nav.profile')}
                 </Link>
               </ul>
             </SheetContent>

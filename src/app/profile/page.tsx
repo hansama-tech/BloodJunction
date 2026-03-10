@@ -153,7 +153,15 @@ const ProfilePage = () => {
           {/* Desktop Sidebar */}
           <div className="hidden lg:flex w-full lg:w-72 xl:w-80 flex-col gap-6 shrink-0">
             {/* User Profile Card */}
-            <div className="bg-white rounded-[2rem] p-6 soft-shadow border border-gray-100 flex flex-col items-center text-center gap-4 group">
+            <div className="bg-white rounded-[2rem] p-6 soft-shadow border border-gray-100 flex flex-col items-center text-center gap-4 group relative overflow-hidden">
+              {/* Hero Level Progress - Sublte gradient bar at top */}
+              <div className="absolute top-0 left-0 w-full h-1.5 bg-gray-100">
+                <div 
+                  className="h-full bg-gradient-to-r from-red-600 to-rose-400 transition-all duration-1000"
+                  style={{ width: `${Math.min(((userData?.donationCount || 0) / 10) * 100, 100)}%` }}
+                ></div>
+              </div>
+
               {!userData?.fullName ? (
                 <div className="flex flex-col items-center gap-4 w-full">
                   <Skeleton className="h-20 w-20 rounded-full" />
@@ -164,18 +172,64 @@ const ProfilePage = () => {
                 </div>
               ) : (
                 <>
-                  <Avatar className="h-20 w-20 border-4 border-white shadow-xl group-hover:scale-105 transition-transform duration-300 ring-2 ring-red-50">
-                    <AvatarFallback className="bg-gradient-to-br from-red-600 to-rose-400 text-white font-bold text-2xl">
-                      {getInitials(userData?.fullName)}
-                    </AvatarFallback>
-                  </Avatar>
+                  <div className="relative">
+                    <Avatar className="h-20 w-20 border-4 border-white shadow-xl group-hover:scale-105 transition-transform duration-300 ring-2 ring-red-50">
+                      <AvatarFallback className="bg-gradient-to-br from-red-600 to-rose-400 text-white font-bold text-2xl">
+                        {getInitials(userData?.fullName)}
+                      </AvatarFallback>
+                    </Avatar>
+                    {/* Level Badge Overlay */}
+                    <div className="absolute -bottom-1 -right-1 bg-white rounded-full p-1 shadow-lg border border-red-50">
+                      <div className="bg-primary text-white text-[10px] font-black w-6 h-6 rounded-full flex items-center justify-center">
+                        {Math.floor((userData?.donationCount || 0) / 5) + 1}
+                      </div>
+                    </div>
+                  </div>
+                  
                   <div className="flex flex-col w-full">
                     <h3 className="text-xl font-bold text-gray-900 truncate">{userData?.fullName}</h3>
                     <span className="text-sm font-medium text-gray-400">@{userData?.userName}</span>
-                    <div className="mt-4 pt-4 border-t border-gray-50 flex justify-center gap-2">
-                      <span className="px-3 py-1 bg-red-50 text-primary text-[10px] font-black uppercase tracking-tighter rounded-full border border-red-100/50">
-                        Verified Donor
-                      </span>
+                    
+                    <div className="mt-4 flex flex-col gap-3">
+                      <div className="flex items-center justify-center gap-2">
+                         <span className="px-3 py-1 bg-red-50 text-primary text-[10px] font-black uppercase tracking-tighter rounded-full border border-red-100/50">
+                          Verified Donor
+                        </span>
+                        <span className="px-3 py-1 bg-blue-50 text-blue-600 text-[10px] font-black uppercase tracking-tighter rounded-full border border-blue-100/50">
+                          {userData?.donationCount || 0} Donations
+                        </span>
+                      </div>
+
+                      {/* Badge Shelf */}
+                      <div className="mt-2 flex justify-center gap-3">
+                        {userData?.donationCount >= 1 && (
+                          <div className="group/badge relative" title="Bronze Donor: 1+ Donations">
+                            <div className="w-10 h-10 rounded-xl bg-orange-50 border border-orange-100 flex items-center justify-center text-orange-600 shadow-sm group-hover/badge:scale-110 group-hover/badge:bg-orange-100 transition-all cursor-help">
+                              <Droplets size={20} />
+                            </div>
+                            <div className="absolute -top-1 -right-1 w-3 h-3 bg-orange-500 rounded-full border-2 border-white"></div>
+                          </div>
+                        )}
+                        {userData?.donationCount >= 5 && (
+                          <div className="group/badge relative" title="Silver Donor: 5+ Donations">
+                            <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-500 shadow-sm group-hover/badge:scale-110 group-hover/badge:bg-slate-100 transition-all cursor-help">
+                              <Droplets size={20} />
+                            </div>
+                            <div className="absolute -top-1 -right-1 w-3 h-3 bg-slate-400 rounded-full border-2 border-white"></div>
+                          </div>
+                        )}
+                        {userData?.donationCount >= 10 && (
+                          <div className="group/badge relative" title="Gold Donor: 10+ Donations">
+                            <div className="w-10 h-10 rounded-xl bg-yellow-50 border border-yellow-100 flex items-center justify-center text-yellow-600 shadow-sm group-hover/badge:scale-110 group-hover/badge:bg-yellow-100 transition-all cursor-help">
+                              <Droplets size={20} />
+                            </div>
+                            <div className="absolute -top-1 -right-1 w-3 h-3 bg-yellow-500 rounded-full border-2 border-white"></div>
+                          </div>
+                        )}
+                        {(userData?._count?.donors == 0 && userData?.donationCount == 0) && (
+                          <p className="text-[10px] text-gray-400 font-medium">No badges earned yet. Donate to level up!</p>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </>
@@ -220,7 +274,7 @@ const ProfilePage = () => {
             {/* Stats Overview */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {[
-                { label: "Donations", count: userData?._count?.donors || 0, icon: Droplets, color: "text-red-600", bg: "bg-red-50" },
+                { label: "Donations", count: userData?.donationCount || 0, icon: Droplets, color: "text-red-600", bg: "bg-red-50" },
                 { label: "Requests", count: userData?._count?.requests || 0, icon: Heart, color: "text-rose-600", bg: "bg-rose-50" },
                 { label: "Blogs", count: userData?._count?.blogs || 0, icon: BookOpen, color: "text-blue-600", bg: "bg-blue-50" },
                 { label: "Impact", count: (userData?._count?.events || 0) + (userData?._count?.newses || 0), icon: Activity, color: "text-orange-600", bg: "bg-orange-50" },

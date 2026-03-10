@@ -3,13 +3,50 @@ import React, { useState } from "react";
 import whyBlood from "../../assets/whyBlood.jpg";
 import Link from "next/link";
 import { format } from "date-fns";
+import { PlusCircle, Heart, Trophy, CheckCircle } from "lucide-react";
+import { Button } from "../ui/button";
+import axios from "axios";
+import { toast } from "../ui/use-toast";
 
 const ProBloodDonar = (props: any) => {
   const [bloodDonarData, setBloodDonartData] = useState(props.donors);
+  const [loading, setLoading] = useState(false);
+
+  const handleLogDonation = async () => {
+    setLoading(true);
+    try {
+      const response = await axios.post("/api/user/donation", { userId: props.id });
+      if (response.data.success) {
+        toast({
+          title: "Life Saved! ❤️",
+          description: response.data.message,
+        });
+        // Refresh the page to show new badges/level (simpler than complex state lift for now)
+        setTimeout(() => window.location.reload(), 1500);
+      }
+    } catch (error) {
+       toast({
+        title: "Error",
+        description: "Failed to log donation.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="w-full h-full flex flex-col">
-      <div className="flex justify-between items-center mb-8 pb-4 border-b border-gray-100">
+      <div className="flex justify-between items-center mb-8 pb-4 border-b border-gray-100 flex-wrap gap-4">
         <h2 className="text-2xl font-bold text-gray-900 tracking-tight">Your Blood Donations</h2>
+        <Button 
+          onClick={handleLogDonation} 
+          disabled={loading}
+          className="rounded-xl bg-primary hover:bg-red-700 text-white font-bold gap-2 shadow-lg shadow-red-200 hover:-translate-y-1 transition-all h-11 px-6"
+        >
+          {loading ? <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/30 border-t-white" /> : <PlusCircle size={18} />}
+          LOG A NEW DONATION
+        </Button>
       </div>
 
       {bloodDonarData?.length == 0 ? (

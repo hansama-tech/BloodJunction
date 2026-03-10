@@ -2,9 +2,63 @@ import Link from "next/link";
 import React, { useState } from "react";
 import whyBlood from "../../assets/whyBlood.jpg";
 import Image from "next/image";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Package, Save, History, CheckCircle2 } from "lucide-react";
+import axios from "axios";
+import { toast } from "../ui/use-toast";
+import { format } from "date-fns";
 
 const ProBloodBank = (props: any) => {
   const [bloodBankData, setBloodBanksData] = useState(props.bloodBanks);
+  const [loading, setLoading] = useState(false);
+
+  const bloodGroups = [
+    { key: "stockAplus", label: "A+" },
+    { key: "stockAminus", label: "A-" },
+    { key: "stockBplus", label: "B+" },
+    { key: "stockBminus", label: "B-" },
+    { key: "stockABplus", label: "AB+" },
+    { key: "stockABminus", label: "AB-" },
+    { key: "stockOplus", label: "O+" },
+    { key: "stockOminus", label: "O-" },
+  ];
+
+  const handleInventoryUpdate = async (id: string, formData: any) => {
+    setLoading(true);
+    try {
+      const response = await axios.patch(`/api/bloodbank/${id}/inventory`, formData);
+      if (response.data.success) {
+        setBloodBanksData((prev: any) =>
+          prev.map((bank: any) =>
+            bank.id === id ? { ...bank, ...response.data.data } : bank
+          )
+        );
+        toast({
+          title: "Inventory Updated",
+          description: "Blood stock levels have been successfully updated.",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Update Failed",
+        description: "Could not update inventory levels.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="w-full h-full flex flex-col">
@@ -25,24 +79,29 @@ const ProBloodBank = (props: any) => {
           {bloodBankData?.map((e: any, idx: number) => (
             <div
               key={e.id}
-              className="bg-white rounded-2xl border border-gray-100 soft-shadow hover-lift overflow-hidden flex flex-col sm:flex-row relative"
+              className="bg-white rounded-3xl border border-gray-100 soft-shadow hover-lift overflow-hidden flex flex-col sm:flex-row relative group transition-all duration-300"
             >
               <div className="w-full sm:w-2/5 h-48 sm:h-auto relative bg-gray-100">
                 <Image
-                  className="object-cover"
+                  className="object-cover transition-transform duration-500 group-hover:scale-110"
                   src={whyBlood}
                   alt="Blood Bank"
                   fill
                 />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent sm:hidden"></div>
+                <div className="absolute bottom-4 left-4 sm:hidden">
+                  <span className={`px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${e.status === 'Approved' ? 'bg-green-500 text-white' : 'bg-orange-500 text-white'}`}>
+                    {e.status || 'Pending'}
+                  </span>
+                </div>
               </div>
-              <div className="p-6 flex flex-col gap-3 flex-1">
-                <h3 className="text-xl font-bold text-gray-900 mb-1">
-                  {idx + 1}. {e.organization}
-                </h3>
 
-                <div className="flex items-center gap-2 text-sm mb-2">
-                  <span className="font-semibold text-gray-800">Status:</span>
-                  <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${e.status === 'Approved' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>
+              <div className="p-6 flex flex-col gap-3 flex-1">
+                <div className="flex justify-between items-start">
+                  <h3 className="text-xl font-bold text-gray-900 group-hover:text-primary transition-colors">
+                    {e.organization}
+                  </h3>
+                  <span className={`hidden sm:inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${e.status === 'Approved' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>
                     {e.status || 'Pending'}
                   </span>
                 </div>
@@ -56,28 +115,74 @@ const ProBloodBank = (props: any) => {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 text-sm text-gray-600 mt-1">
+                <div className="flex items-center gap-2 text-sm text-gray-600">
                   <span className="text-primary">☎️</span>
-                  <span>{e.mobileNo}</span>
+                  <span className="font-medium">{e.mobileNo}</span>
                 </div>
 
-                <div className="mt-3 pt-3 border-t border-gray-100 grid grid-cols-1 gap-1.5 text-xs text-gray-600">
-                  {e.email && (
-                    <div className="flex items-center gap-2">
-                      <span className="text-gray-400">✉️</span> {e.email}
-                    </div>
-                  )}
-                  {e.website && (
-                    <div className="flex items-center gap-2 truncate">
-                      <span className="text-gray-400">🌐</span>
-                      <Link href={e.website} target="_blank" className="text-primary hover:text-red-700 hover:underline">
-                        {e.website}
-                      </Link>
-                    </div>
-                  )}
-                  <div className="flex items-center gap-2 mt-1 bg-gray-50 p-2 rounded-lg border border-gray-100">
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" size="sm" className="rounded-xl gap-2 border-red-100 text-primary hover:bg-red-50 hover:border-red-200 transition-all font-bold">
+                        <Package size={14} />
+                        Manage Inventory
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[425px] rounded-3xl">
+                      <DialogHeader>
+                        <DialogTitle className="text-2xl font-bold flex items-center gap-2">
+                          <Package className="text-primary" />
+                          Update Blood Stock
+                        </DialogTitle>
+                        <DialogDescription className="text-gray-500">
+                          Update the available units for each blood group for <b>{e.organization}</b>.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <form action={(formData) => {
+                        const data: any = {};
+                        bloodGroups.forEach(g => {
+                          data[g.key] = formData.get(g.key);
+                        });
+                        handleInventoryUpdate(e.id, data);
+                      }}>
+                        <div className="grid grid-cols-2 gap-4 py-4">
+                          {bloodGroups.map((group) => (
+                            <div key={group.key} className="flex flex-col gap-2">
+                              <Label htmlFor={group.key} className="font-bold text-gray-700 ml-1">
+                                {group.label} Units
+                              </Label>
+                              <Input
+                                id={group.key}
+                                name={group.key}
+                                type="number"
+                                defaultValue={e[group.key] || 0}
+                                className="rounded-xl border-gray-200 focus:ring-primary h-11"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                        <DialogFooter className="mt-4">
+                          <Button type="submit" disabled={loading} className="w-full rounded-xl h-12 bg-primary hover:bg-red-700 font-bold gap-2">
+                            {loading ? <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/30 border-t-white" /> : <Save size={18} />}
+                            SAVE CHANGES
+                          </Button>
+                        </DialogFooter>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+
+                {e.lastStockUpdate && (
+                  <div className="flex items-center gap-2 text-[10px] text-gray-400 mt-1">
+                    <History size={10} />
+                    Last updated: {format(new Date(e.lastStockUpdate), "MMM dd, p")}
+                  </div>
+                )}
+
+                <div className="mt-auto pt-3 border-t border-gray-100 flex flex-col gap-1.5 text-xs text-gray-500">
+                  <div className="flex items-center gap-2 bg-gray-50 p-2 rounded-xl border border-gray-100 transition-colors hover:bg-white hover:border-red-100">
                     <span className="text-primary">⌛️</span>
-                    <span className="font-medium text-gray-800">Service Hours:</span> {e.serviceTime || '24/7'}
+                    <span className="font-semibold text-gray-700 uppercase tracking-tighter">Hours:</span> {e.serviceTime || '24/7'}
                   </div>
                 </div>
               </div>

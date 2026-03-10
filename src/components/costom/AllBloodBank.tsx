@@ -5,9 +5,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { format } from "date-fns";
 
-import { Building2, MapPin, Phone, Mail, Globe, Clock, Calendar, Share2 } from "lucide-react";
+import { Building2, MapPin, Phone, Mail, Globe, Clock, Calendar, Share2, HelpCircle } from "lucide-react";
+import { useLanguage } from "@/context/LanguageContext";
+import { Button } from "../ui/button";
 
 const AllBloodBank = ({ filterData }: any) => {
+  const { t } = useLanguage();
   const [currentUrl, setCurrentUrl] = useState("");
 
   useEffect(() => {
@@ -102,45 +105,75 @@ const AllBloodBank = ({ filterData }: any) => {
                         <p>{e.serviceTime || "24/7 Available"}</p>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Right Column: Contact & Online */}
-                  <div className="space-y-4">
-                    <div className="flex items-start gap-3 text-gray-600">
-                      <div className="w-8 h-8 rounded-lg bg-gray-50 flex items-center justify-center flex-shrink-0 font-bold text-blue-500">
-                        <Phone className="w-4 h-4" />
-                      </div>
-                      <div className="text-sm">
-                        <p className="font-bold text-gray-900">Contact</p>
-                        <div className="flex flex-wrap gap-x-3">
-                          <Link href={`tel:${e.mobileNo}`} className="hover:text-blue-600 transition-colors">{e.mobileNo}</Link>
-                          {e.altMobileNo && (
-                            <>
-                              <span className="text-gray-300">|</span>
-                              <Link href={`tel:${e.altMobileNo}`} className="hover:text-blue-600 transition-colors">{e.altMobileNo}</Link>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {(e.email || e.website) && (
+                    {e.mobileNo && (
                       <div className="flex items-start gap-3 text-gray-600">
                         <div className="w-8 h-8 rounded-lg bg-gray-50 flex items-center justify-center flex-shrink-0">
-                          {e.website ? <Globe className="w-4 h-4 text-blue-500" /> : <Mail className="w-4 h-4 text-blue-500" />}
+                          <Phone className="w-4 h-4 text-blue-500" />
                         </div>
                         <div className="text-sm">
-                          <p className="font-bold text-gray-900">{e.website ? "Online" : "Email"}</p>
-                          {e.website ? (
-                            <Link href={e.website} target="_blank" className="hover:text-blue-600 transition-colors truncate block max-w-[200px]">
-                              {e.website.replace(/^https?:\/\//, '')}
-                            </Link>
-                          ) : (
-                            <Link href={`mailto:${e.email}`} className="hover:text-blue-600 transition-colors">{e.email}</Link>
-                          )}
+                          <p className="font-bold text-gray-900">{t('common.contact')}</p>
+                          <p>{e.mobileNo}</p>
+                          {e.altMobileNo && <p>{e.altMobileNo}</p>}
                         </div>
                       </div>
                     )}
+
+                    {e.email && (
+                      <div className="flex items-start gap-3 text-gray-600">
+                        <div className="w-8 h-8 rounded-lg bg-gray-50 flex items-center justify-center flex-shrink-0">
+                          <Mail className="w-4 h-4 text-blue-500" />
+                        </div>
+                        <div className="text-sm">
+                          <p className="font-bold text-gray-900">Email</p>
+                          <p className="break-all">{e.email}</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Right Column: Inventory Status */}
+                  <div className="bg-gray-50/50 rounded-2xl p-4 border border-gray-100">
+                    <div className="flex items-center justify-between mb-3 px-1">
+                      <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                        <div className="w-2 h-2 rounded-full bg-red-500"></div>
+                        Live Inventory
+                      </h4>
+                      {e.lastStockUpdate && (
+                        <span className="text-[10px] text-gray-400">
+                          Updated {format(new Date(e.lastStockUpdate), "MMM dd")}
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {[
+                        { label: "A+", key: "stockAplus" },
+                        { label: "A-", key: "stockAminus" },
+                        { label: "B+", key: "stockBplus" },
+                        { label: "B-", key: "stockBminus" },
+                        { label: "AB+", key: "stockABplus" },
+                        { label: "AB-", key: "stockABminus" },
+                        { label: "O+", key: "stockOplus" },
+                        { label: "O-", key: "stockOminus" },
+                      ].map((item) => {
+                        const units = e[item.key] || 0;
+                        let statusColor = "bg-gray-100 text-gray-400 border-transparent";
+                        if (units > 5) statusColor = "bg-green-50 text-green-700 border-green-100";
+                        else if (units > 0) statusColor = "bg-amber-50 text-amber-700 border-amber-100";
+                        else statusColor = "bg-red-50 text-red-500 border-red-50 opacity-40";
+
+                        return (
+                          <div
+                            key={item.key}
+                            className={`flex flex-col items-center justify-center p-2 rounded-xl border ${statusColor} transition-all duration-300`}
+                            title={`${units} Units Available`}
+                          >
+                            <span className="text-[10px] font-black">{item.label}</span>
+                            <span className="text-xs font-bold leading-none mt-0.5">{units}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -151,13 +184,33 @@ const AllBloodBank = ({ filterData }: any) => {
                   <span>Verified since {format(new Date(e.createdAt), "MMMM yyyy")}</span>
                 </div>
 
-                <Link
-                  href={`whatsapp://send?text=Find this Blood Bank on Blood Junction: ${currentUrl}/${e.id}`}
-                  className="inline-flex items-center gap-2 px-6 py-3 bg-green-500 hover:bg-green-600 text-white rounded-xl text-sm font-bold shadow-lg shadow-green-200 transition-all hover:-translate-y-0.5"
-                >
-                  <Share2 className="w-4 h-4" />
-                  Share Details
-                </Link>
+                <div className="flex flex-wrap gap-2">
+                  {e.mobileNo && (
+                    <Link
+                      href={`tel:${e.mobileNo}`}
+                      className="inline-flex items-center gap-2 px-4 py-2 bg-primary hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-md shadow-red-200 transition-all hover:-translate-y-0.5"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      {t('common.call')}
+                    </Link>
+                  )}
+                  {e.email && (
+                    <Link
+                      href={`mailto:${e.email}`}
+                      className="inline-flex items-center gap-2 px-4 py-2 bg-gray-900 hover:bg-black text-white rounded-xl text-xs font-bold shadow-md shadow-gray-200 transition-all hover:-translate-y-0.5"
+                    >
+                      <Mail className="w-3.5 h-3.5" />
+                      {t('common.email')}
+                    </Link>
+                  )}
+                  <Link
+                    href={`/blood-bank/${e.id}`}
+                    className="inline-flex items-center gap-2 px-6 py-3 bg-green-500 hover:bg-green-600 text-white rounded-xl text-sm font-bold shadow-lg shadow-green-200 transition-all hover:-translate-y-0.5 ml-auto"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    Share Details
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
