@@ -8,7 +8,7 @@ import ProfileInfo from "@/components/costom/ProfileInfo";
 import ProBloodBank from "@/components/costom/ProBloodBank";
 import ProBloodDonar from "@/components/costom/ProBloodDonar";
 import ProBloodRequest from "@/components/costom/ProBloodRequest";
-import ProEvant from "@/components/costom/ProEvant";
+import ProEvent from "@/components/costom/ProEvent";
 import ProBlog from "@/components/costom/ProBlog";
 import ProNews from "@/components/costom/ProNews";
 import axios from "axios";
@@ -79,7 +79,7 @@ const ProfilePage = () => {
       case "blood-request":
         return <ProBloodRequest {...userData} />;
       case "event":
-        return <ProEvant {...userData} />;
+        return <ProEvent {...userData} />;
       case "blogs":
         return <ProBlog {...userData} />;
       case "news":

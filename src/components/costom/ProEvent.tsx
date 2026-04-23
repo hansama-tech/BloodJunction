@@ -4,7 +4,7 @@ import whyBlood from "../../assets/whyBlood.jpg";
 import Image from "next/image";
 import { format } from "date-fns";
 
-const ProEvant = (props: any) => {
+const ProEvent = (props: any) => {
   const [eventData, setEventData] = useState(props.events);
 
   return (
@@ -76,4 +76,4 @@ const ProEvant = (props: any) => {
   );
 };
 
-export default ProEvant;
+export default ProEvent;

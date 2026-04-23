@@ -13,9 +13,9 @@ import { Loader } from "lucide-react";
 
 
 const ResetPass = () => {
-  const [password, SetPassword] = useState("");
+  const [password, setPassword] = useState("");
   const [comPassword, SetComPassword] = useState("");
-  const [loding, setLoding] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [tokanLoding, setTokanLoding] = useState(true);
   const [error, setError] = useState("");
   const [tokanStatus, setTokanDStatus] = useState("");
@@ -39,7 +39,7 @@ const ResetPass = () => {
     setError("");
     if (password && comPassword) {
       if (tokanId) {
-        setLoding(true);
+        setLoading(true);
         try {
           const updateTokan = await axios.put(`/api/user/upadete_password`, {
             passResToken: tokanId,
@@ -50,13 +50,13 @@ const ResetPass = () => {
             variant: "default",
           });
           await deleteTokan();
-          SetPassword("");
+          setPassword("");
           SetComPassword("");
         } catch (err) {
           toast({ description: "Something wrong", variant: "destructive" });
           console.log(err);
         } finally {
-          setLoding(false);
+          setLoading(false);
         }
       }
     } else {
@@ -75,7 +75,7 @@ const ResetPass = () => {
         setError(response.data.message);
         console.log("Registration response:", response.data);
         setTokanDStatus(response.data.status);
-        SetPassword("")
+        setPassword("")
         SetComPassword("")
       } catch (err) {
         console.log(err);
@@ -127,7 +127,7 @@ const ResetPass = () => {
                   <Input
                     type="password"
                     placeholder="Enter password"
-                    onChange={(e) => SetPassword(e.target.value)}
+                    onChange={(e) => setPassword(e.target.value)}
                     required
                     className="w-full min-w-[300px] box_shadow"
                   />
@@ -147,7 +147,7 @@ const ResetPass = () => {
                   type="submit"
                   onClick={resetPassword}
                 >
-                  {loding ? <Loader className="animate-spin"/> : "Reset Password"}
+                  {loading ? <Loader className="animate-spin"/> : "Reset Password"}
                 </Button>
                 <div className="text-center">
                   {password != comPassword ? (

@@ -3,45 +3,23 @@ import Image from "next/image";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-
-import ReactPlayer from "react-player";
 import Link from "next/link";
 import BloodList from "@/components/costom/BloodList";
 import whyBlood from "../assets/whyBlood.jpg";
 import { Button } from "@/components/ui/button";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import LiveBloodRequired from "@/components/costom/LiveBloodRequired";
-import axios from "axios";
 import LiveRequestDonar from "@/components/costom/LiveRequestDonar";
 import DonationReception from "@/components/costom/DonationReception";
 import Testimonials from "@/components/costom/Testimonials";
 import FAQ from "@/components/costom/FAQ";
 import { ArrowRight, Activity, Users, HeartPulse, Building2, Search, Heart } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useStats } from "@/lib/useStats";
 
 export default function Home() {
   const { t } = useLanguage();
-  const [count, setCount] = useState<any>();
-  const route = useRouter();
-
-  const blogCount = async () => {
-    try {
-      const data = await axios.get("/api/stats");
-      setCount(data.data.data);
-    } catch (err) {
-      console.log(err);
-    }
-  };
-
-  useEffect(() => {
-    blogCount();
-  }, []);
+  const { data: count } = useStats();
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col relative overflow-hidden">
@@ -129,15 +107,16 @@ export default function Home() {
                         Watch Video
                       </Button>
                     </DialogTrigger>
-                    <DialogContent className="max-w-4xl p-0 overflow-hidden bg-black border-none rounded-xl">
-                      <video
-                        className="w-full h-full"
-                        controls
-                        preload="none"
-                        autoPlay
-                      >
-                        <source src="video.mp4" type="video/mp4" />
-                      </video>
+                    <DialogContent className="max-w-lg overflow-hidden bg-white border border-gray-100 rounded-2xl">
+                      <div className="flex flex-col items-center justify-center py-16 px-8 text-center gap-4">
+                        <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mb-2">
+                          <svg className="w-7 h-7 fill-current text-primary" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+                        </div>
+                        <h3 className="text-xl font-bold text-gray-900">Video Coming Soon</h3>
+                        <p className="text-gray-500 text-sm max-w-xs">
+                          Our awareness video about blood donation is being prepared. Check back soon!
+                        </p>
+                      </div>
                     </DialogContent>
                   </Dialog>
 

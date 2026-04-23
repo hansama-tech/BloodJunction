@@ -12,7 +12,7 @@ import { Loader } from "lucide-react";
 const ResetPassword = () => {
   const [email, setEmail] = useState("montumali@2585");
   const [error, setError] = useState("");
-  const [loding, setLoding] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [resetTokan, setResetTokan] = useState("");
 
@@ -56,10 +56,10 @@ const ResetPassword = () => {
   
   const loginUser = async (e: any) => {
     e.preventDefault();
-    setLoding(true);``
+    setLoading(true);
     if (!email) {
       setError("Please enter email!");
-      setLoding(false);
+      setLoading(false);
     } else {
       try {
         const response = await axios.post("/api/user/reset_password", {
@@ -87,7 +87,7 @@ const ResetPassword = () => {
           variant: "default",
         });
       } finally {
-        setLoding(false);
+        setLoading(false);
       }
     }
   };
@@ -115,7 +115,7 @@ const ResetPassword = () => {
           </div>
           <div className="flex justify-end">
             <Button onClick={loginUser} type="submit" className="mt-2">
-              {loding ? <Loader className="animate-spin"/> : "Send Link"}
+              {loading ? <Loader className="animate-spin"/> : "Send Link"}
             </Button>
           </div>
           <div className="text-center mt-1">

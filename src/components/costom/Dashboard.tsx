@@ -1,22 +1,9 @@
-import axios from "axios";
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { Users, Building2, HeartPulse, Activity, CalendarHeart, BookOpen, Newspaper, ShieldCheck } from "lucide-react";
+import { useStats } from "@/lib/useStats";
 
 const Dashboard = () => {
-  const [count, setCount] = useState<any>();
-
-  const blogCount = async () => {
-    try {
-      const data = await axios.get("/api/stats");
-      setCount(data.data.data);
-    } catch (err) {
-      console.log(err);
-    }
-  };
-
-  useEffect(() => {
-    blogCount();
-  }, []);
+  const { data: count } = useStats();
 
   const stats = [
     { label: "Total Users", value: count?.totalUser, icon: Users, color: "text-blue-600", bg: "bg-blue-50" },

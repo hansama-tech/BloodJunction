@@ -1,37 +1,101 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# 🩸 BloodJunction
 
-## Getting Started
+A full-stack blood donation platform connecting donors, recipients, and blood banks across India.
 
-First, run the development server:
+## ✨ Features
+
+- **Donor Registration** — Register as a blood donor with location & blood group
+- **Blood Bank Directory** — Find nearby blood banks with real-time stock information
+- **Blood Requests** — Submit and manage urgent blood requests with priority levels
+- **Content Hub** — Community blogs, news, and donation events
+- **Admin Panel** — Approve/reject blood banks, events, blogs, and news (HTTP Basic Auth protected)
+- **Multi-Language** — Full support for English 🇬🇧, Gujarati 🇮🇳, and Hindi 🇮🇳
+- **Donation Badges** — Gamified donor recognition system
+
+## 🛠 Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Framework | Next.js 14 (App Router) |
+| Database | MongoDB via Prisma ORM |
+| UI | TailwindCSS + shadcn/ui + Radix UI |
+| Auth | JWT (jsonwebtoken) + HTTP Basic Auth for admin |
+| Email | Nodemailer + SendGrid |
+| Font | Plus Jakarta Sans |
+
+## 🚀 Getting Started
+
+### 1. Clone & Install
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone <repo-url>
+cd BloodBank-main
+yarn install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Configure Environment Variables
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Copy the example and fill in your values:
 
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
+```bash
+cp .env.example .env
+```
 
-## Learn More
+| Variable | Description |
+|---|---|
+| `DATABASE_URL` | MongoDB connection string |
+| `JWT_SECRET` | Secret key for JWT signing |
+| `EMAIL_USER` | SMTP email address |
+| `EMAIL_PASS` | SMTP email password / app password |
+| `ADMIN_USERNAME` | Admin panel login username |
+| `ADMIN_PASSWORD` | Admin panel login password |
+| `DOMAIN_NAME` | Your domain (e.g. `localhost:3000`) |
 
-To learn more about Next.js, take a look at the following resources:
+### 3. Push Database Schema
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npx prisma db push
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
+### 4. Run Development Server
 
-## Deploy on Vercel
+```bash
+yarn dev
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
-# BloodJunction
+## 🔐 Admin Panel
+
+The admin panel at `/admin` is protected by **HTTP Basic Authentication** — the browser will prompt for username and password.
+
+Set credentials in `.env`:
+```
+ADMIN_USERNAME=your_username
+ADMIN_PASSWORD=your_secure_password
+```
+
+## 📁 Project Structure
+
+```
+src/
+├── app/                # Next.js App Router pages & API routes
+│   ├── api/            # Backend API routes
+│   ├── admin/          # Admin dashboard
+│   └── ...             # Public pages
+├── components/
+│   ├── costom/         # Custom app components
+│   └── ui/             # shadcn/ui base components
+├── context/            # React contexts (Language)
+├── lib/                # Utilities, types, hooks
+├── locales/            # i18n JSON files (en, hi, gu)
+└── middleware.ts       # Admin route protection
+```
+
+## 🌐 Deployment
+
+Deploy on [Vercel](https://vercel.com) — set all environment variables in the Vercel dashboard.
+
+---
+
+Made with ❤️ by [Hansama Tech](https://hansamatech.com)
