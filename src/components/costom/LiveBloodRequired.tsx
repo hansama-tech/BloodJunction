@@ -59,7 +59,7 @@ const LiveBloodRequired = () => {
             </div>
           </DialogTrigger>
           <DialogContent className="rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden max-w-[400px]">
-            <div className="bg-blue-600 p-8 text-white relative overflow-hidden text-left">
+            <div className="bg-blue-600 p-4 md:p-8 text-white relative overflow-hidden text-left">
               <div className="absolute top-0 right-0 -mr-8 -mt-8 w-32 h-32 bg-white/10 rounded-full blur-2xl"></div>
               <div className="relative z-10 flex justify-between items-start">
                 <div>
@@ -74,7 +74,7 @@ const LiveBloodRequired = () => {
               </div>
             </div>
 
-            <div className="p-8 space-y-6 bg-white text-left">
+            <div className="p-4 md:p-8 space-y-4 md:space-y-6 bg-white text-left">
               <div className="space-y-4 text-sm">
                 <div className="flex items-start gap-4">
                   <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 shrink-0">

@@ -50,26 +50,26 @@ const FindBlood = () => {
       <div className="absolute top-0 right-0 -mr-40 -mt-40 w-96 h-96 rounded-full bg-red-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob"></div>
       <div className="absolute bottom-0 left-0 -ml-40 -mb-40 w-96 h-96 rounded-full bg-rose-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob animation-delay-2000"></div>
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 z-10">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 md:pt-12 z-10">
 
         {/* Page Header */}
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-100 text-primary mb-6 shadow-inner">
+        <div className="text-center mb-8 md:mb-10">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-100 text-primary mb-4 md:mb-6 shadow-inner">
             <Droplets className="w-8 h-8 fill-current" />
           </div>
-          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-gray-900 mb-4">
+          <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight text-gray-900 mb-4">
             Find A <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-600 to-rose-400">Donor</span>
           </h1>
-          <p className="text-gray-600 text-lg max-w-2xl mx-auto">
+          <p className="text-gray-600 text-base md:text-lg max-w-2xl mx-auto">
             Search for available blood donors near your location. Select a blood group and enter an area to see the list.
           </p>
         </div>
 
         {/* Search Container */}
-        <div className="bg-white rounded-3xl shadow-xl border border-gray-100 mb-12">
+        <div className="bg-white rounded-3xl shadow-xl border border-gray-100 mb-8 md:mb-12">
           <div className="h-2 w-full bg-gradient-to-r from-red-600 via-rose-500 to-orange-400 rounded-t-3xl"></div>
 
-          <div className="p-6 md:p-8">
+          <div className="p-4 md:p-8">
             <div className="flex flex-col md:flex-row items-center gap-4">
 
               {/* Blood Group */}

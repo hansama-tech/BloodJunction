@@ -1,13 +1,13 @@
 "use client";
 import Image from "next/image";
+import CustomLoader from "@/components/costom/loader";
 import React, { useEffect, useState } from "react";
 import whyBlood from "../../assets/whyBlood.jpg";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Plus, Share2, Calendar, Clock, MapPin, User, ChevronRight, Activity } from "lucide-react";
+import { Plus, Share2, Calendar, Clock, MapPin, User, ChevronRight, Activity, CalendarDays } from "lucide-react";
 import axios from "axios";
-import { Loader } from "lucide-react";
 import parsers from "html-react-parser";
 
 const Event = () => {
@@ -38,10 +38,10 @@ const Event = () => {
       <div className="absolute inset-0 bg-grid-pattern z-0 pointer-events-none opacity-50"></div>
       <div className="absolute top-0 right-0 -mr-40 -mt-40 w-96 h-96 rounded-full bg-red-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob"></div>
 
-      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-12 z-10">
+      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 z-10">
 
         {/* Page Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-6 mb-8 md:mb-12">
           <div>
             <div className="inline-flex items-center rounded-full px-3 py-1 text-sm font-medium bg-red-50 text-primary mb-4 border border-red-100">
               <Activity className="w-4 h-4 mr-2" /> Community Drives
@@ -61,16 +61,13 @@ const Event = () => {
         </div>
 
         {loader ? (
-          <div className="min-h-[40vh] flex items-center justify-center">
-            <div className="flex flex-col items-center gap-4">
-              <Loader className="animate-spin text-primary w-10 h-10" />
-              <p className="text-gray-500 font-medium animate-pulse">Loading upcoming events...</p>
-            </div>
+          <div className="flex flex-col items-center justify-center py-20">
+            <CustomLoader size={48} text="Loading Events..." />
           </div>
         ) : eventData?.length === 0 ? (
-          <div className="bg-white rounded-3xl soft-shadow border border-gray-100 p-12 text-center max-w-2xl mx-auto mt-10">
-            <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-6">
-              <Calendar className="w-10 h-10 text-gray-400" />
+          <div className="bg-white rounded-3xl soft-shadow border border-gray-100 p-8 md:p-12 text-center max-w-2xl mx-auto mt-10">
+            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-50 text-primary mb-6">
+              <CalendarDays className="w-8 h-8" />
             </div>
             <h3 className="text-xl font-bold text-gray-900 mb-2">No Events Scheduled</h3>
             <p className="text-gray-500 mb-8 max-w-md mx-auto">There are currently no active blood donation events or camps in the directory. Check back later or host your own!</p>

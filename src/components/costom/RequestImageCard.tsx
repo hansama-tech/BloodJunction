@@ -40,7 +40,7 @@ const RequestImageCard = React.forwardRef<HTMLDivElement, RequestImageCardProps>
       </div>
 
       {/* Main Content */}
-      <div className="p-8 flex-1 grid grid-cols-1 gap-6 relative z-10">
+      <div className="p-4 md:p-8 flex-1 grid grid-cols-1 gap-4 md:gap-6 relative z-10">
         <div>
           <h2 className="text-sm font-black text-gray-400 uppercase tracking-widest mb-1">Patient Name</h2>
           <p className="text-2xl font-bold text-gray-900 leading-tight">{data.patientName}</p>
@@ -91,7 +91,7 @@ const RequestImageCard = React.forwardRef<HTMLDivElement, RequestImageCardProps>
 
       {/* Footer Branding */}
       <div className="h-1 bg-red-100 w-full opacity-30"></div>
-      <div className="px-8 py-3 bg-gray-50 flex justify-between items-center relative z-10 overflow-hidden">
+      <div className="px-4 md:px-8 py-3 bg-gray-50 flex justify-between items-center relative z-10 overflow-hidden">
          <div className="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-red-600 to-rose-400"></div>
          <p className="text-[10px] font-bold text-gray-400 tracking-tight flex items-center gap-2">
            Scan to help or visit <span className="text-primary">www.bloodjunction.com</span>

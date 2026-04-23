@@ -13,7 +13,7 @@ import { Linkedin, Instagram, Twitter, Globe, User } from "lucide-react";
 
 const TeamPage = () => {
   return (
-    <div className="w-full py-16">
+    <div className="w-full py-8 md:py-16">
       <div className="flex flex-col items-center mb-12">
         <h2 className="text-sm font-bold text-primary uppercase tracking-[0.2em] mb-3">The Backbone</h2>
         <h1 className="text-3xl md:text-4xl font-black text-gray-900 text-center">
@@ -23,7 +23,7 @@ const TeamPage = () => {
       </div>
 
       <div className="w-full flex justify-center">
-        <div className="group relative bg-white rounded-[2rem] p-8 w-full max-w-[350px] shadow-xl shadow-gray-200/50 border border-gray-100 hover:shadow-2xl hover:shadow-red-500/10 transition-all duration-500 hover:-translate-y-2">
+        <div className="group relative bg-white rounded-[2rem] p-6 md:p-8 w-full max-w-[350px] shadow-xl shadow-gray-200/50 border border-gray-100 hover:shadow-2xl hover:shadow-red-500/10 transition-all duration-500 hover:-translate-y-2">
           {/* Decorative element */}
           <div className="absolute top-0 right-0 w-32 h-32 bg-red-50 rounded-bl-[5rem] -z-0 opacity-50 group-hover:bg-red-100 transition-colors"></div>
 

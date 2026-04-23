@@ -8,11 +8,11 @@ import { useLanguage } from "@/context/LanguageContext";
 const Footer = () => {
   const { t } = useLanguage();
   return (
-    <footer className="bg-white border-t border-gray-100 pt-16 pb-8 px-4 sm:px-8 lg:px-24 relative overflow-hidden">
+    <footer className="bg-white border-t border-gray-100 pt-10 md:pt-16 pb-6 md:pb-8 px-4 sm:px-8 lg:px-24 relative overflow-hidden">
       {/* Decorative gradient blur */}
       <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-64 bg-red-50/50 rounded-full blur-3xl -z-0 pointer-events-none"></div>
 
-      <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-16">
+      <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 md:gap-12 mb-10 md:mb-16">
         {/* Brand Section */}
         <div className="space-y-6">
           <Link href="/" className="font-black text-2xl tracking-tighter text-gray-900 flex items-center gap-2 group">

@@ -95,11 +95,11 @@ const AddEvent = () => {
       <div className="absolute top-0 right-0 -mr-40 -mt-40 w-96 h-96 rounded-full bg-red-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob"></div>
       <div className="absolute bottom-0 left-0 -ml-40 -mb-40 w-96 h-96 rounded-full bg-rose-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob animation-delay-2000"></div>
 
-      <main className="flex-1 w-full max-w-[900px] mx-auto px-4 sm:px-6 lg:px-8 pt-12 z-10">
+      <main className="flex-1 w-full max-w-[900px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 md:pt-12 z-10">
 
         {/* Page Header */}
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-100 text-primary mb-6 shadow-inner">
+        <div className="text-center mb-8 md:mb-10">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-100 text-primary mb-4 md:mb-6 shadow-inner">
             <CalendarHeart className="w-8 h-8 fill-current" />
           </div>
           <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-gray-900 mb-4">
@@ -111,13 +111,13 @@ const AddEvent = () => {
         </div>
 
         {/* Main Form Container */}
-        <div className="bg-white rounded-3xl shadow-xl border border-gray-100">
-          <div className="h-2 w-full bg-gradient-to-r from-red-600 via-rose-500 to-orange-400 rounded-t-3xl"></div>
+        <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden mb-12">
+          <div className="h-2 w-full bg-gradient-to-r from-red-600 via-rose-500 to-orange-400"></div>
 
-          <form onSubmit={addEvent} className="p-8 md:p-12">
+          <form onSubmit={addEvent} className="p-6 md:p-12">
 
-            {/* 1. Basic Info & Description */}
-            <div className="mb-12">
+            {/* Section: Basic Details */}
+            <div className="mb-8 md:mb-12">
               <div className="flex items-center gap-3 mb-8">
                 <div className="bg-red-50 p-2 rounded-lg text-primary">
                   <CalendarHeart className="w-6 h-6" />
@@ -193,10 +193,10 @@ const AddEvent = () => {
               </div>
             </div>
 
-            <hr className="border-gray-100 my-10" />
+            <hr className="border-gray-100 my-8 md:my-10" />
 
-            {/* 2. Location */}
-            <div className="mb-12">
+            {/* Section: Location & Schedule */}
+            <div className="mb-8 md:mb-12">
               <div className="flex items-center gap-3 mb-8">
                 <div className="bg-blue-50 p-2 rounded-lg text-blue-600">
                   <MapPin className="w-6 h-6" />

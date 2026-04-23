@@ -120,7 +120,7 @@ const RequestBlood = () => {
       <div className="absolute top-0 right-0 -mr-40 -mt-40 w-96 h-96 rounded-full bg-red-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob"></div>
       <div className="absolute bottom-0 left-0 -ml-40 -mb-40 w-96 h-96 rounded-full bg-rose-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob animation-delay-2000"></div>
 
-      <main className="flex-1 w-full max-w-[900px] mx-auto px-4 sm:px-6 lg:px-8 pt-12 z-10">
+      <main className="flex-1 w-full max-w-[900px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 md:pt-12 z-10">
 
         {/* Page Header */}
         <div className="text-center mb-10">
@@ -139,7 +139,7 @@ const RequestBlood = () => {
         <div className="bg-white rounded-3xl shadow-xl border border-gray-100">
           <div className="h-2 w-full bg-gradient-to-r from-red-600 via-rose-500 to-orange-400 rounded-t-3xl"></div>
 
-          <form onSubmit={SubmitBloodRequest} className="p-8 md:p-12">
+          <form onSubmit={SubmitBloodRequest} className="p-4 sm:p-8 md:p-12">
 
             {/* 1. Patient & Medical Details */}
             <div className="mb-12">

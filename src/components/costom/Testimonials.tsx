@@ -40,7 +40,7 @@ const Testimonials = () => {
                 {testimonials.map((t, idx) => (
                     <div
                         key={idx}
-                        className="bg-white p-8 rounded-[2.5rem] soft-shadow border border-gray-100 flex flex-col hover-lift relative group overflow-hidden"
+                        className="bg-white p-6 md:p-8 rounded-[2.5rem] soft-shadow border border-gray-100 flex flex-col hover-lift relative group overflow-hidden"
                     >
                         <div className="absolute top-0 right-0 p-6 text-red-50 opacity-10 group-hover:opacity-20 transition-opacity">
                             <Quote size={80} />

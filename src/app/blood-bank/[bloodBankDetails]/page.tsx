@@ -1,9 +1,10 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
+import CustomLoader from "@/components/costom/loader";
 import React, { useEffect, useState } from "react";
 import whyBlood from "../../../assets/whyBlood.jpg";
-import { Loader, MapPin, Phone, Mail, Globe, Clock, Calendar, Share2 } from "lucide-react";
+import { MapPin, Phone, Mail, Globe, Clock, Calendar, Share2 } from "lucide-react";
 import { useParams } from "next/navigation";
 import axios from "axios";
 import { format } from "date-fns";
@@ -42,10 +43,9 @@ const BloodBankDetailsPage = () => {
       <div className="relative z-10 w-full max-w-[1100px] mx-auto px-4 sm:px-6 lg:px-8 mt-12 text-left">
         <div className="justify-center flex">
           {loder ? (
-            <div className="bg-white rounded-3xl soft-shadow p-12 flex flex-col items-center justify-center w-full max-w-2xl border border-gray-100">
-              <Loader className="animate-spin text-primary w-12 h-12 mb-4" />
-              <p className="text-gray-500 font-medium">Loading bank details...</p>
-            </div>
+            <div className="min-h-[60vh] flex items-center justify-center">
+            <CustomLoader size={56} text="Loading Blood Bank..." />
+          </div>
           ) : (
             <div key={bloodBankData.id} className="bg-white rounded-[2.5rem] shadow-2xl border border-gray-100 overflow-hidden w-full flex flex-col md:flex-row p-6 md:p-10 gap-10 text-left">
               <div className="relative w-full md:w-[350px] aspect-[4/5] shrink-0 rounded-[2rem] overflow-hidden shadow-xl border border-gray-100 group">

@@ -52,24 +52,24 @@ const BloodBank = () => {
       <div className="absolute top-0 right-0 -mr-40 -mt-40 w-96 h-96 rounded-full bg-red-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob"></div>
       <div className="absolute bottom-0 left-0 -ml-40 -mb-40 w-96 h-96 rounded-full bg-rose-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob animation-delay-2000"></div>
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 z-10">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 md:pt-12 z-10">
 
         {/* Page Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-6 mb-8 md:mb-10">
           <div className="text-left">
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-100 text-primary mb-6 shadow-inner">
-              <Building2 className="w-8 h-8 fill-current" />
+            <div className="inline-flex items-center justify-center w-12 h-12 md:w-16 md:h-16 rounded-full bg-red-100 text-primary mb-4 md:mb-6 shadow-inner">
+              <Building2 className="w-6 h-6 md:w-8 md:h-8 fill-current" />
             </div>
-            <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-gray-900 mb-4">
+            <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight text-gray-900 mb-2 md:mb-4">
               Search <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-600 to-rose-400">Blood Banks</span>
             </h1>
-            <p className="text-gray-600 text-lg max-w-2xl">
+            <p className="text-gray-600 text-base md:text-lg max-w-2xl">
               Locate registered blood banks and storage facilities across India. Filter by your location to find the nearest center.
             </p>
           </div>
 
           <Link href="/add-bloodbank">
-            <Button className="h-14 px-6 rounded-xl bg-white border border-gray-200 hover:border-primary/30 hover:bg-red-50 text-gray-900 font-bold shadow-sm hover:shadow transition-all flex items-center gap-2 group">
+            <Button className="h-12 md:h-14 px-6 rounded-xl bg-white border border-gray-200 hover:border-primary/30 hover:bg-red-50 text-gray-900 font-bold shadow-sm hover:shadow transition-all flex items-center gap-2 group">
               <div className="bg-red-100 text-primary p-2 rounded-lg group-hover:scale-110 transition-transform">
                 <Plus className="w-5 h-5" />
               </div>
@@ -79,10 +79,10 @@ const BloodBank = () => {
         </div>
 
         {/* Search Container */}
-        <div className="bg-white rounded-3xl shadow-xl border border-gray-100 mb-12">
+        <div className="bg-white rounded-3xl shadow-xl border border-gray-100 mb-8 md:mb-12">
           <div className="h-2 w-full bg-gradient-to-r from-red-600 via-rose-500 to-orange-400 rounded-t-3xl"></div>
 
-          <div className="p-6 md:p-8">
+          <div className="p-4 md:p-8">
             <div className="flex flex-col md:flex-row items-center gap-4">
 
               {/* Location Selector */}

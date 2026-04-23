@@ -9,7 +9,7 @@ import axios from "axios";
 import { toast } from "@/components/ui/use-toast";
 // import Loader from "@/components/costom/loader";
 import { ShieldAlert } from "lucide-react";
-import { Loader } from "lucide-react";
+import CustomLoader from "@/components/costom/loader";
 
 
 const ResetPass = () => {
@@ -89,8 +89,8 @@ const ResetPass = () => {
   return (
     <main className="min-h-[80vh] md:min-h-[89vh] flex justify-center items-center ">
       {tokanLoding ? (
-        <div className="h-full flex  justify-center">
-          <Loader className="animate-spin text-red-700 h-full items-center " />
+        <div className="h-full flex items-center justify-center py-20">
+          <CustomLoader size={64} text="Verifying Token..." />
         </div>
       ) : (
         <>
@@ -147,7 +147,7 @@ const ResetPass = () => {
                   type="submit"
                   onClick={resetPassword}
                 >
-                  {loading ? <Loader className="animate-spin"/> : "Reset Password"}
+                  {loading ? <CustomLoader size={20} className="text-white" /> : "Reset Password"}
                 </Button>
                 <div className="text-center">
                   {password != comPassword ? (

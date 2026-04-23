@@ -32,7 +32,7 @@ const faqData = [
 
 const FAQ = () => {
     return (
-        <div className="w-full bg-white rounded-3xl soft-shadow border border-gray-100 p-8 sm:p-12 relative overflow-hidden">
+        <div className="w-full bg-white rounded-3xl soft-shadow border border-gray-100 p-4 sm:p-8 md:p-12 relative overflow-hidden">
             <div className="absolute top-0 left-0 w-64 h-64 bg-red-50 rounded-full blur-3xl -mx-20 -my-20"></div>
 
             <div className="relative z-10">
@@ -51,12 +51,12 @@ const FAQ = () => {
                         <AccordionItem
                             key={index}
                             value={`item-${index}`}
-                            className="border border-gray-100 rounded-2xl px-6 bg-gray-50/50 hover:bg-white transition-all duration-300 overflow-hidden"
+                            className="border border-gray-100 rounded-2xl px-4 md:px-6 bg-gray-50/50 hover:bg-white transition-all duration-300 overflow-hidden"
                         >
-                            <AccordionTrigger className="text-left font-bold text-gray-900 hover:no-underline py-5">
+                            <AccordionTrigger className="text-left font-bold text-gray-900 hover:no-underline py-4 md:py-5 text-sm md:text-base">
                                 {faq.question}
                             </AccordionTrigger>
-                            <AccordionContent className="text-gray-600 leading-relaxed pb-5 pt-0">
+                            <AccordionContent className="text-gray-600 leading-relaxed pb-4 md:pb-5 pt-0 text-sm md:text-base">
                                 {faq.answer}
                             </AccordionContent>
                         </AccordionItem>

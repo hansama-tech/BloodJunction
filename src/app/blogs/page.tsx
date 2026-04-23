@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import CustomLoader from "@/components/costom/loader";
 import React, { useEffect, useState } from "react";
 import whyBlood from "../../assets/whyBlood.jpg";
 import Link from "next/link";
@@ -8,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Plus, Share2, Calendar, BookOpen, User, ChevronRight, Activity, PenTool } from "lucide-react";
 import axios from "axios";
 import { format } from "date-fns";
-import { Loader } from "lucide-react";
 import parsers from "html-react-parser";
 
 const Blogs = () => {
@@ -62,11 +62,8 @@ const Blogs = () => {
         </div>
 
         {loader ? (
-          <div className="min-h-[40vh] flex items-center justify-center">
-            <div className="flex flex-col items-center gap-4">
-              <Loader className="animate-spin text-primary w-10 h-10" />
-              <p className="text-gray-500 font-medium animate-pulse">Loading articles...</p>
-            </div>
+          <div className="flex flex-col items-center justify-center py-20">
+            <CustomLoader size={48} text="Loading Blogs..." />
           </div>
         ) : blogData?.length === 0 ? (
           <div className="bg-white rounded-3xl soft-shadow border border-gray-100 p-12 text-center max-w-2xl mx-auto mt-10">

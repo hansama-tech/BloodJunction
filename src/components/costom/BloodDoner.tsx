@@ -32,11 +32,11 @@ const BloodDoner = ({ filterData, bloodGroup }: any) => {
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-        <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
-          <span className="w-2 h-8 bg-primary rounded-full"></span>
-          Available {bloodGroup} Donors
-          <span className="ml-2 px-3 py-1 bg-red-50 text-primary text-sm rounded-full">
+      <div className="border-b border-gray-100 pb-4 mb-4">
+        <h2 className="text-xl md:text-2xl font-bold text-gray-900 flex flex-wrap items-center gap-2 md:gap-3">
+          <span className="w-1.5 h-6 md:w-2 md:h-8 bg-primary rounded-full shrink-0"></span>
+          <span>Available {bloodGroup} Donors</span>
+          <span className="ml-auto md:ml-2 px-3 py-1 bg-red-50 text-primary text-xs md:text-sm rounded-full whitespace-nowrap">
             {filterData.length} Results
           </span>
         </h2>
@@ -79,7 +79,7 @@ const BloodDoner = ({ filterData, bloodGroup }: any) => {
             </div>
 
             {/* Content Container */}
-            <div className="p-6 flex flex-col justify-between flex-1 relative">
+            <div className="p-4 sm:p-6 flex flex-col justify-between flex-1 relative">
               <div>
                 <h3 className="hidden md:block text-xl font-bold text-gray-900 mb-1 group-hover:text-primary transition-colors">
                   {e.fullName}
@@ -117,7 +117,7 @@ const BloodDoner = ({ filterData, bloodGroup }: any) => {
                 </div>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-gray-50 flex items-center justify-between">
+              <div className="mt-6 pt-4 border-t border-gray-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-2 text-xs text-gray-400 font-medium">
                   <Calendar className="w-3.5 h-3.5" />
                   <span>Joined {format(new Date(e.createdAt), "MMM d, yyyy")}</span>
