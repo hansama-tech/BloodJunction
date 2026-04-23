@@ -3,41 +3,23 @@ import Image from "next/image";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-
-import ReactPlayer from "react-player";
 import Link from "next/link";
 import BloodList from "@/components/costom/BloodList";
 import whyBlood from "../assets/whyBlood.jpg";
 import { Button } from "@/components/ui/button";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import LiveBloodRequired from "@/components/costom/LiveBloodRequired";
-import axios from "axios";
 import LiveRequestDonar from "@/components/costom/LiveRequestDonar";
 import DonationReception from "@/components/costom/DonationReception";
+import Testimonials from "@/components/costom/Testimonials";
+import FAQ from "@/components/costom/FAQ";
 import { ArrowRight, Activity, Users, HeartPulse, Building2, Search, Heart } from "lucide-react";
+import { useLanguage } from "@/context/LanguageContext";
+import { useStats } from "@/lib/useStats";
 
 export default function Home() {
-  const [count, setCount] = useState<any>();
-  const route = useRouter();
-
-  const blogCount = async () => {
-    try {
-      const data = await axios.get("/api/stats");
-      setCount(data.data.data);
-    } catch (err) {
-      console.log(err);
-    }
-  };
-
-  useEffect(() => {
-    blogCount();
-  }, []);
+  const { t } = useLanguage();
+  const { data: count } = useStats();
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col relative overflow-hidden">
@@ -52,36 +34,35 @@ export default function Home() {
         <div className="w-full text-center max-w-4xl mx-auto pt-10 pb-20">
           <div className="inline-flex items-center rounded-full px-4 py-1.5 text-sm font-medium bg-red-50 text-primary mb-8 border border-red-100 shadow-sm">
             <Activity className="w-4 h-4 mr-2" />
-            Every donation saves up to 3 lives
+            {t('hero.donation_badge')}
           </div>
           <h1 className="text-5xl md:text-6xl font-extrabold tracking-tight text-gray-900 mb-6 leading-tight">
-            Connecting Lifesavers with <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-600 to-rose-400">Those in Need</span>
+            {t('hero.title_start')} <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-600 to-rose-400">{t('hero.title_highlight')}</span>{t('hero.title_end')}
           </h1>
           <p className="text-lg md:text-xl text-gray-600 mb-10 max-w-2xl mx-auto">
-            Join thousands of heroes on bloodJunction. Whether you&apos;re donating
-            or requesting blood, a single action can mean the world.
+            {t('hero.subtitle')}
           </p>
 
           <div className="flex flex-col sm:flex-row justify-center gap-4">
             <Link href="/donate-blood">
               <Button size="lg" className="w-full sm:w-auto h-14 px-8 text-lg font-semibold rounded-full shadow-lg hover:-translate-y-1 transition-all duration-300">
-                <Heart className="mr-2 h-5 w-5" /> Donate Blood
+                <Heart className="mr-2 h-5 w-5" /> {t('hero.cta_donate')}
               </Button>
             </Link>
             <Link href="/request-blood">
               <Button size="lg" variant="outline" className="w-full sm:w-auto h-14 px-8 text-lg font-semibold rounded-full border-2 border-gray-200 hover:border-primary hover:text-primary hover:bg-red-50 transition-all duration-300">
-                <Activity className="mr-2 h-5 w-5" /> Request Blood
+                <Activity className="mr-2 h-5 w-5" /> {t('hero.cta_find')}
               </Button>
             </Link>
           </div>
 
           <div className="mt-8 flex items-center justify-center gap-6 text-gray-500 font-medium text-sm">
             <Link href="/find-blood" className="flex items-center hover:text-primary transition-colors">
-              <Search className="w-4 h-4 mr-1" /> Find Donor
+              <Search className="w-4 h-4 mr-1" /> {t('hero.find_donor')}
             </Link>
             <span className="w-1.5 h-1.5 rounded-full bg-gray-300"></span>
             <Link href="/blood-bank" className="flex items-center hover:text-primary transition-colors">
-              <Building2 className="w-4 h-4 mr-1" /> Blood Banks
+              <Building2 className="w-4 h-4 mr-1" /> {t('nav.blood_banks')}
             </Link>
           </div>
         </div>
@@ -90,7 +71,7 @@ export default function Home() {
           <div className="w-full lg:w-3/4 flex flex-col gap-8">
             <div className="bg-white rounded-3xl soft-shadow p-6 sm:p-10 border border-gray-100">
               <h2 className="text-2xl font-bold text-gray-900 mb-8 flex items-center">
-                <Users className="w-6 h-6 mr-3 text-primary" /> Registered Donors Directory
+                <Users className="w-6 h-6 mr-3 text-primary" /> {t('hero.donors_dir')}
               </h2>
               <BloodList />
             </div>
@@ -126,15 +107,16 @@ export default function Home() {
                         Watch Video
                       </Button>
                     </DialogTrigger>
-                    <DialogContent className="max-w-4xl p-0 overflow-hidden bg-black border-none rounded-xl">
-                      <video
-                        className="w-full h-full"
-                        controls
-                        preload="none"
-                        autoPlay
-                      >
-                        <source src="video.mp4" type="video/mp4" />
-                      </video>
+                    <DialogContent className="max-w-lg overflow-hidden bg-white border border-gray-100 rounded-2xl">
+                      <div className="flex flex-col items-center justify-center py-16 px-8 text-center gap-4">
+                        <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mb-2">
+                          <svg className="w-7 h-7 fill-current text-primary" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+                        </div>
+                        <h3 className="text-xl font-bold text-gray-900">Video Coming Soon</h3>
+                        <p className="text-gray-500 text-sm max-w-xs">
+                          Our awareness video about blood donation is being prepared. Check back soon!
+                        </p>
+                      </div>
                     </DialogContent>
                   </Dialog>
 
@@ -146,20 +128,25 @@ export default function Home() {
                 </div>
               </div>
             </div>
+
+            {/* Added Sections */}
+            <Testimonials />
+            <FAQ />
+
           </div>
           <div className="w-full lg:w-1/4">
             <LiveRequestDonar />
           </div>
         </div>
+
         {/* Premium Stats Footer */}
-        <div className="w-full mt-16 bg-white rounded-3xl soft-shadow border border-gray-100 p-8 sm:p-12 relative overflow-hidden">
+        <div className="w-full mt-24 bg-white rounded-3xl soft-shadow border border-gray-100 p-8 sm:p-12 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-64 bg-red-50 rounded-full blur-3xl -mx-20 -my-20"></div>
           <div className="relative z-10">
             <div className="text-center max-w-3xl mx-auto mb-12">
-              <h2 className="text-3xl font-extrabold text-gray-900 mb-4">The bloodJunction Impact</h2>
+              <h2 className="text-3xl font-extrabold text-gray-900 mb-4">{t('hero.impact_title')}</h2>
               <p className="text-gray-600 text-lg leading-relaxed font-light">
-                By uniting donors and blood banks on a single platform, we are building a lifeline
-                for individuals confronting dire circumstances. Every number represents a renewed opportunity for survival.
+                {t('hero.impact_desc')}
               </p>
             </div>
 
@@ -167,25 +154,25 @@ export default function Home() {
               <div className="bg-gray-50 rounded-2xl p-6 text-center border border-gray-100 hover-lift">
                 <Users className="w-8 h-8 mx-auto text-primary mb-3" />
                 <div className="text-4xl font-black text-gray-900 mb-1">{count?.totalUser || "0"}</div>
-                <div className="text-sm font-medium text-gray-500 uppercase tracking-wider">Active Users</div>
+                <div className="text-sm font-medium text-gray-500 uppercase tracking-wider">{t('hero.active_users')}</div>
               </div>
 
               <div className="bg-red-50 rounded-2xl p-6 text-center border border-red-100 hover-lift">
                 <HeartPulse className="w-8 h-8 mx-auto text-primary mb-3" />
                 <div className="text-4xl font-black text-primary mb-1">{count?.totalBloodDonors || "0"}</div>
-                <div className="text-sm font-medium text-red-800/60 uppercase tracking-wider">Registered Donors</div>
+                <div className="text-sm font-medium text-red-800/60 uppercase tracking-wider">{t('hero.reg_donors')}</div>
               </div>
 
               <div className="bg-gray-50 rounded-2xl p-6 text-center border border-gray-100 hover-lift">
                 <Building2 className="w-8 h-8 mx-auto text-blue-600 mb-3" />
                 <div className="text-4xl font-black text-gray-900 mb-1">{count?.totalApproveBloodBank || "0"}</div>
-                <div className="text-sm font-medium text-gray-500 uppercase tracking-wider">Blood Banks</div>
+                <div className="text-sm font-medium text-gray-500 uppercase tracking-wider">{t('nav.blood_banks')}</div>
               </div>
 
               <div className="bg-gray-50 rounded-2xl p-6 text-center border border-gray-100 hover-lift">
                 <Activity className="w-8 h-8 mx-auto text-orange-500 mb-3" />
                 <div className="text-4xl font-black text-gray-900 mb-1">{count?.totalBloodRequest || "0"}</div>
-                <div className="text-sm font-medium text-gray-500 uppercase tracking-wider">Requests Handled</div>
+                <div className="text-sm font-medium text-gray-500 uppercase tracking-wider">{t('hero.handled_req')}</div>
               </div>
             </div>
           </div>

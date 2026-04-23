@@ -2,6 +2,8 @@ import axios from "axios";
 import React, { useEffect, useState } from "react";
 import { Activity, MapPin, Building2, User, Phone, Mail, Calendar, Share2, Info, AlertCircle } from "lucide-react";
 import Link from "next/link";
+import ShareRequestDialog from "./ShareRequestDialog";
+import { Button } from "../ui/button";
 import {
   Dialog,
   DialogContent,
@@ -119,12 +121,16 @@ const LiveBloodRequired = () => {
                 </div>
               </div>
 
-              <Link
-                href={`whatsapp://send?text=Urgent Blood Request for ${e.patientName}: https://bloodjunction.vercel.app/find-blood`}
-                className="flex items-center justify-center w-full gap-2 py-4 bg-[#25D366] text-white rounded-2xl font-black text-sm shadow-xl shadow-green-500/20 hover:-translate-y-1 transition-all"
-              >
-                <Share2 size={18} /> SHARE REQUEST
-              </Link>
+              <ShareRequestDialog 
+                request={e} 
+                trigger={
+                  <Button
+                    className="flex items-center justify-center w-full gap-2 py-6 bg-primary hover:bg-red-700 text-white rounded-2xl font-black text-sm shadow-xl shadow-red-500/10 hover:-translate-y-1 transition-all"
+                  >
+                    <Share2 size={18} /> GENERATE SHARE CARD
+                  </Button>
+                }
+              />
             </div>
           </DialogContent>
         </Dialog>

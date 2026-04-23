@@ -23,6 +23,9 @@ model User {
   requests BloodRequest[]
   bloodBanks BloodBank[] 
 
+  donationCount Int      @default(0)
+  badges        String[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -121,6 +124,15 @@ model BloodBank {
   latitude     Float?
   longitude    Float?
   status       Status   @default(PENDING)
+  stockAplus   Int      @default(0)
+  stockAminus  Int      @default(0)
+  stockBplus   Int      @default(0)
+  stockBminus  Int      @default(0)
+  stockABplus  Int      @default(0)
+  stockABminus Int      @default(0)
+  stockOplus   Int      @default(0)
+  stockOminus  Int      @default(0)
+  lastStockUpdate DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
@@ -146,6 +158,7 @@ model BloodRequest {
   fullAddress     String?
   latitude        Float?
   longitude       Float?
+  status          Status   @default(PENDING)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 }

@@ -16,6 +16,8 @@ export const metadata: Metadata = {
   description: "A premium blood donation platform. Donate, find, and request blood across multiple blood banks.",
 };
 
+import { LanguageProvider } from "@/context/LanguageContext";
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -24,10 +26,12 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${plusJakartaSans.className} antialiased min-h-screen flex flex-col`}>
-        <Navbar />
-        <Toaster />
-        {children}
-        <Footer />
+        <LanguageProvider>
+          <Navbar />
+          <Toaster />
+          {children}
+          <Footer />
+        </LanguageProvider>
       </body>
     </html>
   );

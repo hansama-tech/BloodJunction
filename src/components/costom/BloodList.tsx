@@ -1,28 +1,10 @@
-import axios from "axios";
 import Link from "next/link";
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { Loader } from "lucide-react";
+import { useStats } from "@/lib/useStats";
 
 const BloodList = () => {
-  const bloodcat = ["A-", "A+", "AB-", "AB+", "B-", "B+", "O-", "O+"];
-  const [count, setCount] = useState<any>();
-  const [loader, setLoader] = useState(false);
-
-  const blogCount = async () => {
-    setLoader(true);
-    try {
-      const data = await axios.get("/api/stats");
-      setCount(data.data.data);
-    } catch (err) {
-      console.log(err);
-    }finally {
-      setLoader(false);
-    }
-  };
-
-  useEffect(() => {
-    blogCount();
-  }, []);
+  const { data: count, loading: loader } = useStats();
   return (
     <>
       <div className="third_bg">

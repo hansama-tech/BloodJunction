@@ -2,9 +2,37 @@ import Image from "next/image";
 import React, { useState } from "react";
 import whyBlood from "../../assets/whyBlood.jpg";
 import { format } from "date-fns";
+import axios from "axios";
+import { CheckCircle2, Clock, Share2 } from "lucide-react";
+import { toast } from "../ui/use-toast";
+import ShareRequestDialog from "./ShareRequestDialog";
 
 const ProBloodRequest = (props: any) => {
   const [bloodRequestData, setBloodRequesttData] = useState(props.requests);
+
+  const handleStatusUpdate = async (id: string, newStatus: string) => {
+    try {
+      const response = await axios.patch(`/api/bloodrequest/${id}`, { status: newStatus });
+      if (response.data.success) {
+        setBloodRequesttData((prev: any) =>
+          prev.map((req: any) =>
+            req.id === id ? { ...req, status: newStatus } : req
+          )
+        );
+        toast({
+          title: newStatus === "APPROVED" ? "Request Fulfilled" : "Status Updated",
+          description: "This request will no longer be visible in public searches.",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Update Failed",
+        description: "Could not update the request status.",
+        variant: "destructive",
+      });
+    }
+  };
+
   return (
     <div className="w-full h-full flex flex-col">
       <div className="flex justify-between items-center mb-8 pb-4 border-b border-gray-100">
@@ -22,17 +50,23 @@ const ProBloodRequest = (props: any) => {
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
           {bloodRequestData?.map((e: any, idx: number) => (
-            <div key={e.id} className="bg-white rounded-2xl border border-gray-100 soft-shadow hover-lift overflow-hidden flex flex-col sm:flex-row relative">
+            <div key={e.id} className={`bg-white rounded-2xl border ${e.status === 'APPROVED' ? 'border-green-100 bg-green-50/10' : 'border-gray-100'} soft-shadow hover-lift overflow-hidden flex flex-col sm:flex-row relative transition-all`}>
+              {/* Status Badge */}
+              <div className={`absolute left-0 top-0 px-4 py-1.5 rounded-br-2xl z-10 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 ${e.status === 'APPROVED' ? 'bg-green-500 text-white' : 'bg-amber-500 text-white'}`}>
+                {e.status === 'APPROVED' ? <CheckCircle2 size={12} /> : <Clock size={12} />}
+                {e.status === 'APPROVED' ? 'Fulfilled' : 'Pending'}
+              </div>
+
               <div className="bg-primary text-white font-black text-lg px-4 py-2 absolute right-0 top-0 rounded-bl-2xl z-10 shadow-sm">
-                A+
+                {e.bloodGroup}
               </div>
 
               <div className="w-full sm:w-2/5 h-48 sm:h-auto relative bg-gray-100">
-                <Image className="object-cover" src={whyBlood} alt="" fill />
+                <Image className={`object-cover ${e.status === 'APPROVED' ? 'grayscale opacity-50' : ''}`} src={whyBlood} alt="" fill />
               </div>
 
               <div className="p-6 flex flex-col gap-3 flex-1">
-                <h3 className="text-xl font-bold text-gray-900 mb-1">
+                <h3 className={`text-xl font-bold mb-1 ${e.status === 'APPROVED' ? 'text-gray-400 line-through' : 'text-gray-900'}`}>
                   {idx + 1}. {e.patientName}
                 </h3>
 
@@ -50,9 +84,17 @@ const ProBloodRequest = (props: any) => {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <span className="text-primary">☎️</span>
-                  <span>{e.mobileNo}</span>
+                <div className="mt-4 flex flex-col sm:flex-row gap-2">
+                  {e.status !== 'APPROVED' && (
+                    <button
+                      onClick={() => handleStatusUpdate(e.id, 'APPROVED')}
+                      className="flex-1 py-3 bg-white border-2 border-green-500 text-green-600 rounded-xl font-bold text-sm hover:bg-green-500 hover:text-white transition-all flex items-center justify-center gap-2 group"
+                    >
+                      <CheckCircle2 size={18} className="group-hover:scale-110 transition-transform" />
+                      Mark as Fulfilled
+                    </button>
+                  )}
+                  <ShareRequestDialog request={e} />
                 </div>
 
                 <div className="mt-3 pt-3 border-t border-gray-100 grid grid-cols-1 gap-1 text-xs">
@@ -69,12 +111,6 @@ const ProBloodRequest = (props: any) => {
                     <span className={`font-semibold ${e.priorityType === 'High' ? 'text-red-600' : 'text-orange-500'}`}>{e.priorityType}</span>
                   </div>
                 </div>
-
-                {e.message && (
-                  <div className="mt-2 bg-gray-50 p-3 rounded-lg text-sm text-gray-700 italic border border-gray-100">
-                    &quot;{e.message}&quot;
-                  </div>
-                )}
               </div>
             </div>
           ))}

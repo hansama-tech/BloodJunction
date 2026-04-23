@@ -1,159 +1,105 @@
-"use client";
-import axios from "axios";
-import { count } from "console";
-import React, { useEffect, useState } from "react";
+import React from "react";
+import { Users, Building2, HeartPulse, Activity, CalendarHeart, BookOpen, Newspaper, ShieldCheck } from "lucide-react";
+import { useStats } from "@/lib/useStats";
 
 const Dashboard = () => {
-  const [count, setCount] = useState<any>();
+  const { data: count } = useStats();
 
-  const blogCount = async () => {
-    try {
-      const data = await axios.get("/api/stats");
-      setCount(data.data.data);
-    } catch (err) {
-      console.log(err);
-    }
-  };
-
-  useEffect(() => {
-    blogCount();
-  }, []);
+  const stats = [
+    { label: "Total Users", value: count?.totalUser, icon: Users, color: "text-blue-600", bg: "bg-blue-50" },
+    { label: "Blood Donors", value: count?.totalBloodDonors, icon: HeartPulse, color: "text-red-600", bg: "bg-red-50" },
+    { label: "Blood Requests", value: count?.totalBloodRequest, icon: Activity, color: "text-rose-600", bg: "bg-rose-50" },
+    { label: "Admin Access", value: "Verified", icon: ShieldCheck, color: "text-green-600", bg: "bg-green-50" },
+  ];
 
   return (
-    <main>
-      <h2 className="mb-10 text-2xl text-center">Analysis</h2>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4 md:gap-4">
-        <div className="border box_shadow grid gap-2  rounded-md p-5 md:p-10 text-center">
-          <h3 className=" text-4xl">
-            {count?.totalUser < 10 ? `0${count?.totalUser}` : count?.totalUser}
-          </h3>
-          <h2 className=" ">Total User</h2>
+    <div className="space-y-8">
+      <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+        <div>
+          <h1 className="text-3xl font-black text-gray-900 tracking-tight">Admin Dashboard</h1>
+          <p className="text-gray-500 font-medium">Platform overview and real-time statistics</p>
         </div>
-        <div className="border box_shadow p-1 grid gap-2  rounded-md md:p-10 text-center">
-          <div className=" grid-cols-2 gap-2 flex justify-center items-center flex-wrap">
-            <h3 className=" text-2xl box_shadow rounded-sm p-1 border w-fit h-fit  ">
-              {count?.totalBloodBank < 10
-                ? `0${count?.totalBloodBank}`
-                : count?.totalBloodBank}
-            </h3>
-            <h3 className=" text-2xl box_shadow rounded-sm p-1 border w-fit h-fit  text-green-600">
-              {count?.totalApproveBloodBank < 10
-                ? `0${count?.totalApproveBloodBank}`
-                : count?.totalApproveBloodBank}
-            </h3>
-            <h3 className=" text-2xl box_shadow rounded-sm p-1 border w-fit h-fit  text-yellow-500">
-              {count?.totalPendingBloodBank < 10
-                ? `0${count?.totalPendingBloodBank}`
-                : count?.totalPendingBloodBank}
-            </h3>
-            <h3 className=" text-2xl box_shadow rounded-sm p-1 border w-fit h-fit  text-red-600">
-              {count?.totalRejectedBloodBank < 10
-                ? `0${count?.totalRejectedBloodBank}`
-                : count?.totalRejectedBloodBank}
-            </h3>
-          </div>
-          <h2 className=" ">Total BloodBank</h2>
-        </div>
-        <div className="border box_shadow grid gap-2  rounded-md p-5 md:p-10 text-center">
-          <h3 className=" text-4xl">
-            {count?.totalBloodDonors < 10
-              ? `0${count?.totalBloodDonors}`
-              : count?.totalBloodDonors}
-          </h3>
-          <h2 className=" ">Total Blood Donar</h2>
-        </div>
-        <div className="border box_shadow grid gap-2  rounded-md p-5 md:p-10 text-center">
-          <h3 className=" text-4xl">
-            {count?.totalBloodRequest < 10
-              ? `0${count?.totalBloodRequest}`
-              : count?.totalBloodRequest}
-          </h3>
-          <h2 className="">Total Blood Requist</h2>
-        </div>
-        <div className="border box_shadow grid gap-2  rounded-md p-5 md:p-10 text-center">
-          <h3 className=" text-4xl">
-            0
-            {/* {count?.totalBlogs<10?`0${count?.totalBlogs}`:count?.totalBlogs} */}
-          </h3>
-          <h2 className=" text-wrap">Total Doner (donation)</h2>
-        </div>
-        <div className="border box_shadow p-1 grid gap-2  rounded-md md:p-10 text-center">
-          <div className=" grid-cols-2 gap-2 flex justify-center items-center flex-wrap">
-            <h3 className=" text-2xl box_shadow rounded-sm p-1 border w-fit h-fit  ">
-              {count?.totalEvent < 10
-                ? `0${count?.totalEvent}`
-                : count?.totalEvent}
-            </h3>
-            <h3 className=" text-2xl box_shadow rounded-sm p-1 border w-fit h-fit  text-green-600">
-              {count?.totalApproveEvent < 10
-                ? `0${count?.totalApproveEvent}`
-                : count?.totalApproveEvent}
-            </h3>
-            <h3 className=" text-2xl box_shadow rounded-sm p-1 border w-fit h-fit  text-yellow-500">
-              {count?.totalPendingEvent < 10
-                ? `0${count?.totalPendingEvent}`
-                : count?.totalPendingEvent}
-            </h3>
-            <h3 className=" text-2xl box_shadow rounded-sm p-1 border w-fit h-fit  text-red-600">
-              {count?.totalRejectedEvent < 10
-                ? `0${count?.totalRejectedEvent}`
-                : count?.totalRejectedEvent}
-            </h3>
-          </div>
-          <h2 className=" ">Total Event</h2>
-        </div>
-        <div className="border box_shadow p-1 grid gap-2  rounded-md md:p-10 text-center">
-          <div className=" grid-cols-2 gap-2 flex justify-center items-center flex-wrap">
-            <h3 className=" text-2xl box_shadow rounded-sm p-1 border w-fit h-fit  ">
-              {count?.totalBlogs < 10
-                ? `0${count?.totalBlogs}`
-                : count?.totalBlogs}
-            </h3>
-            <h3 className=" text-2xl box_shadow rounded-sm p-1 border w-fit h-fit  text-green-600">
-              {count?.totalApproveBlogs < 10
-                ? `0${count?.totalApproveBlogs}`
-                : count?.totalApproveBlogs}
-            </h3>
-            <h3 className=" text-2xl box_shadow rounded-sm p-1 border w-fit h-fit  text-yellow-500">
-              {count?.totalPendingBlogs < 10
-                ? `0${count?.totalPendingBlogs}`
-                : count?.totalPendingBlogs}
-            </h3>
-            <h3 className=" text-2xl box_shadow rounded-sm p-1 border w-fit h-fit  text-red-600">
-              {count?.totalRejectedBlogs < 10
-                ? `0${count?.totalRejectedBlogs}`
-                : count?.totalRejectedBlogs}
-            </h3>
-          </div>
-          <h2 className=" ">Total Blogs</h2>
-        </div>
-        <div className="border box_shadow p-1 grid gap-2  rounded-md md:p-10 text-center">
-          <div className=" grid-cols-2 gap-2 flex justify-center items-center flex-wrap">
-            <h3 className=" text-2xl box_shadow rounded-sm p-1 border w-fit h-fit  ">
-              {count?.totalNews < 10
-                ? `0${count?.totalNews}`
-                : count?.totalNews}
-            </h3>
-            <h3 className=" text-2xl box_shadow rounded-sm p-1 border w-fit h-fit  text-green-600">
-              {count?.totalApproveNews < 10
-                ? `0${count?.totalApproveNews}`
-                : count?.totalApproveNews}
-            </h3>
-            <h3 className=" text-2xl box_shadow rounded-sm p-1 border w-fit h-fit  text-yellow-500">
-              {count?.totalPendingNews < 10
-                ? `0${count?.totalPendingNews}`
-                : count?.totalPendingNews}
-            </h3>
-            <h3 className=" text-2xl box_shadow rounded-sm p-1 border w-fit h-fit  text-red-600">
-              {count?.totalRejectedNews < 10
-                ? `0${count?.totalRejectedNews}`
-                : count?.totalRejectedNews}
-            </h3>
-          </div>
-          <h2 className=" ">Total News</h2>
+        <div className="bg-white px-6 py-2 rounded-2xl soft-shadow border border-gray-100 flex items-center gap-2">
+          <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+          <span className="text-xs font-bold text-gray-600 uppercase tracking-widest">Live System Status</span>
         </div>
       </div>
-    </main>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        {stats.map((stat, idx) => (
+          <div key={idx} className="bg-white p-6 rounded-[2rem] soft-shadow border border-gray-100 hover-lift group">
+            <div className="flex items-center justify-between mb-4">
+              <div className={`p-3 rounded-2xl ${stat.bg} ${stat.color} group-hover:scale-110 transition-transform`}>
+                <stat.icon size={24} />
+              </div>
+              <span className="text-[10px] font-black text-gray-300 uppercase tracking-widest">Analysis</span>
+            </div>
+            <div className="text-3xl font-black text-gray-900 mb-1">
+              {typeof stat.value === 'number' ? (stat.value < 10 ? `0${stat.value}` : stat.value) : stat.value}
+            </div>
+            <div className="text-sm font-bold text-gray-400 uppercase tracking-wider">{stat.label}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        {/* Blood Bank Detailed Stats */}
+        <div className="bg-white p-6 rounded-[2rem] soft-shadow border border-gray-100 flex flex-col items-center text-center">
+          <div className="p-3 rounded-2xl bg-gray-50 text-gray-600 mb-4">
+            <Building2 size={24} />
+          </div>
+          <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest mb-4">Blood Banks</h3>
+          <div className="flex gap-2 flex-wrap justify-center">
+            <div className="px-3 py-1 bg-gray-50 rounded-lg font-bold text-gray-700 border border-gray-100" title="Total">{count?.totalBloodBank || 0}</div>
+            <div className="px-3 py-1 bg-green-50 rounded-lg font-bold text-green-600 border border-green-100" title="Approved">{count?.totalApproveBloodBank || 0}</div>
+            <div className="px-3 py-1 bg-yellow-50 rounded-lg font-bold text-yellow-600 border border-yellow-100" title="Pending">{count?.totalPendingBloodBank || 0}</div>
+            <div className="px-3 py-1 bg-red-50 rounded-lg font-bold text-red-600 border border-red-100" title="Rejected">{count?.totalRejectedBloodBank || 0}</div>
+          </div>
+        </div>
+
+        {/* Events Detailed Stats */}
+        <div className="bg-white p-6 rounded-[2rem] soft-shadow border border-gray-100 flex flex-col items-center text-center">
+          <div className="p-3 rounded-2xl bg-gray-50 text-gray-600 mb-4">
+            <CalendarHeart size={24} />
+          </div>
+          <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest mb-4">Events</h3>
+          <div className="flex gap-2 flex-wrap justify-center">
+            <div className="px-3 py-1 bg-gray-50 rounded-lg font-bold text-gray-700 border border-gray-100" title="Total">{count?.totalEvent || 0}</div>
+            <div className="px-3 py-1 bg-green-50 rounded-lg font-bold text-green-600 border border-green-100" title="Approved">{count?.totalApproveEvent || 0}</div>
+            <div className="px-3 py-1 bg-yellow-50 rounded-lg font-bold text-yellow-600 border border-yellow-100" title="Pending">{count?.totalPendingEvent || 0}</div>
+            <div className="px-3 py-1 bg-red-50 rounded-lg font-bold text-red-600 border border-red-100" title="Rejected">{count?.totalRejectedEvent || 0}</div>
+          </div>
+        </div>
+
+        {/* Blogs Detailed Stats */}
+        <div className="bg-white p-6 rounded-[2rem] soft-shadow border border-gray-100 flex flex-col items-center text-center">
+          <div className="p-3 rounded-2xl bg-gray-50 text-gray-600 mb-4">
+            <BookOpen size={24} />
+          </div>
+          <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest mb-4">Blogs</h3>
+          <div className="flex gap-2 flex-wrap justify-center">
+            <div className="px-3 py-1 bg-gray-50 rounded-lg font-bold text-gray-700 border border-gray-100" title="Total">{count?.totalBlogs || 0}</div>
+            <div className="px-3 py-1 bg-green-50 rounded-lg font-bold text-green-600 border border-green-100" title="Approved">{count?.totalApproveBlogs || 0}</div>
+            <div className="px-3 py-1 bg-yellow-50 rounded-lg font-bold text-yellow-600 border border-yellow-100" title="Pending">{count?.totalPendingBlogs || 0}</div>
+            <div className="px-3 py-1 bg-red-50 rounded-lg font-bold text-red-600 border border-red-100" title="Rejected">{count?.totalRejectedBlogs || 0}</div>
+          </div>
+        </div>
+
+        {/* News Detailed Stats */}
+        <div className="bg-white p-6 rounded-[2rem] soft-shadow border border-gray-100 flex flex-col items-center text-center">
+          <div className="p-3 rounded-2xl bg-gray-50 text-gray-600 mb-4">
+            <Newspaper size={24} />
+          </div>
+          <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest mb-4">News</h3>
+          <div className="flex gap-2 flex-wrap justify-center">
+            <div className="px-3 py-1 bg-gray-50 rounded-lg font-bold text-gray-700 border border-gray-100" title="Total">{count?.totalNews || 0}</div>
+            <div className="px-3 py-1 bg-green-50 rounded-lg font-bold text-green-600 border border-green-100" title="Approved">{count?.totalApproveNews || 0}</div>
+            <div className="px-3 py-1 bg-yellow-50 rounded-lg font-bold text-yellow-600 border border-yellow-100" title="Pending">{count?.totalPendingNews || 0}</div>
+            <div className="px-3 py-1 bg-red-50 rounded-lg font-bold text-red-600 border border-red-100" title="Rejected">{count?.totalRejectedNews || 0}</div>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 };
 

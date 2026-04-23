@@ -8,75 +8,41 @@ import ManageBloodDonar from "@/components/costom/ManageBloodDonar";
 import ManageBloodRequest from "@/components/costom/ManageBloodRequest";
 import ManageContact from "@/components/costom/ManageContact";
 import ManageDonation from "@/components/costom/ManageDonation";
-import React, { useEffect, useState } from "react";
-import Cookies from "js-cookie";
-import { useRouter } from "next/navigation";
-import { Loader } from "lucide-react";
+import React from "react";
 
 const AdminPage = () => {
-  const [loder, setLoder] = useState(true);
-  const router = useRouter();
-  const [tokanId, setTokanId] = useState<any>("");
-
-  useEffect(() => {
-    const tokanid = Cookies.get("userID");
-    setTokanId(tokanid);
-    if (tokanid !== "65dc959fc6819657a8777387") {
-      router.push("/");
-    }
-    setLoder(false);
-  }, []);
+  const sections = [
+    { title: "Upcoming Events", component: <ApproveEvent /> },
+    { title: "Latest Blogs", component: <ApproveBlog /> },
+    { title: "Latest News", component: <ApproveNews /> },
+    { title: "Blood Bank Partners", component: <ApproveBloodBank /> },
+    { title: "Registered Donors", component: <ManageBloodDonar /> },
+    { title: "Urgent Requests", component: <ManageBloodRequest /> },
+    { title: "Recent Donations", component: <ManageDonation /> },
+    { title: "Support Messages", component: <ManageContact /> },
+  ];
 
   return (
-    <>
-      {loder ? (
-        <div className="min-h-[95vh] flex justify-center items-center w-full p-3 md:p-10">
-          <Loader className="animate-spin" />
+    <div className="min-h-screen bg-gray-50/50 py-10 px-4 sm:px-6 lg:px-12">
+      <main className="max-w-[1600px] mx-auto space-y-12">
+        <Dashboard />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          {sections.map((section, idx) => (
+            <div key={idx} className="bg-white rounded-[2.5rem] soft-shadow border border-gray-100 overflow-hidden flex flex-col hover-lift">
+              <div className="px-8 py-6 border-b border-gray-50 flex justify-between items-center bg-gradient-to-r from-white to-gray-50/50">
+                <h2 className="text-xl font-black text-gray-900 tracking-tight">{section.title}</h2>
+                <div className="w-8 h-8 rounded-xl bg-red-50 text-primary flex items-center justify-center">
+                  <div className="w-1.5 h-1.5 rounded-full bg-current"></div>
+                </div>
+              </div>
+              <div className="p-6 flex-1 overflow-auto max-h-[500px] custom-scrollbar">
+                {section.component}
+              </div>
+            </div>
+          ))}
         </div>
-      ) : (
-        <main className="min-h-[95vh] p-3 md:p-10">
-          <div>
-            <Dashboard />
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-2  mt-5">
-            {/* <div> */}
-            <div className="border box_shadow p-2 rounded-md h-fit">
-              <h1 className="text-lg font-bold">Event</h1>
-              <ApproveEvent />
-            </div>
-            <div className="border box_shadow p-2 rounded-md h-fit">
-              <h1 className="text-lg font-bold">Blogs</h1>
-              <ApproveBlog />
-            </div>
-            <div className="border box_shadow p-2 rounded-md h-fit">
-              <h1 className="text-lg font-bold">News</h1>
-              <ApproveNews />
-            </div>
-            {/* </div> */}
-            <div className="border box_shadow p-2 rounded-md h-fit">
-              <h1 className="text-lg font-bold">Blood Bank</h1>
-              <ApproveBloodBank />
-            </div>
-            <div className="border box_shadow p-2 rounded-md h-fit">
-              <h1 className="text-lg font-bold">Blood Donar</h1>
-              <ManageBloodDonar />
-            </div>
-            <div className="border box_shadow p-2 rounded-md h-fit">
-              <h1 className="text-lg font-bold">Blood Request</h1>
-              <ManageBloodRequest />
-            </div>
-            <div className="border box_shadow p-2 rounded-md h-fit">
-              <h1 className="text-lg font-bold">Donation</h1>
-              <ManageDonation />
-            </div>
-            <div className="border box_shadow p-2 rounded-md h-fit">
-              <h1 className="text-lg font-bold">Contact</h1>
-              <ManageContact />
-            </div>
-          </div>
-        </main>
-      )}
-    </>
+      </main>
+    </div>
   );
 };
 

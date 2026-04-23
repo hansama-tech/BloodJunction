@@ -24,7 +24,7 @@ const BloodDoner = ({ filterData, bloodGroup }: any) => {
           No Donors Found
         </h1>
         <p className="text-gray-500 max-w-xs mx-auto">
-          We couldn't find any available donors matching your criteria in this location.
+          We couldn&apos;t find any available donors matching your criteria in this location.
         </p>
       </div>
     );
