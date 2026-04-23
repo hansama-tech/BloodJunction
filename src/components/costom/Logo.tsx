@@ -41,38 +41,21 @@ const Logo: React.FC<LogoProps> = ({ className = "", size = 32 }) => {
                 className="animate-pulse opacity-90"
             />
 
-            {/* Interconnecting Junction Structure */}
-            <g className="opacity-90">
-                {/* Connection Lines (Pulse) */}
-                <path
-                    d="M35 65 Q50 50 65 65"
-                    stroke="white"
-                    strokeWidth="1.5"
-                    strokeDasharray="4 4"
-                    className="animate-[dash_3s_linear_infinite]"
-                />
-                <path
-                    d="M50 40 L50 75"
-                    stroke="white"
-                    strokeWidth="1.5"
-                    strokeOpacity="0.6"
-                />
+            {/* Interconnecting Junction Structure (Refined to match user preference) */}
+            <g>
+                {/* Connection Lines */}
+                <line x1="50" y1="42" x2="50" y2="74" stroke="white" strokeWidth="2" strokeOpacity="0.8" />
+                <line x1="34" y1="58" x2="66" y2="58" stroke="white" strokeWidth="2" strokeOpacity="0.8" />
 
-                {/* Central Junction Hub */}
-                <circle cx="50" cy="58" r="8" fill="white" fillOpacity="0.2" className="backdrop-blur-sm" />
-                <circle cx="50" cy="58" r="4" fill="white" filter="url(#logoGlow)" />
+                {/* Central Junction Hub with Glow */}
+                <circle cx="50" cy="58" r="7" fill="white" fillOpacity="0.3" className="animate-pulse" />
+                <circle cx="50" cy="58" r="4.5" fill="white" filter="url(#logoGlow)" />
 
-                {/* Peripheral Nodes (Donors/Recipients) */}
-                <circle cx="35" cy="65" r="3" fill="white" fillOpacity="0.8" />
-                <circle cx="65" cy="65" r="3" fill="white" fillOpacity="0.8" />
-                <circle cx="50" cy="40" r="3" fill="white" fillOpacity="0.8" />
-                <circle cx="50" cy="75" r="3" fill="white" fillOpacity="0.8" />
-
-                {/* Subtle Pulse Effect on Center */}
-                <circle cx="50" cy="58" r="12" stroke="white" strokeWidth="1" fill="none" fillOpacity="0">
-                    <animate attributeName="r" from="4" to="15" dur="2s" repeatCount="indefinite" />
-                    <animate attributeName="opacity" from="0.5" to="0" dur="2s" repeatCount="indefinite" />
-                </circle>
+                {/* Peripheral Nodes */}
+                <circle cx="50" cy="42" r="3.5" fill="white" />
+                <circle cx="50" cy="74" r="3.5" fill="white" />
+                <circle cx="34" cy="58" r="3.5" fill="white" />
+                <circle cx="66" cy="58" r="3.5" fill="white" />
             </g>
 
             <style>
