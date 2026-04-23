@@ -12,7 +12,10 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Blood Junction | Save Lives",
+  title: {
+    default: "Blood Junction | Save Lives",
+    template: "Blood Junction | %s",
+  },
   description: "A premium blood donation platform. Donate, find, and request blood across multiple blood banks.",
   icons: {
     icon: "/favicon.png",
