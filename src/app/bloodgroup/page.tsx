@@ -1,8 +1,9 @@
 "use client";
 import React, { useEffect, useState, Suspense } from "react";
 import Link from "next/link";
-import { Loader, Share2 } from "lucide-react";
+import { Share2 } from "lucide-react";
 import BloodDoner from "@/components/costom/BloodDoner";
+import CustomLoader from "@/components/costom/loader";
 import axios from "axios";
 import { useSearchParams } from "next/navigation";
 
@@ -54,8 +55,8 @@ const OneBloodGroup = () => {
         </Link>
       </div>
       {loader ? (
-        <div className="h-full flex justify-center mt-10">
-          <Loader className="animate-spin text-red-700 h-full items-center " />
+        <div className="flex items-center justify-center h-[50vh]">
+          <CustomLoader size={56} text="Loading Directory..." />
         </div>
       ) : (
         <div className="mt-10">

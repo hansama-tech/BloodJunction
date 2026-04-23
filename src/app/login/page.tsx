@@ -5,10 +5,10 @@ import Register from "@/components/costom/Register";
 
 const LoginAuth = () => {
   return (
-    <main className="min-h-[80vh] md:min-h-[89vh]  mb-20">
-      <div className=" flex items-center justify-center">
-        <Tabs defaultValue="login" className="w-[400px] mt-20">
-          <TabsList className="flex justify-center ">
+    <main className="min-h-[80vh] md:min-h-[89vh] mb-10 md:mb-20 px-4">
+      <div className="flex items-center justify-center">
+        <Tabs defaultValue="login" className="w-full max-w-[400px] mt-10 md:mt-20">
+          <TabsList className="flex justify-center">
             <TabsTrigger value="login">Login</TabsTrigger>
             <TabsTrigger value="register">Register</TabsTrigger>
           </TabsList>

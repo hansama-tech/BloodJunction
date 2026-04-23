@@ -5,9 +5,10 @@ import whyBlood from "../../../assets/whyBlood.jpg";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Copy, Calendar, User, ArrowLeft, Share2, PenTool } from "lucide-react";
+import CustomLoader from "@/components/costom/loader";
 import { Button } from "@/components/ui/button";
 import axios from "axios";
-import { Loader, MessageSquare } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 import parser from "html-react-parser";
 import { format } from "date-fns";
 
@@ -41,9 +42,8 @@ const BlogDetailsPage = () => {
 
   if (loder) {
     return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center bg-gray-50">
-        <Loader className="w-12 h-12 text-primary animate-spin mb-4" />
-        <p className="text-gray-500 font-medium animate-pulse">Loading article...</p>
+      <div className="min-h-screen flex items-center justify-center bg-gray-50/50">
+        <CustomLoader size={56} text="Loading Blog Details..." />
       </div>
     );
   }

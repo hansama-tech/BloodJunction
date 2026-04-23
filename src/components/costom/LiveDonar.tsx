@@ -55,7 +55,7 @@ const LiveDonar = () => {
             </div>
           </DialogTrigger>
           <DialogContent className="rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden max-w-[400px]">
-            <div className="bg-primary p-8 text-white relative overflow-hidden text-left">
+            <div className="bg-primary p-4 md:p-8 text-white relative overflow-hidden text-left">
               <div className="absolute top-0 right-0 -mr-8 -mt-8 w-32 h-32 bg-white/10 rounded-full blur-2xl"></div>
               <div className="relative z-10 flex justify-between items-start">
                 <div>
@@ -69,7 +69,7 @@ const LiveDonar = () => {
                 </div>
               </div>
             </div>
-            <div className="p-8 space-y-6 bg-white text-left">
+            <div className="p-4 md:p-8 space-y-4 md:space-y-6 bg-white text-left">
               <div className="grid grid-cols-1 gap-4 text-sm">
                 <div className="flex items-center gap-3 text-gray-600">
                   <div className="w-8 h-8 rounded-lg bg-gray-50 flex items-center justify-center text-primary">

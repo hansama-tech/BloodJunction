@@ -4,14 +4,14 @@ import { Activity, Heart, Users, Globe2 } from "lucide-react";
 
 const AboutPage = () => {
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col relative overflow-hidden pb-20">
+    <div className="min-h-screen bg-gray-50 flex flex-col relative overflow-hidden pb-10 md:pb-20">
       {/* Background patterns */}
       <div className="absolute inset-0 bg-grid-pattern z-0 pointer-events-none opacity-50"></div>
       <div className="absolute top-0 right-0 -mr-40 -mt-40 w-96 h-96 rounded-full bg-red-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob"></div>
       <div className="absolute bottom-0 left-0 -ml-40 -mb-40 w-96 h-96 rounded-full bg-rose-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob animation-delay-2000"></div>
 
-      <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 z-10">
-        <div className="text-center mb-16">
+      <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 md:pt-16 z-10">
+        <div className="text-center mb-8 md:mb-16">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-100 text-primary mb-6 shadow-inner">
             <Heart className="w-8 h-8 fill-current" />
           </div>
@@ -21,8 +21,8 @@ const AboutPage = () => {
           <div className="w-24 h-1.5 bg-gradient-to-r from-red-600 to-rose-400 mx-auto rounded-full mb-8"></div>
         </div>
 
-        <div className="space-y-12 text-gray-600 text-lg leading-relaxed">
-          <div className="bg-white/70 backdrop-blur-md rounded-3xl p-8 md:p-12 shadow-xl border border-white/50 relative overflow-hidden group">
+        <div className="space-y-8 md:space-y-12 text-gray-600 text-lg leading-relaxed">
+          <div className="bg-white/70 backdrop-blur-md rounded-3xl p-6 md:p-12 shadow-xl border border-white/50 relative overflow-hidden group">
             <div className="absolute top-0 right-0 p-8 text-red-50 opacity-20 group-hover:scale-110 transition-transform duration-500">
               <Globe2 size={120} />
             </div>
@@ -39,8 +39,8 @@ const AboutPage = () => {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div className="bg-white rounded-3xl p-8 shadow-md border border-gray-100 hover:shadow-lg transition-shadow">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+            <div className="bg-white rounded-3xl p-6 md:p-8 shadow-md border border-gray-100 hover:shadow-lg transition-shadow">
               <div className="w-12 h-12 bg-red-50 rounded-2xl flex items-center justify-center text-primary mb-6">
                 <Activity className="w-6 h-6" />
               </div>
@@ -51,7 +51,7 @@ const AboutPage = () => {
               </p>
             </div>
 
-            <div className="bg-white rounded-3xl p-8 shadow-md border border-gray-100 hover:shadow-lg transition-shadow">
+            <div className="bg-white rounded-3xl p-6 md:p-8 shadow-md border border-gray-100 hover:shadow-lg transition-shadow">
               <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600 mb-6">
                 <Users className="w-6 h-6" />
               </div>
@@ -81,7 +81,7 @@ const AboutPage = () => {
           </div>
         </div>
 
-        <div className="mt-20">
+        <div className="mt-10 md:mt-20">
           <TeamPage />
         </div>
       </main>

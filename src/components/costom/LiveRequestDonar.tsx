@@ -24,11 +24,11 @@ const LiveRequestDonar = () => {
         </TabsList>
         <TabsContent value="Request" className="mt-1">
           <div>
-            <h1 className="bg-red-600 text-white font-bold  p-1 mb-2">
+            <h1 className="bg-red-600 text-white font-bold px-4 py-2 mb-2 rounded-md">
               Required Blood Patient
             </h1>
             <div className="flex">
-              <ScrollArea className="max-h-[80vh] w-full rounded-md border px-4 py-2 lg:px-0">
+              <ScrollArea className="max-h-[80vh] w-full rounded-md border p-2 md:p-4">
                 <LiveBloodRequired />
               </ScrollArea>
             </div>
@@ -36,11 +36,11 @@ const LiveRequestDonar = () => {
         </TabsContent>
         <TabsContent value="Donar" className="mt-1">
           <div>
-            <h1 className="bg-red-600 text-white font-bold  p-1  mb-2">
-              Recently join Donar
+            <h1 className="bg-red-600 text-white font-bold px-4 py-2 mb-2 rounded-md">
+              Recently joined Donors
             </h1>
             <div className="flex">
-              <ScrollArea className="max-h-[80vh] w-full rounded-md border px-4 py-2 lg:px-0">
+              <ScrollArea className="max-h-[80vh] w-full rounded-md border p-2 md:p-4">
                 <LiveDonar />
               </ScrollArea>
             </div>

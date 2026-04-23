@@ -28,18 +28,18 @@ export default function Home() {
       <div className="absolute top-0 right-0 -mr-40 -mt-40 w-96 h-96 rounded-full bg-red-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob"></div>
       <div className="absolute top-40 left-0 -ml-40 w-72 h-72 rounded-full bg-rose-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob animation-delay-2000"></div>
 
-      <main className="flex-1 flex flex-col items-center w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-10 z-10">
+      <main className="flex-1 flex flex-col items-center w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-10 z-10">
 
         {/* Modern Hero Section */}
-        <div className="w-full text-center max-w-4xl mx-auto pt-10 pb-20">
+        <div className="w-full text-center max-w-4xl mx-auto pt-4 pb-12 md:pt-10 md:pb-20">
           <div className="inline-flex items-center rounded-full px-4 py-1.5 text-sm font-medium bg-red-50 text-primary mb-8 border border-red-100 shadow-sm">
             <Activity className="w-4 h-4 mr-2" />
             {t('hero.donation_badge')}
           </div>
-          <h1 className="text-5xl md:text-6xl font-extrabold tracking-tight text-gray-900 mb-6 leading-tight">
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-gray-900 mb-6 leading-tight">
             {t('hero.title_start')} <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-600 to-rose-400">{t('hero.title_highlight')}</span>{t('hero.title_end')}
           </h1>
-          <p className="text-lg md:text-xl text-gray-600 mb-10 max-w-2xl mx-auto">
+          <p className="text-base sm:text-lg md:text-xl text-gray-600 mb-8 md:mb-10 max-w-2xl mx-auto px-2">
             {t('hero.subtitle')}
           </p>
 
@@ -51,26 +51,32 @@ export default function Home() {
             </Link>
             <Link href="/request-blood">
               <Button size="lg" variant="outline" className="w-full sm:w-auto h-14 px-8 text-lg font-semibold rounded-full border-2 border-gray-200 hover:border-primary hover:text-primary hover:bg-red-50 transition-all duration-300">
-                <Activity className="mr-2 h-5 w-5" /> {t('hero.cta_find')}
+                <Activity className="mr-2 h-5 w-5" /> Request Blood
               </Button>
             </Link>
           </div>
 
-          <div className="mt-8 flex items-center justify-center gap-6 text-gray-500 font-medium text-sm">
-            <Link href="/find-blood" className="flex items-center hover:text-primary transition-colors">
-              <Search className="w-4 h-4 mr-1" /> {t('hero.find_donor')}
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+            <Link href="/find-blood">
+              <div className="flex items-center px-5 py-2.5 bg-white border border-gray-200 rounded-full shadow-sm text-gray-700 font-medium hover:text-primary hover:border-red-200 hover:bg-red-50 hover:-translate-y-0.5 hover:shadow-md transition-all duration-300 group">
+                <Search className="w-4 h-4 mr-2 text-gray-400 group-hover:text-primary transition-colors" /> 
+                {t('hero.find_donor')}
+              </div>
             </Link>
-            <span className="w-1.5 h-1.5 rounded-full bg-gray-300"></span>
-            <Link href="/blood-bank" className="flex items-center hover:text-primary transition-colors">
-              <Building2 className="w-4 h-4 mr-1" /> {t('nav.blood_banks')}
+            
+            <Link href="/blood-bank">
+              <div className="flex items-center px-5 py-2.5 bg-white border border-gray-200 rounded-full shadow-sm text-gray-700 font-medium hover:text-primary hover:border-red-200 hover:bg-red-50 hover:-translate-y-0.5 hover:shadow-md transition-all duration-300 group">
+                <Building2 className="w-4 h-4 mr-2 text-gray-400 group-hover:text-primary transition-colors" /> 
+                {t('nav.blood_banks')}
+              </div>
             </Link>
           </div>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-8 w-full mt-10">
-          <div className="w-full lg:w-3/4 flex flex-col gap-8">
-            <div className="bg-white rounded-3xl soft-shadow p-6 sm:p-10 border border-gray-100">
-              <h2 className="text-2xl font-bold text-gray-900 mb-8 flex items-center">
+        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 w-full mt-6 lg:mt-10">
+          <div className="w-full lg:w-3/4 flex flex-col gap-6 lg:gap-8">
+            <div className="bg-white rounded-3xl soft-shadow p-5 sm:p-8 lg:p-10 border border-gray-100">
+              <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-6 lg:mb-8 flex items-center">
                 <Users className="w-6 h-6 mr-3 text-primary" /> {t('hero.donors_dir')}
               </h2>
               <BloodList />
@@ -87,8 +93,8 @@ export default function Home() {
                   fill
                 />
               </div>
-              <div className="md:w-3/5 p-8 lg:p-10 flex flex-col justify-center bg-gradient-to-br from-white to-red-50/30">
-                <h2 className="text-3xl font-bold text-gray-900 mb-4">
+              <div className="md:w-3/5 p-6 sm:p-8 lg:p-10 flex flex-col justify-center bg-gradient-to-br from-white to-red-50/30">
+                <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-4">
                   Why Should You Donate Blood?
                 </h2>
                 <div className="w-12 h-1 bg-primary rounded-full mb-6"></div>
@@ -107,15 +113,16 @@ export default function Home() {
                         Watch Video
                       </Button>
                     </DialogTrigger>
-                    <DialogContent className="max-w-lg overflow-hidden bg-white border border-gray-100 rounded-2xl">
-                      <div className="flex flex-col items-center justify-center py-16 px-8 text-center gap-4">
-                        <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mb-2">
-                          <svg className="w-7 h-7 fill-current text-primary" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
-                        </div>
-                        <h3 className="text-xl font-bold text-gray-900">Video Coming Soon</h3>
-                        <p className="text-gray-500 text-sm max-w-xs">
-                          Our awareness video about blood donation is being prepared. Check back soon!
-                        </p>
+                    <DialogContent className="max-w-3xl p-0 overflow-hidden bg-black border-none rounded-2xl shadow-2xl">
+                      <div className="relative w-full aspect-video bg-black flex items-center justify-center">
+                        <video 
+                          controls 
+                          autoPlay 
+                          className="w-full h-full outline-none"
+                        >
+                          <source src="/video.mp4" type="video/mp4" />
+                          Your browser does not support the video tag.
+                        </video>
                       </div>
                     </DialogContent>
                   </Dialog>
@@ -140,7 +147,7 @@ export default function Home() {
         </div>
 
         {/* Premium Stats Footer */}
-        <div className="w-full mt-24 bg-white rounded-3xl soft-shadow border border-gray-100 p-8 sm:p-12 relative overflow-hidden">
+        <div className="w-full mt-12 lg:mt-24 bg-white rounded-3xl soft-shadow border border-gray-100 p-6 sm:p-8 md:p-12 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-64 bg-red-50 rounded-full blur-3xl -mx-20 -my-20"></div>
           <div className="relative z-10">
             <div className="text-center max-w-3xl mx-auto mb-12">
@@ -151,27 +158,27 @@ export default function Home() {
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
-              <div className="bg-gray-50 rounded-2xl p-6 text-center border border-gray-100 hover-lift">
-                <Users className="w-8 h-8 mx-auto text-primary mb-3" />
-                <div className="text-4xl font-black text-gray-900 mb-1">{count?.totalUser || "0"}</div>
-                <div className="text-sm font-medium text-gray-500 uppercase tracking-wider">{t('hero.active_users')}</div>
+              <div className="bg-gray-50 rounded-2xl p-4 sm:p-6 text-center border border-gray-100 hover-lift">
+                <Users className="w-6 h-6 sm:w-8 sm:h-8 mx-auto text-primary mb-2 sm:mb-3" />
+                <div className="text-2xl sm:text-4xl font-black text-gray-900 mb-1">{count?.totalUser || "0"}</div>
+                <div className="text-xs sm:text-sm font-medium text-gray-500 uppercase tracking-wider">{t('hero.active_users')}</div>
               </div>
 
-              <div className="bg-red-50 rounded-2xl p-6 text-center border border-red-100 hover-lift">
-                <HeartPulse className="w-8 h-8 mx-auto text-primary mb-3" />
-                <div className="text-4xl font-black text-primary mb-1">{count?.totalBloodDonors || "0"}</div>
-                <div className="text-sm font-medium text-red-800/60 uppercase tracking-wider">{t('hero.reg_donors')}</div>
+              <div className="bg-red-50 rounded-2xl p-4 sm:p-6 text-center border border-red-100 hover-lift">
+                <HeartPulse className="w-6 h-6 sm:w-8 sm:h-8 mx-auto text-primary mb-2 sm:mb-3" />
+                <div className="text-2xl sm:text-4xl font-black text-primary mb-1">{count?.totalBloodDonors || "0"}</div>
+                <div className="text-xs sm:text-sm font-medium text-red-800/60 uppercase tracking-wider">{t('hero.reg_donors')}</div>
               </div>
 
-              <div className="bg-gray-50 rounded-2xl p-6 text-center border border-gray-100 hover-lift">
-                <Building2 className="w-8 h-8 mx-auto text-blue-600 mb-3" />
-                <div className="text-4xl font-black text-gray-900 mb-1">{count?.totalApproveBloodBank || "0"}</div>
-                <div className="text-sm font-medium text-gray-500 uppercase tracking-wider">{t('nav.blood_banks')}</div>
+              <div className="bg-gray-50 rounded-2xl p-4 sm:p-6 text-center border border-gray-100 hover-lift">
+                <Building2 className="w-6 h-6 sm:w-8 sm:h-8 mx-auto text-blue-600 mb-2 sm:mb-3" />
+                <div className="text-2xl sm:text-4xl font-black text-gray-900 mb-1">{count?.totalApproveBloodBank || "0"}</div>
+                <div className="text-xs sm:text-sm font-medium text-gray-500 uppercase tracking-wider">{t('nav.blood_banks')}</div>
               </div>
 
-              <div className="bg-gray-50 rounded-2xl p-6 text-center border border-gray-100 hover-lift">
-                <Activity className="w-8 h-8 mx-auto text-orange-500 mb-3" />
-                <div className="text-4xl font-black text-gray-900 mb-1">{count?.totalBloodRequest || "0"}</div>
+              <div className="bg-gray-50 rounded-2xl p-4 sm:p-6 text-center border border-gray-100 hover-lift">
+                <Activity className="w-6 h-6 sm:w-8 sm:h-8 mx-auto text-orange-500 mb-2 sm:mb-3" />
+                <div className="text-2xl sm:text-4xl font-black text-gray-900 mb-1">{count?.totalBloodRequest || "0"}</div>
                 <div className="text-sm font-medium text-gray-500 uppercase tracking-wider">{t('hero.handled_req')}</div>
               </div>
             </div>

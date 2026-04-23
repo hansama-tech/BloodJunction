@@ -6,8 +6,7 @@ import axios from "axios";
 import { toast } from "@/components/ui/use-toast";
 import crypto from "crypto";
 import { Button } from "@/components/ui/button";
-import { Loader } from "lucide-react";
-// import Loader from "@/components/costom/loader";
+import CustomLoader from "@/components/costom/loader";
 
 const ResetPassword = () => {
   const [email, setEmail] = useState("montumali@2585");
@@ -115,7 +114,7 @@ const ResetPassword = () => {
           </div>
           <div className="flex justify-end">
             <Button onClick={loginUser} type="submit" className="mt-2">
-              {loading ? <Loader className="animate-spin"/> : "Send Link"}
+              {loading ? <CustomLoader size={20} className="text-white" /> : "Send Link"}
             </Button>
           </div>
           <div className="text-center mt-1">

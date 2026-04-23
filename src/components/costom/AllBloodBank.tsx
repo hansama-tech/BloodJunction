@@ -35,11 +35,11 @@ const AllBloodBank = ({ filterData }: any) => {
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-        <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
-          <span className="w-2 h-8 bg-blue-600 rounded-full"></span>
-          Available Blood Banks
-          <span className="ml-2 px-3 py-1 bg-blue-50 text-blue-600 text-sm rounded-full">
+      <div className="border-b border-gray-100 pb-4 mb-4">
+        <h2 className="text-xl md:text-2xl font-bold text-gray-900 flex flex-wrap items-center gap-2 md:gap-3">
+          <span className="w-1.5 h-6 md:w-2 md:h-8 bg-blue-600 rounded-full shrink-0"></span>
+          <span>Available Blood Banks</span>
+          <span className="ml-auto md:ml-2 px-3 py-1 bg-blue-50 text-blue-600 text-xs md:text-sm rounded-full whitespace-nowrap">
             {filterData.length} Results
           </span>
         </h2>
@@ -72,7 +72,7 @@ const AllBloodBank = ({ filterData }: any) => {
             </div>
 
             {/* Content Container */}
-            <div className="p-8 flex flex-col justify-between flex-1 relative">
+            <div className="p-4 sm:p-6 md:p-8 flex flex-col justify-between flex-1 relative">
               <div>
                 <div className="flex justify-between items-start gap-4 mb-6">
                   <h3 className="text-2xl font-bold text-gray-900 group-hover:text-blue-600 transition-colors">
@@ -133,7 +133,7 @@ const AllBloodBank = ({ filterData }: any) => {
                   </div>
 
                   {/* Right Column: Inventory Status */}
-                  <div className="bg-gray-50/50 rounded-2xl p-4 border border-gray-100">
+                  <div className="bg-gray-50/50 rounded-2xl p-3 md:p-4 border border-gray-100">
                     <div className="flex items-center justify-between mb-3 px-1">
                       <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
                         <div className="w-2 h-2 rounded-full bg-red-500"></div>
@@ -145,7 +145,7 @@ const AllBloodBank = ({ filterData }: any) => {
                         </span>
                       )}
                     </div>
-                    <div className="grid grid-cols-4 gap-2">
+                    <div className="grid grid-cols-4 gap-1.5 md:gap-2">
                       {[
                         { label: "A+", key: "stockAplus" },
                         { label: "A-", key: "stockAminus" },
@@ -165,11 +165,11 @@ const AllBloodBank = ({ filterData }: any) => {
                         return (
                           <div
                             key={item.key}
-                            className={`flex flex-col items-center justify-center p-2 rounded-xl border ${statusColor} transition-all duration-300`}
+                            className={`flex flex-col items-center justify-center py-1.5 px-1 md:p-2 rounded-lg md:rounded-xl border ${statusColor} transition-all duration-300`}
                             title={`${units} Units Available`}
                           >
-                            <span className="text-[10px] font-black">{item.label}</span>
-                            <span className="text-xs font-bold leading-none mt-0.5">{units}</span>
+                            <span className="text-[10px] md:text-xs font-black">{item.label}</span>
+                            <span className="text-[11px] md:text-xs font-bold leading-none mt-0.5">{units}</span>
                           </div>
                         );
                       })}
@@ -178,13 +178,13 @@ const AllBloodBank = ({ filterData }: any) => {
                 </div>
               </div>
 
-              <div className="mt-8 pt-6 border-t border-gray-50 flex items-center justify-between">
+              <div className="mt-8 pt-6 border-t border-gray-50 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-center gap-2 text-xs text-gray-400 font-medium">
                   <Calendar className="w-3.5 h-3.5" />
                   <span>Verified since {format(new Date(e.createdAt), "MMMM yyyy")}</span>
                 </div>
 
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
                   {e.mobileNo && (
                     <Link
                       href={`tel:${e.mobileNo}`}
@@ -205,7 +205,7 @@ const AllBloodBank = ({ filterData }: any) => {
                   )}
                   <Link
                     href={`/blood-bank/${e.id}`}
-                    className="inline-flex items-center gap-2 px-6 py-3 bg-green-500 hover:bg-green-600 text-white rounded-xl text-sm font-bold shadow-lg shadow-green-200 transition-all hover:-translate-y-0.5 ml-auto"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-2 bg-green-500 hover:bg-green-600 text-white rounded-xl text-xs font-bold shadow-md shadow-green-200 transition-all hover:-translate-y-0.5 ml-auto"
                   >
                     <Share2 className="w-4 h-4" />
                     Share Details

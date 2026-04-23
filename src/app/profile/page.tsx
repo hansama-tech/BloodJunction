@@ -13,7 +13,7 @@ import ProBlog from "@/components/costom/ProBlog";
 import ProNews from "@/components/costom/ProNews";
 import axios from "axios";
 import { toast } from "@/components/ui/use-toast";
-import { Loader } from "lucide-react";
+import CustomLoader from "@/components/costom/loader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronLeftSquare } from "lucide-react";
 import {
@@ -297,9 +297,8 @@ const ProfilePage = () => {
 
               <div className="relative z-10 w-full h-full">
                 {loader ? (
-                  <div className="h-full w-full flex flex-col justify-center items-center py-32 gap-4">
-                    <Activity className="animate-pulse text-primary h-12 w-12" />
-                    <p className="text-gray-400 font-medium animate-pulse">Syncing your data...</p>
+                  <div className="h-full w-full flex flex-col justify-center items-center py-32">
+                    <CustomLoader size={64} text="Syncing your data..." />
                   </div>
                 ) : (
                   <div className="h-full animate-in fade-in duration-700 slide-in-from-bottom-6">
