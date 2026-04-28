@@ -98,7 +98,6 @@ export async function GET(req: Request) {
       }
     }
   } catch (err) {
-    console.log("Error in Blood Bank search", err);
     return NextResponse.json({ success: false, message: "something wrong" });
   }
 }

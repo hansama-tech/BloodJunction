@@ -9,7 +9,7 @@ import { toast } from "@/components/ui/use-toast";
 import Loader from "./loader";
 import Link from "next/link";
 import Cookies from "js-cookie";
-import { Eye, EyeOff, Mail, Lock } from "lucide-react";
+import { Eye, EyeOff, Mail, Lock, Droplet } from "lucide-react";
 
 const Login = () => {
   const [email, setEmail] = useState("");
@@ -76,7 +76,6 @@ const Login = () => {
         password,
       });
       setError(response.data.message);
-      console.log("Registration response:", response.data);
       if (response.data.success) {
         setIDInCookie(response.data.data.id, response.data.data.fullName, response.data.data.token);
         toast({
@@ -87,7 +86,6 @@ const Login = () => {
         window.location.replace("/");
       }
     } catch (err: any) {
-      console.log(err);
       const errorMessage =
         err.response?.data?.message || "Login failed. Please try again.";
       setError(errorMessage);
@@ -102,11 +100,13 @@ const Login = () => {
   };
 
   return (
-    <main className="flex items-center justify-center bg-gradient-to-br shadow-lg to-indigo-100">
-      <div className="w-full max-w-md bg-white rounded-xl shadow-lg p-6 py-4">
-        <div className="text-center mb-6">
-          <h1 className="text-xl font-bold text-gray-900 mb-1">Welcome Back</h1>
-          <p className="text-gray-600">Sign in to your account</p>
+    <div className="w-full max-w-md bg-white rounded-[2rem] shadow-xl border border-gray-100 p-5 sm:p-10 transition-all hover:shadow-red-500/5 mt-4">
+        <div className="text-center mb-8">
+          <div className="mx-auto h-16 w-16 bg-red-50 rounded-full flex items-center justify-center mb-5">
+            <Droplet className="h-8 w-8 text-primary" fill="currentColor" />
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2 tracking-tight">Welcome Back</h1>
+          <p className="text-sm text-gray-500">Sign in to your BloodJunction account</p>
         </div>
 
         <form onSubmit={loginUser} className="space-y-3">
@@ -118,8 +118,8 @@ const Login = () => {
             >
               Email
             </Label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+            <div className="relative group">
+              <Mail className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4 group-focus-within:text-primary transition-colors" />
               <Input
                 type="email"
                 id="email"
@@ -130,7 +130,7 @@ const Login = () => {
                   if (emailError) validateEmail(e.target.value);
                 }}
                 onBlur={() => validateEmail(email)}
-                className={`pl-10 ${emailError ? "border-red-500 focus:border-red-500" : ""
+                className={`pl-11 h-12 bg-gray-50 border-gray-200 rounded-xl focus:bg-white transition-all ${emailError ? "border-red-500 focus:border-red-500 ring-red-100" : "focus:border-primary focus:ring-red-100"
                   }`}
                 required
               />
@@ -146,8 +146,8 @@ const Login = () => {
             >
               Password
             </Label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+            <div className="relative group">
+              <Lock className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4 group-focus-within:text-primary transition-colors" />
               <Input
                 type={showPassword ? "text" : "password"}
                 id="password"
@@ -158,14 +158,14 @@ const Login = () => {
                   if (passwordError) validatePassword(e.target.value);
                 }}
                 onBlur={() => validatePassword(password)}
-                className={`pl-10 pr-10 ${passwordError ? "border-red-500 focus:border-red-500" : ""
+                className={`pl-11 pr-11 h-12 bg-gray-50 border-gray-200 rounded-xl focus:bg-white transition-all ${passwordError ? "border-red-500 focus:border-red-500 ring-red-100" : "focus:border-primary focus:ring-red-100"
                   }`}
                 required
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+                className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? (
@@ -181,23 +181,24 @@ const Login = () => {
           </div>
 
           {/* Remember Me and Forgot Password */}
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between pt-2">
             <div className="flex items-center space-x-2">
               <Checkbox
                 id="remember"
                 checked={rememberMe}
                 onCheckedChange={(checked) => setRememberMe(checked as boolean)}
+                className="border-gray-300 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
               />
               <Label
                 htmlFor="remember"
-                className="text-sm text-gray-600 cursor-pointer"
+                className="text-sm text-gray-600 cursor-pointer font-medium"
               >
                 Remember me
               </Label>
             </div>
             <Link
               href="/login/resetPassword"
-              className="text-sm text-blue-600 hover:text-blue-800 font-medium"
+              className="text-sm text-primary hover:text-red-700 font-semibold transition-colors"
             >
               Forgot password?
             </Link>
@@ -219,31 +220,17 @@ const Login = () => {
           )}
 
           {/* Login Button */}
-          <Button
-            type="submit"
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5"
-            disabled={loading}
-          >
-            {loading ? <Loader /> : "Sign In"}
-          </Button>
-
-          {/* Coming Soon Note */}
-          <p className="text-center text-xs text-gray-400 mt-1">
-            More sign-in options coming soon
-          </p>
-
-          {/* Sign Up Link */}
-          {/* <div className="text-center">
-            <p className="text-sm text-gray-600">
-              Don't have an account?{" "}
-              <Link href="/signup" className="text-blue-600 hover:text-blue-800 font-medium">
-                Sign up
-              </Link>
-            </p>
-          </div> */}
+          <div className="pt-4">
+            <Button
+              type="submit"
+              className="w-full bg-primary hover:bg-red-700 text-white font-semibold h-12 rounded-xl shadow-md hover:shadow-lg transition-all"
+              disabled={loading}
+            >
+              {loading ? <Loader className="animate-spin" /> : "Sign In"}
+            </Button>
+          </div>
         </form>
       </div>
-    </main>
   );
 };
 

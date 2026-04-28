@@ -8,9 +8,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import BloodDoner from "@/components/costom/BloodDoner";
+import BloodDoner from "@/components/custom/BloodDoner";
 import axios from "axios";
-import LocationSelector from "@/components/costom/LocationSelector";
+import LocationSelector from "@/components/custom/LocationSelector";
 import { Droplets, Search } from "lucide-react";
 
 const FindBlood = () => {
@@ -39,7 +39,6 @@ const FindBlood = () => {
       const bloodDonars = await axios.get(url);
       setDonarData(bloodDonars.data.data);
     } catch (err) {
-      console.log(err);
     }
   };
 

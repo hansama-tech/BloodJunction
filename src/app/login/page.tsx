@@ -1,7 +1,7 @@
 import React from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import Login from "@/components/costom/Login";
-import Register from "@/components/costom/Register";
+import Login from "@/components/custom/Login";
+import Register from "@/components/custom/Register";
 
 const LoginAuth = () => {
   return (

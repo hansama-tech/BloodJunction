@@ -16,7 +16,7 @@ import { toast } from "@/components/ui/use-toast";
 import axios from "axios";
 import Cookies from "js-cookie";
 import { useRouter } from "next/navigation";
-import LocationSelector from "@/components/costom/LocationSelector";
+import LocationSelector from "@/components/custom/LocationSelector";
 import { Stethoscope, Droplets, MapPin, Contact, CheckCircle2 } from "lucide-react";
 
 const RequestBlood = () => {
@@ -109,7 +109,6 @@ const RequestBlood = () => {
         title: "Something went wrong",
         variant: "destructive",
       });
-      console.log(err);
     }
   };
 

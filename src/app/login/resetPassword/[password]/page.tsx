@@ -7,9 +7,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import axios from "axios";
 import { toast } from "@/components/ui/use-toast";
-// import Loader from "@/components/costom/loader";
+// import Loader from "@/components/custom/loader";
 import { ShieldAlert } from "lucide-react";
-import CustomLoader from "@/components/costom/loader";
+import CustomLoader from "@/components/custom/loader";
 
 
 const ResetPass = () => {
@@ -31,7 +31,6 @@ const ResetPass = () => {
       });
     } catch (err) {
       toast({ description: "Error", variant: "destructive" });
-      console.log(err);
     }
   };
 
@@ -54,7 +53,6 @@ const ResetPass = () => {
           SetComPassword("");
         } catch (err) {
           toast({ description: "Something wrong", variant: "destructive" });
-          console.log(err);
         } finally {
           setLoading(false);
         }
@@ -73,12 +71,10 @@ const ResetPass = () => {
           tokanId,
         });
         setError(response.data.message);
-        console.log("Registration response:", response.data);
         setTokanDStatus(response.data.status);
         setPassword("")
         SetComPassword("")
       } catch (err) {
-        console.log(err);
       } finally {
         setTokanLoding(false);
       }

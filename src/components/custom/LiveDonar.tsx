@@ -20,7 +20,6 @@ const LiveDonar = () => {
       const requestData = await axios.get("/api/doner/livedonar");
       setDonarData(requestData.data.data.reverse());
     } catch (err) {
-      console.log(err);
     }
   };
   useEffect(() => {

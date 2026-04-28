@@ -5,7 +5,7 @@ import whyBlood from "../../../assets/whyBlood.jpg";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Copy, Calendar, User, ArrowLeft, Share2, PenTool } from "lucide-react";
-import CustomLoader from "@/components/costom/loader";
+import CustomLoader from "@/components/custom/loader";
 import { Button } from "@/components/ui/button";
 import axios from "axios";
 import { MessageSquare } from "lucide-react";
@@ -26,7 +26,6 @@ const BlogDetailsPage = () => {
         const responseData = await axios.get(`/api/blogs?blogId=${blogId}`);
         setBlogData(responseData.data.data);
       } catch (err) {
-        console.log(err);
       } finally {
         setLoder(false);
       }

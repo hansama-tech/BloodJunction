@@ -4,16 +4,16 @@ import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LogOut, User, Droplets, Heart, Building2, CalendarHeart, Newspaper, BookOpen, Activity, ChevronRight } from "lucide-react";
-import ProfileInfo from "@/components/costom/ProfileInfo";
-import ProBloodBank from "@/components/costom/ProBloodBank";
-import ProBloodDonar from "@/components/costom/ProBloodDonar";
-import ProBloodRequest from "@/components/costom/ProBloodRequest";
-import ProEvent from "@/components/costom/ProEvent";
-import ProBlog from "@/components/costom/ProBlog";
-import ProNews from "@/components/costom/ProNews";
+import ProfileInfo from "@/components/custom/ProfileInfo";
+import ProBloodBank from "@/components/custom/ProBloodBank";
+import ProBloodDonar from "@/components/custom/ProBloodDonar";
+import ProBloodRequest from "@/components/custom/ProBloodRequest";
+import ProEvent from "@/components/custom/ProEvent";
+import ProBlog from "@/components/custom/ProBlog";
+import ProNews from "@/components/custom/ProNews";
 import axios from "axios";
 import { toast } from "@/components/ui/use-toast";
-import CustomLoader from "@/components/costom/loader";
+import CustomLoader from "@/components/custom/loader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronLeftSquare } from "lucide-react";
 import {
@@ -55,7 +55,6 @@ const ProfilePage = () => {
       const data = await axios.get(`/api/user/register?id=${userId}`);
       setUserData(data.data.userData);
     } catch (err) {
-      console.log(err);
     } finally {
       setLoader(false);
     }

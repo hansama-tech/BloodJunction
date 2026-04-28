@@ -35,7 +35,6 @@ const ApproveNews = () => {
       setApproveNews(data.data.ApproveNews.reverse());
       setRejectNews(data.data.RejectedNews.reverse());
     } catch (err) {
-      console.log(err);
     }
   };
 

@@ -18,7 +18,6 @@ export async function POST(req: Request) {
     });
 
     // In a real app, you'd trigger Email/SMS here
-    console.log(`Matching Alert: Notifying ${matchingDonors.length} donors for ${data.bloodGroup} in ${data.city}`);
 
     return NextResponse.json({
       success: true,

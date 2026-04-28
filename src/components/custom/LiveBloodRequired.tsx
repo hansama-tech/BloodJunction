@@ -22,7 +22,6 @@ const LiveBloodRequired = () => {
       const requestData = await axios.get("/api/requestblood");
       setRequestData(requestData.data.bloodRequestData.reverse());
     } catch (err) {
-      console.log(err);
     }
   };
 

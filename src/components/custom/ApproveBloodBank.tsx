@@ -23,31 +23,30 @@ import { toast } from "../ui/use-toast";
 import { format } from "date-fns";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
-const ApproveBlog = () => {
-  const [pendingBlogs, setPendingBlogs] = useState<any>();
-  const [approveBlogs, setApproveBlogs] = useState<any>();
-  const [rejectBlogs, setRejectBlogs] = useState<any>();
+const ApproveBloodBank = () => {
+  const [pendingBloodBank, setPendingBloodBank] = useState<any>();
+  const [approveBloodBank, setApproveBloodBank] = useState<any>();
+  const [rejectBloodBank, setRejectBloodBank] = useState<any>();
 
   const getEventData = async () => {
     try {
-      const data = await axios.get("api/blogs/status");
-      setPendingBlogs(data.data.PendingBlog.reverse());
-      setApproveBlogs(data.data.ApproveBlog.reverse());
-      setRejectBlogs(data.data.RejectedBlog.reverse());
+      const data = await axios.get("api/bloodbank/status");
+      setPendingBloodBank(data.data.PendingBloodBank.reverse());
+      setApproveBloodBank(data.data.ApproveBloodBank.reverse());
+      setRejectBloodBank(data.data.RejectedBloodBank.reverse());
     } catch (err) {
-      console.log(err);
     }
   };
 
-  const blogApprove = async (id: any) => {
+  const bloodBankApprove = async (id: any) => {
     axios
-      .put("/api/blogs/status", {
+      .put("/api/bloodbank/status", {
         id: id,
         status: "APPROVED",
       })
       .then((res) => {
         toast({
-          description: "Blog Approve successfully",
+          description: "BloodBank Approve successfully",
           variant: "default",
         });
         window.location.reload();
@@ -57,15 +56,15 @@ const ApproveBlog = () => {
       });
     window.location.reload();
   };
-  const blogReject = async (id: any) => {
+  const bloodBankReject = async (id: any) => {
     axios
-      .put("/api/blogs/status", {
+      .put("/api/bloodbank/status", {
         id: id,
         status: "REJECTED",
       })
       .then((res) => {
         toast({
-          description: "Blog Reject successfully",
+          description: "BloodBank Reject successfully",
           variant: "default",
         });
         window.location.reload();
@@ -89,13 +88,24 @@ const ApproveBlog = () => {
           </AccordionTrigger>
           <AccordionContent>
             <div className="mt-2">
-              {pendingBlogs?.map((e: any) => (
+              {pendingBloodBank?.map((e: any) => (
                 <div
                   key={e.id}
                   className="border relative mb-3 flex flex-col gap-2 box_shadow rounded-sm p-1"
                 >
-                  <h2 className="text-lg">Title: {e.title}</h2>
-                  <h3 className="text-md">Auther: {e.author}</h3>
+                  <h2 className="text-lg">Title: {e.organization}</h2>
+                  {e.email && (
+                    <h3 className="text-md">
+                      Email: ✉️
+                      <Link
+                        className="text-blue-500"
+                        href={`mailto:${e.email}`}
+                      >
+                        {" "}
+                        {e.email}
+                      </Link>
+                    </h3>
+                  )}
                   <h3 className="text-md">
                     CreateAt: {format(new Date(e.createdAt), "dd-MM-yyyy")}
                   </h3>
@@ -116,7 +126,7 @@ const ApproveBlog = () => {
                                 </div>
                                 <div className="flex flex-col gap-3">
                                   <h1 className="text-2xl  text-red-600 font-bold">
-                                    {e.title}
+                                    {e.organization}
                                   </h1>
                                   <h2 className="text-xl">
                                     Status:{" "}
@@ -124,32 +134,54 @@ const ApproveBlog = () => {
                                       {e.status}
                                     </span>
                                   </h2>
-                                  <h3 className="text-lg">{e.author}</h3>
-                                  <h2 className="text-lg">
-                                    ✉️
-                                    <Link
-                                      className="text-blue-500"
-                                      href={`mailto:${e.email}`}
-                                    >
-                                      {" "}
-                                      {e.email}
-                                    </Link>
-                                  </h2>
-                                  <h2 className="text-lg">
-                                    Blog Added Date:{" "}
-                                    {format(
-                                      new Date(e.createdAt),
-                                      "yyyy-MM-dd"
+                                  <h3 className="text-lg">📍{e.address}</h3>
+                                  <div className="text-lg">
+                                    <span className="ml-4">{e.city}</span>,{" "}
+                                    <span>{e.district}</span>,{" "}
+                                    <span>{e.state}</span>,{" "}
+                                    <span>{e.pincode}</span>
+                                  </div>
+                                  <div className="text-lg">
+                                    ☎️<span> {e.mobileNo}</span>
+                                    {e.altMobileNo && (
+                                      <span>, {e.altMobileNo}</span>
                                     )}
-                                  </h2>
-                                  <p className="tetx-md">{e.description}</p>
+                                  </div>
+                                  {e.email && (
+                                    <h2 className="text-lg">
+                                      ✉️
+                                      <Link
+                                        className="text-blue-500"
+                                        href={`mailto:${e.email}`}
+                                      >
+                                        {" "}
+                                        {e.email}
+                                      </Link>
+                                    </h2>
+                                  )}
+
+                                  {/* {e.website && (
+                                    <Link
+                                      href={"montu.bio"}
+                                      className="text-blue-600"
+                                    >
+                                      🌐 {e.website}
+                                    </Link>
+                                  )} */}
+
+                                  {e.serviceTime && (
+                                    <h2 className="text-lg">
+                                      ⌛️Service Time:{" "}
+                                      <span>{e.serviceTime}</span>
+                                    </h2>
+                                  )}
                                 </div>
                               </div>
                               <div className="py-5 flex justify-evenly">
                                 <Button
                                   variant={"destructive"}
                                   onClick={() => {
-                                    blogReject(e.id);
+                                    bloodBankReject(e.id);
                                   }}
                                 >
                                   Reject
@@ -158,7 +190,7 @@ const ApproveBlog = () => {
                                   className="bg-green-600 text-white hover:text-black"
                                   variant={"secondary"}
                                   onClick={() => {
-                                    blogApprove(e.id);
+                                    bloodBankApprove(e.id);
                                   }}
                                 >
                                   Approve
@@ -181,7 +213,7 @@ const ApproveBlog = () => {
           </AccordionTrigger>
           <AccordionContent>
             <div className="mt-2">
-              {approveBlogs?.map((e: any) => (
+              {approveBloodBank?.map((e: any) => (
                 <div
                   key={e.id}
                   className="border relative mb-3 flex flex-col gap-2 box_shadow rounded-sm p-1"
@@ -208,7 +240,7 @@ const ApproveBlog = () => {
                                 </div>
                                 <div className="flex flex-col gap-3">
                                   <h1 className="text-2xl  text-red-600 font-bold">
-                                    {e.title}
+                                    {e.organization}
                                   </h1>
                                   <h2 className="text-xl">
                                     Status:{" "}
@@ -216,32 +248,54 @@ const ApproveBlog = () => {
                                       {e.status}
                                     </span>
                                   </h2>
-                                  <h3 className="text-lg">{e.author}</h3>
-                                  <h2 className="text-lg">
-                                    ✉️
-                                    <Link
-                                      className="text-blue-500"
-                                      href={`mailto:${e.email}`}
-                                    >
-                                      {" "}
-                                      {e.email}
-                                    </Link>
-                                  </h2>
-                                  <h2 className="text-lg">
-                                    Blog Added Date:{" "}
-                                    {format(
-                                      new Date(e.createdAt),
-                                      "dd-MM-yyyy"
+                                  <h3 className="text-lg">📍{e.address}</h3>
+                                  <div className="text-lg">
+                                    <span className="ml-4">{e.city}</span>,{" "}
+                                    <span>{e.district}</span>,{" "}
+                                    <span>{e.state}</span>,{" "}
+                                    <span>{e.pincode}</span>
+                                  </div>
+                                  <div className="text-lg">
+                                    ☎️<span> {e.mobileNo}</span>
+                                    {e.altMobileNo && (
+                                      <span>, {e.altMobileNo}</span>
                                     )}
-                                  </h2>
-                                  <p className="tetx-md">{e.description}</p>
+                                  </div>
+                                  {e.email && (
+                                    <h2 className="text-lg">
+                                      ✉️
+                                      <Link
+                                        className="text-blue-500"
+                                        href={`mailto:${e.email}`}
+                                      >
+                                        {" "}
+                                        {e.email}
+                                      </Link>
+                                    </h2>
+                                  )}
+
+                                  {/* {e.website && (
+                                    <Link
+                                      href={"montu.bio"}
+                                      className="text-blue-600"
+                                    >
+                                      🌐 {e.website}
+                                    </Link>
+                                  )} */}
+
+                                  {e.serviceTime && (
+                                    <h2 className="text-lg">
+                                      ⌛️Service Time:{" "}
+                                      <span>{e.serviceTime}</span>
+                                    </h2>
+                                  )}
                                 </div>
                               </div>
                               <div className="py-5 flex justify-end">
                                 <Button
                                   variant={"destructive"}
                                   onClick={() => {
-                                    blogReject(e.id);
+                                    bloodBankReject(e.id);
                                   }}
                                 >
                                   Reject
@@ -261,9 +315,9 @@ const ApproveBlog = () => {
         <AccordionItem value="item-3">
           <AccordionTrigger className="text-red-600">Rejected</AccordionTrigger>
           <AccordionContent>
-            {rejectBlogs ? (
+            {rejectBloodBank ? (
               <div className="mt-2">
-                {rejectBlogs?.map((e: any) => (
+                {rejectBloodBank?.map((e: any) => (
                   <div
                     key={e.id}
                     className="border relative mb-3 flex flex-col gap-2 box_shadow rounded-sm p-1"
@@ -289,8 +343,8 @@ const ApproveBlog = () => {
                                     />
                                   </div>
                                   <div className="flex flex-col gap-3">
-                                    <h1 className="text-2xl  text-red-600 font-bold">
-                                      {e.title}
+                                    <h1 className="text-2xl text-red-600 font-bold">
+                                      {e.organization}
                                     </h1>
                                     <h2 className="text-xl">
                                       Status:{" "}
@@ -298,25 +352,47 @@ const ApproveBlog = () => {
                                         {e.status}
                                       </span>
                                     </h2>
-                                    <h3 className="text-lg">{e.author}</h3>
-                                    <h2 className="text-lg">
-                                      ✉️
-                                      <Link
-                                        className="text-blue-500"
-                                        href={`mailto:${e.email}`}
-                                      >
-                                        {" "}
-                                        {e.email}
-                                      </Link>
-                                    </h2>
-                                    <h2 className="text-lg">
-                                      Blog Added Date:{" "}
-                                      {format(
-                                        new Date(e.createdAt),
-                                        "dd-MM-yyyy"
+                                    <h3 className="text-lg">📍{e.address}</h3>
+                                    <div className="text-lg">
+                                      <span className="ml-4">{e.city}</span>,{" "}
+                                      <span>{e.district}</span>,{" "}
+                                      <span>{e.state}</span>,{" "}
+                                      <span>{e.pincode}</span>
+                                    </div>
+                                    <div className="text-lg">
+                                      ☎️<span> {e.mobileNo}</span>
+                                      {e.altMobileNo && (
+                                        <span>, {e.altMobileNo}</span>
                                       )}
-                                    </h2>
-                                    <p className="tetx-md">{e.description}</p>
+                                    </div>
+                                    {e.email && (
+                                      <h2 className="text-lg">
+                                        ✉️
+                                        <Link
+                                          className="text-blue-500"
+                                          href={`mailto:${e.email}`}
+                                        >
+                                          {" "}
+                                          {e.email}
+                                        </Link>
+                                      </h2>
+                                    )}
+
+                                    {/* {e.website && (
+                                      <Link
+                                        href={"montu.bio"}
+                                        className="text-blue-600"
+                                      >
+                                        🌐 {e.website}
+                                      </Link>
+                                    )} */}
+
+                                    {e.serviceTime && (
+                                      <h2 className="text-lg">
+                                        ⌛️Service Time:{" "}
+                                        <span>{e.serviceTime}</span>
+                                      </h2>
+                                    )}
                                   </div>
                                 </div>
                                 <div className="py-5 flex justify-end">
@@ -324,7 +400,7 @@ const ApproveBlog = () => {
                                     className="bg-green-600 text-white hover:text-black"
                                     variant={"secondary"}
                                     onClick={() => {
-                                      blogApprove(e.id);
+                                      bloodBankApprove(e.id);
                                     }}
                                   >
                                     Approve
@@ -341,7 +417,7 @@ const ApproveBlog = () => {
               </div>
             ) : (
               <div className="border box_shadow p-5 w-full text-center">
-                Not any Rejected event
+                Not any Rejected BloodBank
               </div>
             )}
           </AccordionContent>
@@ -351,4 +427,4 @@ const ApproveBlog = () => {
   );
 };
 
-export default ApproveBlog;
+export default ApproveBloodBank;
