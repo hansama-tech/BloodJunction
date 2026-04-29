@@ -1,13 +1,23 @@
-import React from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import LiveBloodRequired from "./LiveBloodRequired";
 import LiveDonar from "./LiveDonar";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useSearchParams } from "next/navigation";
 
-const LiveRequestDonar = () => {
+const LiveRequestDonarContent = () => {
+  const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = useState("Donar");
+
+  useEffect(() => {
+    if (searchParams.get("requestId")) {
+      setActiveTab("Request");
+    }
+  }, [searchParams]);
+
   return (
     <>
-      <Tabs defaultValue="Donar" className="w-full">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="w-full p-0 rounded-none m-0 h-fit">
           <TabsTrigger
             className="w-full py-2 bg-white text-red-600 data-[state=active]:bg-red-600 rounded-none data-[state=active]:text-white "
@@ -29,7 +39,9 @@ const LiveRequestDonar = () => {
             </h1>
             <div className="flex">
               <ScrollArea className="max-h-[80vh] w-full rounded-md border p-2 md:p-4">
-                <LiveBloodRequired />
+                <Suspense fallback={<div className="p-4 text-center text-gray-500">Loading requests...</div>}>
+                  <LiveBloodRequired />
+                </Suspense>
               </ScrollArea>
             </div>
           </div>
@@ -48,6 +60,14 @@ const LiveRequestDonar = () => {
         </TabsContent>
       </Tabs>
     </>
+  );
+};
+
+const LiveRequestDonar = () => {
+  return (
+    <Suspense fallback={<div className="p-4 text-center text-gray-500">Loading...</div>}>
+      <LiveRequestDonarContent />
+    </Suspense>
   );
 };
 

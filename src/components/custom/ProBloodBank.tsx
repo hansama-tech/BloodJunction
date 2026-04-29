@@ -13,15 +13,20 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Package, Save, History, CheckCircle2 } from "lucide-react";
+import { Package, Save, History, Pencil, CheckCircle2 } from "lucide-react";
 import axios from "axios";
 import { toast } from "../ui/use-toast";
 import { format } from "date-fns";
+import LocationSelector from "@/components/custom/LocationSelector";
 
 const ProBloodBank = (props: any) => {
   const [bloodBankData, setBloodBanksData] = useState(props.bloodBanks);
   const [loading, setLoading] = useState(false);
+  const [editLoading, setEditLoading] = useState(false);
+  // Stores location data per blood bank id for the edit dialog
+  const [editLocationData, setEditLocationData] = useState<Record<string, any>>({});
 
   const bloodGroups = [
     { key: "stockAplus", label: "A+" },
@@ -57,6 +62,32 @@ const ProBloodBank = (props: any) => {
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleEditBloodBank = async (id: string, formData: any) => {
+    setEditLoading(true);
+    try {
+      const response = await axios.patch(`/api/bloodbank/${id}`, formData);
+      if (response.data.success) {
+        setBloodBanksData((prev: any) =>
+          prev.map((bank: any) =>
+            bank.id === id ? { ...bank, ...response.data.data } : bank
+          )
+        );
+        toast({
+          title: "Blood Bank Updated ✅",
+          description: "Your blood bank details have been successfully updated.",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Update Failed",
+        description: "Could not update blood bank details.",
+        variant: "destructive",
+      });
+    } finally {
+      setEditLoading(false);
     }
   };
 
@@ -121,6 +152,7 @@ const ProBloodBank = (props: any) => {
                 </div>
 
                 <div className="mt-2 flex flex-wrap gap-2">
+                  {/* Manage Inventory Dialog */}
                   <Dialog>
                     <DialogTrigger asChild>
                       <Button variant="outline" size="sm" className="rounded-xl gap-2 border-red-100 text-primary hover:bg-red-50 hover:border-red-200 transition-all font-bold">
@@ -165,6 +197,146 @@ const ProBloodBank = (props: any) => {
                           <Button type="submit" disabled={loading} className="w-full rounded-xl h-12 bg-primary hover:bg-red-700 font-bold gap-2">
                             {loading ? <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/30 border-t-white" /> : <Save size={18} />}
                             SAVE CHANGES
+                          </Button>
+                        </DialogFooter>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
+
+                  {/* Edit Blood Bank Dialog */}
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" size="sm" className="rounded-xl gap-2 border-blue-100 text-blue-600 hover:bg-blue-50 hover:border-blue-200 transition-all font-bold">
+                        <Pencil size={14} />
+                        Edit Details
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[600px] rounded-3xl max-h-[90vh] overflow-y-auto overflow-x-visible">
+                      <DialogHeader>
+                        <DialogTitle className="text-2xl font-bold flex items-center gap-2">
+                          <Pencil className="text-blue-600" />
+                          Edit Blood Bank
+                        </DialogTitle>
+                        <DialogDescription className="text-gray-500">
+                          Update the details for <b>{e.organization}</b>.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <form
+                        onSubmit={(ev) => {
+                          ev.preventDefault();
+                          const fd = new FormData(ev.currentTarget);
+                          const loc = editLocationData[e.id] || {};
+                          const data = {
+                            organization: fd.get("organization"),
+                            address: fd.get("address"),
+                            city: loc.city || e.city,
+                            district: loc.district || e.district,
+                            state: loc.state || e.state,
+                            pincode: loc.pincode || e.pincode,
+                            fullAddress: loc.fullAddress || e.fullAddress || null,
+                            latitude: loc.latitude ?? e.latitude ?? null,
+                            longitude: loc.longitude ?? e.longitude ?? null,
+                            mobileNo: fd.get("mobileNo"),
+                            altMobileNo: fd.get("altMobileNo"),
+                            email: fd.get("email"),
+                            website: fd.get("website"),
+                            serviceTime: fd.get("serviceTime"),
+                          };
+                          handleEditBloodBank(e.id, data);
+                        }}
+                      >
+                        <div className="grid gap-5 py-4">
+
+                          {/* Organization Name */}
+                          <div className="flex flex-col gap-1.5">
+                            <Label className="font-bold text-gray-700">Organization Name <span className="text-red-500">*</span></Label>
+                            <Input name="organization" defaultValue={e.organization} required className="rounded-xl border-gray-200 h-11" />
+                          </div>
+
+                          {/* Location Selector */}
+                          <div className="w-full bg-blue-50/50 p-5 rounded-2xl border border-blue-100 shadow-sm relative" style={{ zIndex: 60 }}>
+                            <Label className="text-gray-900 font-bold text-base block mb-3">
+                              Search Regional Area <span className="text-red-500">*</span>
+                            </Label>
+                            <div style={{ position: 'relative', zIndex: 61 }}>
+                              <LocationSelector
+                                defaultAddress={e.fullAddress || `${e.city}, ${e.district}, ${e.state}`}
+                                onLocationSelect={(data) => {
+                                  setEditLocationData(prev => ({
+                                    ...prev,
+                                    [e.id]: {
+                                      city: data.city,
+                                      district: data.district,
+                                      state: data.state,
+                                      pincode: data.pincode,
+                                      fullAddress: data.fullAddress,
+                                      latitude: data.coordinates?.[1] ?? null,
+                                      longitude: data.coordinates?.[0] ?? null,
+                                    }
+                                  }));
+                                }}
+                              />
+                            </div>
+                            <p className="text-sm text-blue-800 mt-3 font-medium flex items-center gap-2">
+                              <CheckCircle2 className="w-4 h-4" /> Auto-fills State, District, City &amp; Pincode.
+                            </p>
+                            {/* Auto-fill preview */}
+                            <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+                              {[
+                                { label: "State", val: editLocationData[e.id]?.state || e.state },
+                                { label: "District", val: editLocationData[e.id]?.district || e.district },
+                                { label: "City", val: editLocationData[e.id]?.city || e.city },
+                                { label: "Pincode", val: editLocationData[e.id]?.pincode || e.pincode },
+                              ].map(f => (
+                                <div key={f.label} className="bg-white rounded-xl px-3 py-2 border border-blue-100">
+                                  <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">{f.label}</p>
+                                  <p className="font-semibold text-gray-800 text-sm mt-0.5">{f.val || <span className="text-gray-400 font-normal">-</span>}</p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Precise Address */}
+                          <div className="flex flex-col gap-1.5">
+                            <Label className="font-bold text-gray-700">Precise Address (Building, Street...) <span className="text-red-500">*</span></Label>
+                            <Textarea name="address" defaultValue={e.address} required className="rounded-xl border-gray-200 min-h-[80px] p-3" />
+                          </div>
+
+                          {/* Mobile & Alt Mobile */}
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="flex flex-col gap-1.5">
+                              <Label className="font-bold text-gray-700">Mobile No. <span className="text-red-500">*</span></Label>
+                              <Input name="mobileNo" defaultValue={e.mobileNo} required className="rounded-xl border-gray-200 h-11" />
+                            </div>
+                            <div className="flex flex-col gap-1.5">
+                              <Label className="font-bold text-gray-700">Alt. Mobile No.</Label>
+                              <Input name="altMobileNo" defaultValue={e.altMobileNo || ""} className="rounded-xl border-gray-200 h-11" />
+                            </div>
+                          </div>
+
+                          {/* Email & Website */}
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="flex flex-col gap-1.5">
+                              <Label className="font-bold text-gray-700">Email</Label>
+                              <Input name="email" type="email" defaultValue={e.email || ""} className="rounded-xl border-gray-200 h-11" />
+                            </div>
+                            <div className="flex flex-col gap-1.5">
+                              <Label className="font-bold text-gray-700">Website</Label>
+                              <Input name="website" defaultValue={e.website || ""} placeholder="https://..." className="rounded-xl border-gray-200 h-11" />
+                            </div>
+                          </div>
+
+                          {/* Service Time */}
+                          <div className="flex flex-col gap-1.5">
+                            <Label className="font-bold text-gray-700">Service Hours</Label>
+                            <Input name="serviceTime" defaultValue={e.serviceTime || ""} placeholder="e.g. 24/7 or 9:00 AM - 6:00 PM" className="rounded-xl border-gray-200 h-11" />
+                          </div>
+                        </div>
+
+                        <DialogFooter className="mt-2">
+                          <Button type="submit" disabled={editLoading} className="w-full rounded-xl h-12 bg-blue-600 hover:bg-blue-700 text-white font-bold gap-2">
+                            {editLoading ? <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/30 border-t-white" /> : <Save size={18} />}
+                            SAVE DETAILS
                           </Button>
                         </DialogFooter>
                       </form>
