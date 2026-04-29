@@ -1,0 +1,376 @@
+import Link from "next/link";
+import React, { useState } from "react";
+import whyBlood from "../../assets/whyBlood.jpg";
+import Image from "next/image";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Package, Save, History, Pencil, CheckCircle2 } from "lucide-react";
+import axios from "axios";
+import { toast } from "../ui/use-toast";
+import { format } from "date-fns";
+import LocationSelector from "@/components/custom/LocationSelector";
+
+const ProBloodBank = (props: any) => {
+  const [bloodBankData, setBloodBanksData] = useState(props.bloodBanks);
+  const [loading, setLoading] = useState(false);
+  const [editLoading, setEditLoading] = useState(false);
+  // Stores location data per blood bank id for the edit dialog
+  const [editLocationData, setEditLocationData] = useState<Record<string, any>>({});
+
+  const bloodGroups = [
+    { key: "stockAplus", label: "A+" },
+    { key: "stockAminus", label: "A-" },
+    { key: "stockBplus", label: "B+" },
+    { key: "stockBminus", label: "B-" },
+    { key: "stockABplus", label: "AB+" },
+    { key: "stockABminus", label: "AB-" },
+    { key: "stockOplus", label: "O+" },
+    { key: "stockOminus", label: "O-" },
+  ];
+
+  const handleInventoryUpdate = async (id: string, formData: any) => {
+    setLoading(true);
+    try {
+      const response = await axios.patch(`/api/bloodbank/${id}/inventory`, formData);
+      if (response.data.success) {
+        setBloodBanksData((prev: any) =>
+          prev.map((bank: any) =>
+            bank.id === id ? { ...bank, ...response.data.data } : bank
+          )
+        );
+        toast({
+          title: "Inventory Updated",
+          description: "Blood stock levels have been successfully updated.",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Update Failed",
+        description: "Could not update inventory levels.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEditBloodBank = async (id: string, formData: any) => {
+    setEditLoading(true);
+    try {
+      const response = await axios.patch(`/api/bloodbank/${id}`, formData);
+      if (response.data.success) {
+        setBloodBanksData((prev: any) =>
+          prev.map((bank: any) =>
+            bank.id === id ? { ...bank, ...response.data.data } : bank
+          )
+        );
+        toast({
+          title: "Blood Bank Updated ✅",
+          description: "Your blood bank details have been successfully updated.",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Update Failed",
+        description: "Could not update blood bank details.",
+        variant: "destructive",
+      });
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
+  return (
+    <div className="w-full h-full flex flex-col">
+      <div className="flex justify-between items-center mb-8 pb-4 border-b border-gray-100">
+        <h2 className="text-2xl font-bold text-gray-900 tracking-tight">Your Registered Blood Banks</h2>
+      </div>
+
+      {bloodBankData?.length == 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center p-6 md:p-12 text-center bg-gray-50/50 rounded-2xl border border-dashed border-gray-200">
+          <div className="w-16 h-16 bg-red-50 text-primary rounded-full flex items-center justify-center mb-4">
+            <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1v1H9V7zm5 0h1v1h-1V7zm-5 4h1v1H9v-1zm5 0h1v1h-1v-1zm-5 4h1v1H9v-1zm5 0h1v1h-1v-1z" /></svg>
+          </div>
+          <h3 className="text-xl font-semibold text-gray-900 mb-2">No Blood Banks Found</h3>
+          <p className="text-gray-500">You haven&apos;t registered any blood bank locations.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          {bloodBankData?.map((e: any, idx: number) => (
+            <div
+              key={e.id}
+              className="bg-white rounded-3xl border border-gray-100 soft-shadow hover-lift overflow-hidden flex flex-col sm:flex-row relative group transition-all duration-300"
+            >
+              <div className="w-full sm:w-2/5 h-48 sm:h-auto relative bg-gray-100">
+                <Image
+                  className="object-cover transition-transform duration-500 group-hover:scale-110"
+                  src={whyBlood}
+                  alt="Blood Bank"
+                  fill
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent sm:hidden"></div>
+                <div className="absolute bottom-4 left-4 sm:hidden">
+                  <span className={`px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${e.status === 'Approved' ? 'bg-green-500 text-white' : 'bg-orange-500 text-white'}`}>
+                    {e.status || 'Pending'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-6 flex flex-col gap-3 flex-1">
+                <div className="flex justify-between items-start">
+                  <h3 className="text-xl font-bold text-gray-900 group-hover:text-primary transition-colors">
+                    {e.organization}
+                  </h3>
+                  <span className={`hidden sm:inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${e.status === 'Approved' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>
+                    {e.status || 'Pending'}
+                  </span>
+                </div>
+
+                <div className="flex items-start gap-2 text-sm text-gray-600">
+                  <span className="text-primary mt-0.5">📍</span>
+                  <p className="leading-tight">
+                    <span className="font-medium text-gray-800">{e.address}</span><br />
+                    {e.city}, {e.district}<br />
+                    {e.state} - {e.pincode}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-gray-600">
+                  <span className="text-primary">☎️</span>
+                  <span className="font-medium">{e.mobileNo}</span>
+                </div>
+
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {/* Manage Inventory Dialog */}
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" size="sm" className="rounded-xl gap-2 border-red-100 text-primary hover:bg-red-50 hover:border-red-200 transition-all font-bold">
+                        <Package size={14} />
+                        Manage Inventory
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[425px] rounded-3xl">
+                      <DialogHeader>
+                        <DialogTitle className="text-2xl font-bold flex items-center gap-2">
+                          <Package className="text-primary" />
+                          Update Blood Stock
+                        </DialogTitle>
+                        <DialogDescription className="text-gray-500">
+                          Update the available units for each blood group for <b>{e.organization}</b>.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <form action={(formData) => {
+                        const data: any = {};
+                        bloodGroups.forEach(g => {
+                          data[g.key] = formData.get(g.key);
+                        });
+                        handleInventoryUpdate(e.id, data);
+                      }}>
+                        <div className="grid grid-cols-2 gap-4 py-4">
+                          {bloodGroups.map((group) => (
+                            <div key={group.key} className="flex flex-col gap-2">
+                              <Label htmlFor={group.key} className="font-bold text-gray-700 ml-1">
+                                {group.label} Units
+                              </Label>
+                              <Input
+                                id={group.key}
+                                name={group.key}
+                                type="number"
+                                defaultValue={e[group.key] || 0}
+                                className="rounded-xl border-gray-200 focus:ring-primary h-11"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                        <DialogFooter className="mt-4">
+                          <Button type="submit" disabled={loading} className="w-full rounded-xl h-12 bg-primary hover:bg-red-700 font-bold gap-2">
+                            {loading ? <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/30 border-t-white" /> : <Save size={18} />}
+                            SAVE CHANGES
+                          </Button>
+                        </DialogFooter>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
+
+                  {/* Edit Blood Bank Dialog */}
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" size="sm" className="rounded-xl gap-2 border-blue-100 text-blue-600 hover:bg-blue-50 hover:border-blue-200 transition-all font-bold">
+                        <Pencil size={14} />
+                        Edit Details
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[600px] rounded-3xl max-h-[90vh] overflow-y-auto overflow-x-visible">
+                      <DialogHeader>
+                        <DialogTitle className="text-2xl font-bold flex items-center gap-2">
+                          <Pencil className="text-blue-600" />
+                          Edit Blood Bank
+                        </DialogTitle>
+                        <DialogDescription className="text-gray-500">
+                          Update the details for <b>{e.organization}</b>.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <form
+                        onSubmit={(ev) => {
+                          ev.preventDefault();
+                          const fd = new FormData(ev.currentTarget);
+                          const loc = editLocationData[e.id] || {};
+                          const data = {
+                            organization: fd.get("organization"),
+                            address: fd.get("address"),
+                            city: loc.city || e.city,
+                            district: loc.district || e.district,
+                            state: loc.state || e.state,
+                            pincode: loc.pincode || e.pincode,
+                            fullAddress: loc.fullAddress || e.fullAddress || null,
+                            latitude: loc.latitude ?? e.latitude ?? null,
+                            longitude: loc.longitude ?? e.longitude ?? null,
+                            mobileNo: fd.get("mobileNo"),
+                            altMobileNo: fd.get("altMobileNo"),
+                            email: fd.get("email"),
+                            website: fd.get("website"),
+                            serviceTime: fd.get("serviceTime"),
+                          };
+                          handleEditBloodBank(e.id, data);
+                        }}
+                      >
+                        <div className="grid gap-5 py-4">
+
+                          {/* Organization Name */}
+                          <div className="flex flex-col gap-1.5">
+                            <Label className="font-bold text-gray-700">Organization Name <span className="text-red-500">*</span></Label>
+                            <Input name="organization" defaultValue={e.organization} required className="rounded-xl border-gray-200 h-11" />
+                          </div>
+
+                          {/* Location Selector */}
+                          <div className="w-full bg-blue-50/50 p-5 rounded-2xl border border-blue-100 shadow-sm relative" style={{ zIndex: 60 }}>
+                            <Label className="text-gray-900 font-bold text-base block mb-3">
+                              Search Regional Area <span className="text-red-500">*</span>
+                            </Label>
+                            <div style={{ position: 'relative', zIndex: 61 }}>
+                              <LocationSelector
+                                defaultAddress={e.fullAddress || `${e.city}, ${e.district}, ${e.state}`}
+                                onLocationSelect={(data) => {
+                                  setEditLocationData(prev => ({
+                                    ...prev,
+                                    [e.id]: {
+                                      city: data.city,
+                                      district: data.district,
+                                      state: data.state,
+                                      pincode: data.pincode,
+                                      fullAddress: data.fullAddress,
+                                      latitude: data.coordinates?.[1] ?? null,
+                                      longitude: data.coordinates?.[0] ?? null,
+                                    }
+                                  }));
+                                }}
+                              />
+                            </div>
+                            <p className="text-sm text-blue-800 mt-3 font-medium flex items-center gap-2">
+                              <CheckCircle2 className="w-4 h-4" /> Auto-fills State, District, City &amp; Pincode.
+                            </p>
+                            {/* Auto-fill preview */}
+                            <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+                              {[
+                                { label: "State", val: editLocationData[e.id]?.state || e.state },
+                                { label: "District", val: editLocationData[e.id]?.district || e.district },
+                                { label: "City", val: editLocationData[e.id]?.city || e.city },
+                                { label: "Pincode", val: editLocationData[e.id]?.pincode || e.pincode },
+                              ].map(f => (
+                                <div key={f.label} className="bg-white rounded-xl px-3 py-2 border border-blue-100">
+                                  <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">{f.label}</p>
+                                  <p className="font-semibold text-gray-800 text-sm mt-0.5">{f.val || <span className="text-gray-400 font-normal">-</span>}</p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Precise Address */}
+                          <div className="flex flex-col gap-1.5">
+                            <Label className="font-bold text-gray-700">Precise Address (Building, Street...) <span className="text-red-500">*</span></Label>
+                            <Textarea name="address" defaultValue={e.address} required className="rounded-xl border-gray-200 min-h-[80px] p-3" />
+                          </div>
+
+                          {/* Mobile & Alt Mobile */}
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="flex flex-col gap-1.5">
+                              <Label className="font-bold text-gray-700">Mobile No. <span className="text-red-500">*</span></Label>
+                              <Input name="mobileNo" defaultValue={e.mobileNo} required className="rounded-xl border-gray-200 h-11" />
+                            </div>
+                            <div className="flex flex-col gap-1.5">
+                              <Label className="font-bold text-gray-700">Alt. Mobile No.</Label>
+                              <Input name="altMobileNo" defaultValue={e.altMobileNo || ""} className="rounded-xl border-gray-200 h-11" />
+                            </div>
+                          </div>
+
+                          {/* Email & Website */}
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="flex flex-col gap-1.5">
+                              <Label className="font-bold text-gray-700">Email</Label>
+                              <Input name="email" type="email" defaultValue={e.email || ""} className="rounded-xl border-gray-200 h-11" />
+                            </div>
+                            <div className="flex flex-col gap-1.5">
+                              <Label className="font-bold text-gray-700">Website</Label>
+                              <Input name="website" defaultValue={e.website || ""} placeholder="https://..." className="rounded-xl border-gray-200 h-11" />
+                            </div>
+                          </div>
+
+                          {/* Service Time */}
+                          <div className="flex flex-col gap-1.5">
+                            <Label className="font-bold text-gray-700">Service Hours</Label>
+                            <Input name="serviceTime" defaultValue={e.serviceTime || ""} placeholder="e.g. 24/7 or 9:00 AM - 6:00 PM" className="rounded-xl border-gray-200 h-11" />
+                          </div>
+                        </div>
+
+                        <DialogFooter className="mt-2">
+                          <Button type="submit" disabled={editLoading} className="w-full rounded-xl h-12 bg-blue-600 hover:bg-blue-700 text-white font-bold gap-2">
+                            {editLoading ? <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/30 border-t-white" /> : <Save size={18} />}
+                            SAVE DETAILS
+                          </Button>
+                        </DialogFooter>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+
+                {e.lastStockUpdate && (
+                  <div className="flex items-center gap-2 text-[10px] text-gray-400 mt-1">
+                    <History size={10} />
+                    Last updated: {format(new Date(e.lastStockUpdate), "MMM dd, p")}
+                  </div>
+                )}
+
+                <div className="mt-auto pt-3 border-t border-gray-100 flex flex-col gap-1.5 text-xs text-gray-500">
+                  <div className="flex items-center gap-2 bg-gray-50 p-2 rounded-xl border border-gray-100 transition-colors hover:bg-white hover:border-red-100">
+                    <span className="text-primary">⌛️</span>
+                    <span className="font-semibold text-gray-700 uppercase tracking-tighter">Hours:</span> {e.serviceTime || '24/7'}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default ProBloodBank;
+
+// {
+//   bloodBankData.length==0?<div className="h-full flex  justify-center">
+//   <div className=" text-red-700 h-full items-center text-xl">You Have Not Any BloodBank</div>
+// </div>:<>
+// </>
+// }

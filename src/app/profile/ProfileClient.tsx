@@ -1,19 +1,21 @@
 "use client";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LogOut, User, Droplets, Heart, Building2, CalendarHeart, Newspaper, BookOpen, Activity, ChevronRight } from "lucide-react";
-import ProfileInfo from "@/components/costom/ProfileInfo";
-import ProBloodBank from "@/components/costom/ProBloodBank";
-import ProBloodDonar from "@/components/costom/ProBloodDonar";
-import ProBloodRequest from "@/components/costom/ProBloodRequest";
-import ProEvent from "@/components/costom/ProEvent";
-import ProBlog from "@/components/costom/ProBlog";
-import ProNews from "@/components/costom/ProNews";
+import ProfileInfo from "@/components/custom/ProfileInfo";
+import ProBloodBank from "@/components/custom/ProBloodBank";
+import ProBloodDonar from "@/components/custom/ProBloodDonar";
+import ProBloodRequest from "@/components/custom/ProBloodRequest";
+import ProEvent from "@/components/custom/ProEvent";
+import ProBlog from "@/components/custom/ProBlog";
+import ProNews from "@/components/custom/ProNews";
+import Certificate, { CertificateRef } from "@/components/custom/Certificate";
+import { Download } from "lucide-react";
 import axios from "axios";
 import { toast } from "@/components/ui/use-toast";
-import CustomLoader from "@/components/costom/loader";
+import CustomLoader from "@/components/custom/loader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronLeftSquare } from "lucide-react";
 import {
@@ -32,6 +34,7 @@ const ProfilePage = () => {
   const [userData, setUserData] = useState<any>();
   const [loader, setLoader] = useState(false);
   const router = useRouter();
+  const certificateRef = useRef<CertificateRef>(null);
 
   const menuItems = [
     { id: "profile-info", label: "Profile Information", icon: User },
@@ -55,7 +58,6 @@ const ProfilePage = () => {
       const data = await axios.get(`/api/user/register?id=${userId}`);
       setUserData(data.data.userData);
     } catch (err) {
-      console.log(err);
     } finally {
       setLoader(false);
     }
@@ -105,6 +107,7 @@ const ProfilePage = () => {
 
   return (
     <div className="min-h-screen bg-gray-50/50 py-8 px-4 sm:px-6 lg:px-8">
+      <Certificate ref={certificateRef} />
       <div className="max-w-[1400px] mx-auto">
 
         {/* Mobile Sidebar Trigger */}
@@ -191,7 +194,7 @@ const ProfilePage = () => {
                     <span className="text-sm font-medium text-gray-400">@{userData?.userName}</span>
                     
                     <div className="mt-4 flex flex-col gap-3">
-                      <div className="flex items-center justify-center gap-2">
+                      <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
                          <span className="px-3 py-1 bg-red-50 text-primary text-[10px] font-black uppercase tracking-tighter rounded-full border border-red-100/50">
                           Verified Donor
                         </span>
@@ -199,6 +202,17 @@ const ProfilePage = () => {
                           {userData?.donationCount || 0} Donations
                         </span>
                       </div>
+                      
+                      {userData?.donationCount > 0 && (
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="mt-2 w-full text-red-600 border-red-200 hover:bg-red-50"
+                          onClick={() => certificateRef.current?.downloadCertificate(userData)}
+                        >
+                          <Download className="mr-2 h-4 w-4" /> Download Certificate
+                        </Button>
+                      )}
 
                       {/* Badge Shelf */}
                       <div className="mt-2 flex justify-center gap-3">

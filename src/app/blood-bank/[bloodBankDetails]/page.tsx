@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import CustomLoader from "@/components/costom/loader";
+import CustomLoader from "@/components/custom/loader";
 import React, { useEffect, useState } from "react";
 import whyBlood from "../../../assets/whyBlood.jpg";
 import { MapPin, Phone, Mail, Globe, Clock, Calendar, Share2 } from "lucide-react";
@@ -23,7 +23,6 @@ const BloodBankDetailsPage = () => {
       );
       setBloodBankData(bloodData.data.data[0]);
     } catch (err) {
-      console.log(err);
     } finally {
       setLodar(false);
     }

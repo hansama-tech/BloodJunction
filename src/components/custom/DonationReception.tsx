@@ -23,7 +23,6 @@ const DonationReception = () => {
   const [bloodgroup, setBloodgroup] = useState("");
   const [donate, setDonate] = useState<any>(["- - -"]);
   const [reception, setReception] = useState<any>(["- - -"]);
-  console.log(bloodgroup);
 
   const getFilterData = (Bloodgroup: any) => {
     const filtered = DonationReceptionData.filter(

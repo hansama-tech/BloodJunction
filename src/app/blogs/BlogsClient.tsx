@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import CustomLoader from "@/components/costom/loader";
+import CustomLoader from "@/components/custom/loader";
 import React, { useEffect, useState } from "react";
 import whyBlood from "../../assets/whyBlood.jpg";
 import Link from "next/link";
@@ -23,7 +23,6 @@ const Blogs = () => {
       const blogs = await axios.get("/api/blogs");
       setBlogData(blogs.data.data.reverse());
     } catch (err) {
-      console.log(err);
     } finally {
       setLoader(false);
     }

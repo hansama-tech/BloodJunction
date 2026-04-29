@@ -1,13 +1,12 @@
 "use client";
-import ApproveBlog from "@/components/costom/ApproveBlog";
-import ApproveBloodBank from "@/components/costom/ApproveBloodBank";
-import ApproveEvent from "@/components/costom/ApproveEvent";
-import ApproveNews from "@/components/costom/ApproveNews";
-import Dashboard from "@/components/costom/Dashboard";
-import ManageBloodDonar from "@/components/costom/ManageBloodDonar";
-import ManageBloodRequest from "@/components/costom/ManageBloodRequest";
-import ManageContact from "@/components/costom/ManageContact";
-import ManageDonation from "@/components/costom/ManageDonation";
+import ApproveBlog from "@/components/custom/ApproveBlog";
+import ApproveBloodBank from "@/components/custom/ApproveBloodBank";
+import ApproveEvent from "@/components/custom/ApproveEvent";
+import ApproveNews from "@/components/custom/ApproveNews";
+import Dashboard from "@/components/custom/Dashboard";
+import ManageBloodDonar from "@/components/custom/ManageBloodDonar";
+import ManageBloodRequest from "@/components/custom/ManageBloodRequest";
+import ManageContact from "@/components/custom/ManageContact";
 import React from "react";
 
 const AdminPage = () => {
@@ -18,7 +17,6 @@ const AdminPage = () => {
     { title: "Blood Bank Partners", component: <ApproveBloodBank /> },
     { title: "Registered Donors", component: <ManageBloodDonar /> },
     { title: "Urgent Requests", component: <ManageBloodRequest /> },
-    { title: "Recent Donations", component: <ManageDonation /> },
     { title: "Support Messages", component: <ManageContact /> },
   ];
 

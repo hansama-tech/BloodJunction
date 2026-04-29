@@ -6,13 +6,13 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import Link from "next/link";
-import BloodList from "@/components/costom/BloodList";
+import BloodList from "@/components/custom/BloodList";
 import whyBlood from "../assets/whyBlood.jpg";
 import { Button } from "@/components/ui/button";
-import LiveRequestDonar from "@/components/costom/LiveRequestDonar";
-import DonationReception from "@/components/costom/DonationReception";
-import Testimonials from "@/components/costom/Testimonials";
-import FAQ from "@/components/costom/FAQ";
+import LiveRequestDonar from "@/components/custom/LiveRequestDonar";
+import DonationReception from "@/components/custom/DonationReception";
+import Testimonials from "@/components/custom/Testimonials";
+import FAQ from "@/components/custom/FAQ";
 import { ArrowRight, Activity, Users, HeartPulse, Building2, Search, Heart } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useStats } from "@/lib/useStats";
@@ -74,7 +74,8 @@ export default function Home() {
         </div>
 
         <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 w-full mt-6 lg:mt-10">
-          <div className="w-full lg:w-3/4 flex flex-col gap-6 lg:gap-8">
+          {/* Main Content Column */}
+          <div className="w-full lg:w-3/4 flex flex-col gap-6 lg:gap-8 order-2 lg:order-1">
             <div className="bg-white rounded-3xl soft-shadow p-5 sm:p-8 lg:p-10 border border-gray-100">
               <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-6 lg:mb-8 flex items-center">
                 <Users className="w-6 h-6 mr-3 text-primary" /> {t('hero.donors_dir')}
@@ -141,7 +142,9 @@ export default function Home() {
             <FAQ />
 
           </div>
-          <div className="w-full lg:w-1/4">
+          
+          {/* Sidebar Column */}
+          <div className="w-full lg:w-1/4 order-1 lg:order-2">
             <LiveRequestDonar />
           </div>
         </div>

@@ -5,7 +5,7 @@ import whyBlood from "../../../assets/whyBlood.jpg";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Copy, MapPin, Clock, Calendar, User, ArrowLeft, Share2, Loader, PartyPopper } from "lucide-react";
-import CustomLoader from "@/components/costom/loader";
+import CustomLoader from "@/components/custom/loader";
 import { Button } from "@/components/ui/button";
 import axios from "axios";
 import parser from "html-react-parser";
@@ -26,7 +26,6 @@ const EventDetailsPage = () => {
         const responseData = await axios.get(`/api/event?eventId=${eventId}`);
         setEventData(responseData.data.data);
       } catch (err) {
-        console.log(err);
       } finally {
         setLoder(false);
       }

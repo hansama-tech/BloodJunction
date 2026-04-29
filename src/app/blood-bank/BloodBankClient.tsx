@@ -11,8 +11,8 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Building2, Search, Plus } from "lucide-react";
 import axios from "axios";
-import LocationSelector from "@/components/costom/LocationSelector";
-import AllBloodBank from "@/components/costom/AllBloodBank";
+import LocationSelector from "@/components/custom/LocationSelector";
+import AllBloodBank from "@/components/custom/AllBloodBank";
 
 const BloodBank = () => {
   // Selected names (for API search)
@@ -41,7 +41,6 @@ const BloodBank = () => {
       const bloodBanks = await axios.get(url);
       setBloodBankData(bloodBanks.data.data);
     } catch (err) {
-      console.log(err);
     }
   };
 

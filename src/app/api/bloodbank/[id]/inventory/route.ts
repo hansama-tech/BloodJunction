@@ -34,7 +34,6 @@ export async function PATCH(
 
         return NextResponse.json({ success: true, data: updatedBank });
     } catch (err) {
-        console.log("Inventory Update Error:", err);
         return NextResponse.json({ success: false, message: "Failed to update inventory" });
     }
 }

@@ -35,7 +35,6 @@ const ApproveEvent = () => {
       setApproveEvent(data.data.ApproveEvent.reverse());
       setRejectEvent(data.data.RejectedEvent.reverse());
     } catch (err) {
-      console.log(err);
     }
   };
 

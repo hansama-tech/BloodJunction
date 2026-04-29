@@ -18,7 +18,7 @@ import ReactQuill from "react-quill";
 import "react-quill/dist/quill.snow.css";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import LocationSelector from "@/components/costom/LocationSelector";
+import LocationSelector from "@/components/custom/LocationSelector";
 import { CalendarHeart, MapPin, Image as ImageIcon, CheckCircle2, Contact } from "lucide-react";
 
 const DynamicReactQuill = dynamic(() => import('react-quill'), { ssr: false });
@@ -81,7 +81,6 @@ const AddEvent = () => {
           title: "Something Wrong",
           variant: "destructive",
         });
-        console.log(err);
       }
     }
   };

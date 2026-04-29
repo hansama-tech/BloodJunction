@@ -1,11 +1,11 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import CustomLoader from "@/components/costom/loader";
+import CustomLoader from "@/components/custom/loader";
 import React, { useEffect, useState } from "react";
 import whyBlood from "../../../assets/whyBlood.jpg";
 import { MapPin, Phone, Mail, Calendar, Send, Share2 } from "lucide-react";
-import BloodDoner from "@/components/costom/BloodDoner";
+import BloodDoner from "@/components/custom/BloodDoner";
 import { useParams } from "next/navigation";
 import axios from "axios";
 import { format } from "date-fns";
@@ -28,7 +28,6 @@ const BloodDetailsPage = () => {
       setBloodGroup(bloodData.data.data.bloodGroup);
       await relativeDonarData();
     } catch (err) {
-      console.log(err);
     } finally {
       setLodar(false);
     }
@@ -49,7 +48,6 @@ const BloodDetailsPage = () => {
         );
         setRelativeDonarData(relativeDonarData.data.data);
       } catch (err) {
-        console.log(err);
       } finally {
         setLodar(false);
       }

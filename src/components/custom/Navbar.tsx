@@ -21,17 +21,42 @@ import {
 } from "@/components/ui/menubar";
 import Cookies from "js-cookie";
 
-import { Menu } from "lucide-react";
+import { Menu, Bell } from "lucide-react";
+import axios from "axios";
+import { useRouter } from "next/navigation";
 import { Button } from "../ui/button";
 import Logo from "./Logo";
 import { useLanguage } from "@/context/LanguageContext";
 import LanguageSwitcher from "./LanguageSwitcher";
 
 const Navbar = () => {
+  const router = useRouter();
   const { t } = useLanguage();
   const [tokanId, setTokanId] = useState<string | null>(null);
   const [userName, setUserName] = useState<string>("");
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [showNotifications, setShowNotifications] = useState(false);
+
+  const fetchNotifications = async (userId: string) => {
+    if (!userId) return;
+    try {
+      const res = await axios.get(`/api/notifications?userId=${userId}`);
+      setNotifications(res.data.notifications || []);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const markAsRead = async (id: string, link: string) => {
+    try {
+      await axios.post('/api/notifications/mark-read', { notificationId: id });
+      setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
+      if (link) router.push(link);
+    } catch (e) {}
+  };
+
+  const unreadCount = notifications.filter(n => !n.isRead).length;
 
   const closeSheet = () => setSheetOpen(false);
 
@@ -50,6 +75,14 @@ const Navbar = () => {
     const userName = Cookies.get("userName");
     setUserName(userName || "");
   }, []);
+
+  useEffect(() => {
+    if (tokanId) {
+      fetchNotifications(tokanId);
+      const interval = setInterval(() => fetchNotifications(tokanId), 30000); // Poll every 30s
+      return () => clearInterval(interval);
+    }
+  }, [tokanId]);
 
   return (
     <nav className="sticky top-0 z-50 glass-nav transition-all duration-300">
@@ -98,9 +131,63 @@ const Navbar = () => {
 
         {/* Right-side group: always stays on the right together */}
         <div className="flex items-center gap-2">
-          {/* EN + Login/Avatar — visible at md+ */}
+          {/* EN + Notification + Login/Avatar — visible at md+ */}
           <div className="hidden md:flex items-center gap-4">
             <LanguageSwitcher />
+            
+            {/* Notification Bell */}
+            <div className="relative">
+              <Button variant="ghost" size="icon" className="relative hover:bg-red-50 text-gray-600 rounded-full" onClick={() => setShowNotifications(!showNotifications)}>
+                <Bell className="h-5 w-5" />
+                {unreadCount > 0 && (
+                  <span className="absolute top-2 right-2 h-2.5 w-2.5 bg-red-600 rounded-full border-2 border-white shadow-sm"></span>
+                )}
+              </Button>
+              
+              {showNotifications && (
+                <div className="absolute right-0 mt-3 w-80 bg-white rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-gray-100 overflow-hidden flex flex-col z-50">
+                  <div className="px-4 py-3 bg-gray-50/50 border-b border-gray-100 flex justify-between items-center backdrop-blur-md">
+                    <span className="font-bold text-[15px] text-gray-900">Notifications</span>
+                    {unreadCount > 0 && (
+                      <span className="text-[11px] font-bold bg-red-100 text-red-600 px-2 py-0.5 rounded-full">{unreadCount} new</span>
+                    )}
+                  </div>
+                  <div className="max-h-[350px] overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <div className="p-8 text-center flex flex-col items-center gap-2">
+                        <div className="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center text-gray-300">
+                          <Bell size={24} />
+                        </div>
+                        <span className="text-sm font-medium text-gray-400">No new notifications</span>
+                      </div>
+                    ) : (
+                      notifications.map(n => (
+                        <div 
+                          key={n.id} 
+                          onClick={() => markAsRead(n.id, n.link)}
+                          className={`p-4 border-b border-gray-50 cursor-pointer hover:bg-gray-50 transition-colors flex gap-3 ${!n.isRead ? 'bg-red-50/30 hover:bg-red-50/50' : ''}`}
+                        >
+                          <div className={`mt-0.5 flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${!n.isRead ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-500'}`}>
+                            <span className="text-sm">🚨</span>
+                          </div>
+                          <div className="flex-1">
+                            <p className={`text-[13px] leading-tight mb-1 ${!n.isRead ? 'font-bold text-gray-900' : 'font-semibold text-gray-600'}`}>{n.title}</p>
+                            <p className="text-[12px] text-gray-500 leading-snug line-clamp-2">{n.message}</p>
+                            <p className="text-[10px] text-gray-400 mt-2 font-medium">
+                              {new Date(n.createdAt).toLocaleDateString()} at {new Date(n.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                            </p>
+                          </div>
+                          {!n.isRead && (
+                             <div className="w-2 h-2 rounded-full bg-red-500 mt-2"></div>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="h-6 w-[1px] bg-gray-100 mx-1"></div>
             {tokanId ? (
               <Link href="/profile" className="items-center h-fit hover-lift inline-block">

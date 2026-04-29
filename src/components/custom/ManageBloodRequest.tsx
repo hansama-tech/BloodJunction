@@ -22,21 +22,21 @@ import Link from "next/link";
 import { toast } from "../ui/use-toast";
 import { format } from "date-fns";
 
-const ManageContact = () => {
-  const [contactData, setContactData] = useState<any>();
+const ManageBloodRequest = () => {
+  const [bloodRequest, setBloodRequest] = useState<any>();
 
-  const getContactData = async () => {
+  const getBloodRequestData = async () => {
     try {
-      const data = await axios.get("/api/contact");
-      setContactData(data.data.contactData.reverse());
+      const data = await axios.get("api/requestblood");
+      setBloodRequest(data.data.bloodRequestData.reverse());
     } catch (err) {
-      console.log(err);
     }
   };
 
   useEffect(() => {
-    getContactData();
+    getBloodRequestData();
   }, []);
+
 
   return (
     <main>
@@ -45,24 +45,12 @@ const ManageContact = () => {
           <AccordionTrigger className="text-yellow-500">show</AccordionTrigger>
           <AccordionContent>
             <div className="mt-2">
-              {contactData?.map((e: any) => (
-                <div
-                  key={e.id}
-                  className="border relative mb-3 flex flex-col gap-2 box_shadow rounded-sm p-1"
-                >
-                  <h2 className="text-lg">Massager: {e.name}</h2>
-                  <h3 className="text-md">
-                    Email:{" "}
-                    <Link className="text-blue-500" href={`mailto:${e.email}`}>
-                      {" "}
-                      {e.email}
-                    </Link>
-                  </h3>
-                  <h3 className="text-md">Subject: {e.subject}</h3>
-                  <h2 className="">
-                    Donation Add Date:{" "}
-                    {format(new Date(e.createdAt), "dd-MM-yyyy")}
-                  </h2>
+              {bloodRequest?.map((e: any) => (
+                <div key={e.id} className="border relative mb-3 flex flex-col gap-2 box_shadow rounded-sm p-1">
+                  <h2 className="text-lg">patient: {e.patientName}</h2>
+                  <h3 className="text-md">BloodGroup: {e.bloodGroup}</h3>
+                  <h3 className="text-md">DoctorName: {e.DoctorName}</h3>
+                  <h3 className="text-md">CreateAt: {format(new Date(e.createdAt), 'dd-MM-yyyy')}</h3>
                   <div className="absolute right-0 p-2 top-0">
                     <Dialog>
                       <DialogTrigger>👁️👁️</DialogTrigger>
@@ -80,28 +68,54 @@ const ManageContact = () => {
                               </div>
                               <div className="flex flex-col gap-3">
                                 <h1 className="text-xl  text-red-600 font-bold">
-                                  {e.name}
+                                  {e.patientName}
                                 </h1>
-
                                 <h2 className="text-lg">
-                                  ✉️
-                                  <Link
-                                    className="text-blue-500"
-                                    href={`mailto:${e.email}`}
-                                  >
-                                    {" "}
-                                    {e.email}
-                                  </Link>
+                                  Doctor Name: {e.DoctorName}
                                 </h2>
-
                                 <h2 className="text-lg">
-                                  Subject: {e.subject}
+                                  blood Quantity: {e.bloodQuantity}
                                 </h2>
-                                <p className="text-lg">Massage: {e.message}</p>
+                                <h3 className="text-lg">
+                                  📍{e.hospitalAddress}
+                                </h3>
+                                <div className="text-lg">
+                                  <span className="ml-4">{e.city}</span>,{" "}
+                                  <span>{e.district}</span>,{" "}
+                                  <span>{e.state}</span>,{" "}
+                                  <span>{e.pincode}</span>
+                                </div>
+                                <div className="text-lg">
+                                  ☎️<span> {e.mobileNo}</span>,{" "}
+                                  {e.email&&<h2 className="text-lg">
+                                    ✉️
+                                    <Link
+                                      className="text-blue-500"
+                                      href={`mailto:${e.email}`}
+                                    >
+                                      {" "}
+                                      {e.email}
+                                    </Link>
+                                  </h2>}
+                                  
+                                </div>
                                 <h2 className="text-lg">
-                                  Donation Add Date:{" "}
-                                  {format(new Date(e.createdAt), "dd-MM-yyyy")}
+                                  Request Date: {format(new Date(e.createdAt), 'dd-MM-yyyy')}
                                 </h2>
+                                <h2 className="text-lg">
+                                  Need Date: {e.needDate}
+                                </h2>
+                                <h2 className="text-lg">
+                                  Priority Type: {e.priorityType}
+                                </h2>
+                                {e.message&&<p className="text-lg">
+                                  {" "}
+                                  message :{" "}
+                                  <span>
+                                    {e.message}
+                                  </span>{" "}
+                                </p>}
+                                
                               </div>
                             </div>
                             <div className="py-5 flex justify-end">
@@ -129,4 +143,4 @@ const ManageContact = () => {
   );
 };
 
-export default ManageContact;
+export default ManageBloodRequest;

@@ -63,7 +63,6 @@ const AddBlog = () => {
           title: "Something Wrong",
           variant: "destructive",
         });
-        console.log(err);
       }
     }
   };

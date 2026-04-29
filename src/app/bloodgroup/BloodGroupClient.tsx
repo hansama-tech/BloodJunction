@@ -2,8 +2,8 @@
 import React, { useEffect, useState, Suspense } from "react";
 import Link from "next/link";
 import { Share2 } from "lucide-react";
-import BloodDoner from "@/components/costom/BloodDoner";
-import CustomLoader from "@/components/costom/loader";
+import BloodDoner from "@/components/custom/BloodDoner";
+import CustomLoader from "@/components/custom/loader";
 import axios from "axios";
 import { useSearchParams } from "next/navigation";
 

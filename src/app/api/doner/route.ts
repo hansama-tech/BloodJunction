@@ -93,7 +93,6 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: true, data: bloodDoner });
     }
   } catch (err) {
-    console.log("Error in donor search:", err);
     return NextResponse.json({ success: false, message: "something Wrong" })
   }
 }

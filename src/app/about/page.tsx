@@ -1,4 +1,4 @@
-import TeamPage from "@/components/costom/Team";
+import TeamPage from "@/components/custom/Team";
 import React from "react";
 import { Activity, Heart, Users, Globe2 } from "lucide-react";
 

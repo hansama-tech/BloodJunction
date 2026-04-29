@@ -15,7 +15,7 @@ import { toast } from "@/components/ui/use-toast";
 import axios from "axios";
 import Cookies from "js-cookie";
 import { useRouter } from "next/navigation";
-import LocationSelector from "@/components/costom/LocationSelector";
+import LocationSelector from "@/components/custom/LocationSelector";
 import { Heart, UserCircle, MapPin, BadgeAlert, CheckCircle2 } from "lucide-react";
 const bloodcat = ["A-", "A+", "AB-", "AB+", "B-", "B+", "O-", "O+"];
 
@@ -92,7 +92,6 @@ const DonateBlood = () => {
         window.location.reload();
       } catch (err) {
         toast({ title: "Something went wrong", variant: "destructive" });
-        console.log(err);
       }
     }
   };

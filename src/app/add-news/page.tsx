@@ -59,7 +59,6 @@ const AddNews = () => {
           title: "Something Wrong",
           variant: "destructive",
         });
-        console.log(err);
       }
     }
   };

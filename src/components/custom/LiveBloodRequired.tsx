@@ -1,6 +1,7 @@
 import axios from "axios";
 import React, { useEffect, useState } from "react";
 import { Activity, MapPin, Building2, User, Phone, Mail, Calendar, Share2, Info, AlertCircle } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import ShareRequestDialog from "./ShareRequestDialog";
 import { Button } from "../ui/button";
@@ -14,15 +15,23 @@ import {
 } from "@/components/ui/dialog";
 
 const LiveBloodRequired = () => {
+  const searchParams = useSearchParams();
   const [requestData, setRequestData] = useState<any>();
   const [loader, setLoader] = useState(false);
+  const [openRequestId, setOpenRequestId] = useState<string | null>(null);
 
   const getRequestData = async () => {
     try {
       const requestData = await axios.get("/api/requestblood");
-      setRequestData(requestData.data.bloodRequestData.reverse());
+      const data = requestData.data.bloodRequestData.reverse();
+      setRequestData(data);
+      
+      // Auto open from URL on initial load if data is ready
+      const rid = searchParams.get("requestId");
+      if (rid && data.some((r: any) => r.id === rid)) {
+        setOpenRequestId(rid);
+      }
     } catch (err) {
-      console.log(err);
     }
   };
 
@@ -33,10 +42,24 @@ const LiveBloodRequired = () => {
     return () => clearInterval(interval);
   }, []);
 
+  useEffect(() => {
+    const rid = searchParams.get("requestId");
+    if (rid) {
+      setOpenRequestId(rid);
+    }
+  }, [searchParams]);
+
   return (
     <main className="space-y-3 w-full">
       {requestData?.map((e: any) => (
-        <Dialog key={e.id}>
+        <Dialog 
+          key={e.id} 
+          open={openRequestId === e.id} 
+          onOpenChange={(open) => {
+            if (open) setOpenRequestId(e.id);
+            else setOpenRequestId(null);
+          }}
+        >
           <DialogTrigger className="w-full text-left outline-none">
             <div className="group flex items-center gap-4 p-3 bg-white border border-gray-100 rounded-2xl hover:shadow-lg hover:shadow-blue-500/5 hover:border-blue-100 transition-all duration-300">
               <div className="w-14 h-14 rounded-xl bg-blue-600 flex items-center justify-center text-white shrink-0 shadow-lg shadow-blue-500/20 group-hover:scale-110 transition-transform">

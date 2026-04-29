@@ -9,17 +9,22 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, message: "User ID is required" });
     }
 
+    const currentUser = await db.user.findUnique({ where: { id: userId } });
+    if (!currentUser) {
+      return NextResponse.json({ success: false, message: "User not found" });
+    }
+
+    const currentCount = currentUser.donationCount || 0;
+    const newCount = currentCount + 1;
+
     const updatedUser = await db.user.update({
       where: { id: userId },
       data: {
-        donationCount: {
-          increment: 1
-        }
+        donationCount: newCount
       }
     });
 
     // Simple badge logic based on new count
-    const newCount = updatedUser.donationCount;
     let newBadge = null;
     if (newCount === 1) newBadge = "Bronze Donor";
     if (newCount === 5) newBadge = "Silver Donor";

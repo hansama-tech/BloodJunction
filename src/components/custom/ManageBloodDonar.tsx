@@ -31,7 +31,6 @@ const ManageBloodDonar = () => {
       const data = await axios.get("api/doner");
       setBloodDoner(data.data.data.reverse());
     } catch (err) {
-      console.log(err);
     }
   };
 

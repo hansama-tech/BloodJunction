@@ -3,7 +3,7 @@ import { db } from "../../../../db/connect";
 
 export async function GET(req: Request) {
   try {
-    const transaction = await db.$transaction([
+    const transaction = await Promise.all([
       db.blogBlock.count(),
       db.blogBlock.count({ where: { status: "APPROVED" } }),
       db.blogBlock.count({ where: { status: "PENDING" } }),
