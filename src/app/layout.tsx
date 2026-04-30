@@ -19,11 +19,14 @@ export const metadata: Metadata = {
   description: "A premium blood donation platform. Donate, find, and request blood across multiple blood banks.",
   icons: {
     icon: "/favicon.png",
-    apple: "/favicon.png",
+    apple: "/icon.png",
   },
+  manifest: "/manifest.json",
+  themeColor: "#ef4444",
 };
 
 import { LanguageProvider } from "@/context/LanguageContext";
+import PwaRegistrar from "@/components/custom/PwaRegistrar";
 
 export default function RootLayout({
   children,
@@ -33,6 +36,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${plusJakartaSans.className} antialiased min-h-screen flex flex-col`}>
+        <PwaRegistrar />
         <LanguageProvider>
           <Navbar />
           <Toaster />
