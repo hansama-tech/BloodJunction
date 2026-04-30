@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState, useRef } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LogOut, User, Droplets, Heart, Building2, CalendarHeart, Newspaper, BookOpen, Activity, ChevronRight } from "lucide-react";
+import { LogOut, User, Droplets, Heart, Building2, CalendarHeart, Newspaper, BookOpen, Activity, ChevronRight, Send } from "lucide-react";
 import ProfileInfo from "@/components/custom/ProfileInfo";
 import ProBloodBank from "@/components/custom/ProBloodBank";
 import ProBloodDonar from "@/components/custom/ProBloodDonar";
@@ -271,7 +271,15 @@ const ProfilePage = () => {
                 </button>
               ))}
 
-              <div className="mt-4 pt-4 border-t border-gray-50 px-2">
+              <div className="mt-4 pt-4 border-t border-gray-50 px-2 flex flex-col gap-2">
+                <a 
+                  href="https://t.me/bloodjunctionalerts" 
+                  target="_blank" 
+                  rel="noopener noreferrer" 
+                  className="w-full flex items-center justify-start px-5 py-4 text-blue-600 hover:bg-blue-50 hover:text-blue-700 rounded-2xl font-bold transition-all"
+                >
+                  <Send className="mr-3 h-5 w-5" /> Telegram Alerts
+                </a>
                 <Button
                   variant="ghost"
                   className="w-full justify-start px-5 py-6 text-red-600 hover:bg-red-50 hover:text-red-700 rounded-2xl font-bold"

@@ -21,13 +21,14 @@ import {
 } from "@/components/ui/menubar";
 import Cookies from "js-cookie";
 
-import { Menu, Bell } from "lucide-react";
+import { Menu, Bell, Send } from "lucide-react";
 import axios from "axios";
 import { useRouter } from "next/navigation";
 import { Button } from "../ui/button";
 import Logo from "./Logo";
 import { useLanguage } from "@/context/LanguageContext";
 import LanguageSwitcher from "./LanguageSwitcher";
+import GlobalRequestDialog from "./GlobalRequestDialog";
 
 const Navbar = () => {
   const router = useRouter();
@@ -37,6 +38,7 @@ const Navbar = () => {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [globalRequestId, setGlobalRequestId] = useState<string | null>(null);
 
   const fetchNotifications = async (userId: string) => {
     if (!userId) return;
@@ -52,7 +54,15 @@ const Navbar = () => {
     try {
       await axios.post('/api/notifications/mark-read', { notificationId: id });
       setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
-      if (link) router.push(link);
+      if (link) {
+        setShowNotifications(false);
+        if (link.includes('/?requestId=')) {
+          const reqId = link.split('requestId=')[1].split('&')[0];
+          setGlobalRequestId(reqId);
+        } else {
+          router.push(link);
+        }
+      }
     } catch (e) {}
   };
 
@@ -134,6 +144,13 @@ const Navbar = () => {
           {/* EN + Notification + Login/Avatar — visible at md+ */}
           <div className="hidden md:flex items-center gap-4">
             <LanguageSwitcher />
+
+            {/* Telegram Channel Join */}
+            <a href="https://t.me/bloodjunctionalerts" target="_blank" rel="noopener noreferrer" title="Join Telegram Alerts">
+              <Button variant="ghost" size="icon" className="relative hover:bg-blue-50 text-blue-500 rounded-full transition-colors">
+                <Send className="h-5 w-5" />
+              </Button>
+            </a>
             
             {/* Notification Bell */}
             <div className="relative">
@@ -269,12 +286,16 @@ const Navbar = () => {
                   <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors text-primary font-bold mt-2" href="/profile">
                     {t('nav.profile')}
                   </Link>
+                  <a onClick={closeSheet} className="py-3 px-4 hover:bg-blue-50 rounded-xl transition-colors text-blue-600 font-bold mt-2 flex items-center gap-2" href="https://t.me/bloodjunctionalerts" target="_blank" rel="noopener noreferrer">
+                    <Send className="w-5 h-5" /> Join Telegram Alerts
+                  </a>
                 </ul>
               </SheetContent>
             </Sheet>
           </div>
         </div>
       </div>
+      <GlobalRequestDialog requestId={globalRequestId} onClose={() => setGlobalRequestId(null)} />
     </nav>
   );
 };

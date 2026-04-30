@@ -1,5 +1,5 @@
 "use client";
-import { Linkedin, Instagram, Facebook, Twitter, Heart, Mail, Phone, MapPin } from "lucide-react";
+import { Linkedin, Instagram, Facebook, Twitter, Heart, Mail, Phone, MapPin, Send } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import Logo from "./Logo";
@@ -36,6 +36,9 @@ const Footer = () => {
             </Link>
             <Link href="#" className="w-10 h-10 rounded-xl bg-gray-50 flex items-center justify-center text-gray-400 hover:bg-primary hover:text-white transition-all">
               <Twitter size={18} />
+            </Link>
+            <Link href="https://t.me/bloodjunctionalerts" target="_blank" rel="noopener noreferrer" title="Join Telegram Alerts" className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-500 hover:bg-blue-600 hover:text-white transition-all shadow-sm border border-blue-100">
+              <Send size={18} />
             </Link>
           </div>
         </div>

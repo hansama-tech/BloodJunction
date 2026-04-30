@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../../db/connect";
 import { sendTelegramAlert } from "@/lib/telegram";
+import { sendUrgentBloodRequestEmail } from "@/lib/email";
 
 export async function POST(req: Request) {
   try {
@@ -37,8 +38,14 @@ export async function POST(req: Request) {
         // Optional: you can filter by city too if you want to be local
         // city: data.city 
       },
-      select: { id: true }
+      select: { id: true, email: true, fullName: true }
     });
+
+    // Send Email Alert
+    const donorsToEmail = matchingUsers.filter(user => user.id !== data.userId && user.email);
+    if (donorsToEmail.length > 0) {
+      sendUrgentBloodRequestEmail(donorsToEmail, data, requestLink).catch(console.error);
+    }
 
     // Create notifications for all matching donors
     if (matchingUsers.length > 0) {

@@ -367,13 +367,21 @@ const RequestBlood = () => {
             </div>
 
             {/* Submit */}
-            <div className="flex justify-end pt-6 border-t border-gray-100">
+            <div className="flex flex-col items-end pt-6 border-t border-gray-100 gap-4">
               <Button
                 type="submit"
                 className="w-full md:w-auto h-14 px-12 rounded-xl bg-primary hover:bg-red-700 text-white font-bold text-lg shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all"
               >
                 Submit Blood Request
               </Button>
+              <div className="w-full md:w-auto text-center md:text-right">
+                <p className="text-sm font-medium text-gray-500">
+                  Want faster responses? <br className="md:hidden" />
+                  <a href="https://t.me/bloodjunctionalerts" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-700 font-bold underline underline-offset-4 decoration-2 transition-colors">
+                    Join our Telegram Alerts Channel
+                  </a>
+                </p>
+              </div>
             </div>
 
           </form>
