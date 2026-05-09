@@ -5,9 +5,15 @@ import { sendUrgentBloodRequestEmail } from "@/lib/email";
 
 export async function POST(req: Request) {
   try {
-    const data = await req.json();
+    const raw = await req.json();
+    const data = {
+      ...raw,
+      state: typeof raw.state === "string" ? raw.state.trim() : raw.state,
+      district: typeof raw.district === "string" ? raw.district.trim() : raw.district,
+      city: typeof raw.city === "string" ? raw.city.trim() : raw.city,
+    };
     const donerData = await db.bloodRequest.create({
-      data: { ...data, status: "PENDING" }
+      data: { ...data, status: "PENDING", stage: "OPEN" },
     });
 
     // Send Telegram Alert
@@ -30,29 +36,31 @@ export async function POST(req: Request) {
       });
     }
 
-    // BROADCAST LOGIC: Find all users with matching blood type
-    // We notify users who have set their blood type in their profile
-    const matchingUsers = await db.user.findMany({
+    // BROADCAST LOGIC: Find all AVAILABLE donors with matching blood group
+    const matchingDonors = await db.bloodDonors.findMany({
       where: {
-        bloodType: data.bloodGroup,
-        // Optional: you can filter by city too if you want to be local
-        // city: data.city 
+        bloodGroup: data.bloodGroup,
+        isAvailable: true,
       },
-      select: { id: true, email: true, fullName: true }
+      select: { userId: true, email: true, fullName: true }
     });
 
     // Send Email Alert
-    const donorsToEmail = matchingUsers.filter(user => user.id !== data.userId && user.email);
+    const donorsToEmail = matchingDonors.filter(
+      (d): d is { userId: string | null; fullName: string; email: string } =>
+        d.userId !== data.userId && typeof d.email === "string" && d.email.length > 0
+    );
     if (donorsToEmail.length > 0) {
       sendUrgentBloodRequestEmail(donorsToEmail, data, requestLink).catch(console.error);
     }
 
     // Create notifications for all matching donors
-    if (matchingUsers.length > 0) {
-      const notificationsData = matchingUsers
-        .filter(user => user.id !== data.userId) // Don't notify the requester themselves
-        .map(user => ({
-          userId: user.id,
+    const donorsWithUserId = matchingDonors.filter(d => !!d.userId);
+    if (donorsWithUserId.length > 0) {
+      const notificationsData = donorsWithUserId
+        .filter(d => d.userId !== data.userId) // Don't notify the requester themselves
+        .map(d => ({
+          userId: d.userId!,
           title: `🆘 Urgent: ${data.bloodGroup} Needed!`,
           message: `${data.patientName} needs ${data.bloodGroup} blood in ${data.city}. Can you help?`,
           link: `/?requestId=${donerData.id}`,
@@ -69,7 +77,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       donerData,
-      matchCount: matchingUsers.length
+      matchCount: matchingDonors.length
     });
   } catch (err) {
     return NextResponse.json({ success: false, message: "Something Went Wrong!" });
@@ -79,7 +87,7 @@ export async function POST(req: Request) {
 export async function GET(req: Request) {
   try {
     const bloodRequestData = await db.bloodRequest.findMany({
-      where: { status: "PENDING" }
+      where: { status: "PENDING", stage: "OPEN" }
     })
     return NextResponse.json({ success: true, bloodRequestData })
   } catch (err) {

@@ -22,6 +22,8 @@ model User {
   donors   BloodDonors[]
   requests BloodRequest[]
   bloodBanks BloodBank[] 
+  bloodBankStaff BloodBankStaff[]
+  ownedBloodBankOrganizations BloodBankOrganization[] @relation("BloodBankOrgOwner")
   notifications Notification[]
 
   donationCount Int      @default(0)
@@ -29,6 +31,17 @@ model User {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model BloodBankOrganization {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  ownerUserId String   @db.ObjectId
+  owner       User     @relation("BloodBankOrgOwner", fields: [ownerUserId], references: [id])
+  banks       BloodBank[]
+  staff       BloodBankStaff[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 model BloodDonors {
@@ -41,6 +54,8 @@ model BloodDonors {
   gender           String
   mobileNo         String
   lastDonationDate String?
+  isAvailable      Boolean  @default(true)
+  availabilityUpdatedAt DateTime?
   birthDate        String
   weight           String
   state            String
@@ -109,6 +124,8 @@ model BloodBank {
   id           String   @id @default(auto()) @map("_id") @db.ObjectId
   User        User?    @relation(fields: [userId], references: [id])
   userId      String?  
+  organizationId String? @db.ObjectId
+  organizationOrg BloodBankOrganization? @relation(fields: [organizationId], references: [id])
   organization String
   state        String
   district     String
@@ -134,8 +151,33 @@ model BloodBank {
   stockOplus   Int      @default(0)
   stockOminus  Int      @default(0)
   lastStockUpdate DateTime?
+  inventoryLogs BloodBankInventoryLog[]
+  bloodUnits   BloodUnit[]
+  camps        BloodBankCamp[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+model BloodBankStaff {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  organization BloodBankOrganization @relation(fields: [organizationId], references: [id])
+  organizationId String @db.ObjectId
+  user        User     @relation(fields: [userId], references: [id])
+  userId      String   @db.ObjectId
+  role        BloodBankStaffRole @default(STAFF)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([organizationId, userId])
+}
+
+model BloodBankInventoryLog {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  bloodBank   BloodBank @relation(fields: [bloodBankId], references: [id])
+  bloodBankId String   @db.ObjectId
+  updatedByUserId String?
+  changes     Json
+  createdAt   DateTime @default(now())
 }
 
 model BloodRequest {
@@ -160,6 +202,10 @@ model BloodRequest {
   latitude        Float?
   longitude       Float?
   status          Status   @default(PENDING)
+  stage           BloodRequestStage @default(OPEN)
+  assignedBloodBankId String? @db.ObjectId
+  assignedAt      DateTime?
+  fulfilledAt     DateTime?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 }
@@ -174,10 +220,110 @@ model Contact {
   updatedAt DateTime @updatedAt
 }
 
+model BloodUnit {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  bloodBank   BloodBank @relation(fields: [bloodBankId], references: [id])
+  bloodBankId String   @db.ObjectId
+
+  /// When set, this bag was attributed to an on-site camp drive (panel tracking).
+  bloodBankCampId String?      @db.ObjectId
+  camp           BloodBankCamp? @relation(fields: [bloodBankCampId], references: [id])
+
+  donorId     String?  @db.ObjectId
+  donorName   String?
+  bloodGroup  String
+
+  barcode     String?
+  qrPayload   String?
+
+  collectedAt DateTime @default(now())
+  expiryDate  DateTime?
+  status      BloodUnitStatus @default(COLLECTED)
+
+  testedAt    DateTime?
+  testStatus  BloodUnitTestStatus @default(PENDING)
+  testNotes   String?
+
+  issuedAt    DateTime?
+  issuedTo    String? // hospital/patient name
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model BloodBankCamp {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  bloodBank   BloodBank @relation(fields: [bloodBankId], references: [id])
+  bloodBankId String   @db.ObjectId
+
+  title       String
+  description String?
+  address     String
+  city        String
+  district    String
+  state       String
+  pincode     String?
+  latitude    Float?
+  longitude   Float?
+
+  startAt     DateTime
+  endAt       DateTime?
+  contactName String?
+  contactPhone String?
+
+  /// Preset banner art when bannerImageUrl is empty: "/camp-banners/banner-a.svg" or "...-b.svg"
+  bannerVariant String @default("A")
+  /// Optional HTTPS or site-relative image URL (overrides preset banner image)
+  bannerImageUrl String?
+
+  /// Org/bank-affiliated User ids responsible for coordinating this camp (panel-only; max practical size enforced client-side).
+  assignedStaffUserIds String[] @default([])
+
+  status      BloodBankCampStatus @default(SCHEDULED)
+
+  bloodUnits BloodUnit[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 enum Status {
   PENDING
   APPROVED
   REJECTED
+}
+
+enum BloodBankStaffRole {
+  OWNER
+  MANAGER
+  STAFF
+}
+
+enum BloodBankCampStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum BloodUnitStatus {
+  COLLECTED
+  TESTING
+  AVAILABLE
+  ISSUED
+  DISCARDED
+}
+
+enum BloodUnitTestStatus {
+  PENDING
+  PASSED
+  FAILED
+}
+
+enum BloodRequestStage {
+  OPEN
+  CLAIMED
+  FULFILLED
+  CANCELLED
 }
 
 model Notification {

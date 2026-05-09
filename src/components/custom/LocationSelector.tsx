@@ -37,6 +37,10 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
     const [locating, setLocating] = useState(false);
 
     useEffect(() => {
+        setQuery(defaultAddress);
+    }, [defaultAddress]);
+
+    useEffect(() => {
         // Debounce search
         const delayDebounceFn = setTimeout(async () => {
             if (query.length > 2 && isOpen && !locating) {

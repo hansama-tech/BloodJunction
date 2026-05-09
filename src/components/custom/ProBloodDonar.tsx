@@ -1,5 +1,5 @@
 import Image from "next/image";
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import whyBlood from "../../assets/whyBlood.jpg";
 import Link from "next/link";
 import { format } from "date-fns";
@@ -11,6 +11,13 @@ import { toast } from "../ui/use-toast";
 const ProBloodDonar = (props: any) => {
   const [bloodDonarData, setBloodDonartData] = useState(props.donors);
   const [loading, setLoading] = useState(false);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+
+  const currentAvailability: boolean | null = useMemo(() => {
+    if (!bloodDonarData || bloodDonarData.length === 0) return null;
+    const value = bloodDonarData[0]?.isAvailable;
+    return typeof value === "boolean" ? value : true;
+  }, [bloodDonarData]);
 
   const handleLogDonation = async () => {
     setLoading(true);
@@ -35,18 +42,80 @@ const ProBloodDonar = (props: any) => {
     }
   };
 
+  const handleToggleAvailability = async () => {
+    if (!props?.id || currentAvailability === null) return;
+    setAvailabilityLoading(true);
+    try {
+      const nextValue = !currentAvailability;
+      const res = await axios.patch("/api/doner/availability", {
+        userId: props.id,
+        isAvailable: nextValue,
+      });
+
+      if (!res.data?.success) {
+        throw new Error("Failed to update availability");
+      }
+
+      setBloodDonartData((prev: any) =>
+        Array.isArray(prev) ? prev.map((d: any) => ({ ...d, isAvailable: nextValue })) : prev
+      );
+
+      toast({
+        title: "Updated",
+        description: nextValue
+          ? "You are now marked as Available for blood donation requests."
+          : "You are now marked as Not Available for blood donation requests.",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to update availability.",
+        variant: "destructive",
+      });
+    } finally {
+      setAvailabilityLoading(false);
+    }
+  };
+
   return (
     <div className="w-full h-full flex flex-col">
       <div className="flex justify-between items-center mb-8 pb-4 border-b border-gray-100 flex-wrap gap-4">
         <h2 className="text-2xl font-bold text-gray-900 tracking-tight">Your Blood Donations</h2>
-        <Button 
-          onClick={handleLogDonation} 
-          disabled={loading}
-          className="rounded-xl bg-primary hover:bg-red-700 text-white font-bold gap-2 shadow-lg shadow-red-200 hover:-translate-y-1 transition-all h-11 px-6"
-        >
-          {loading ? <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/30 border-t-white" /> : <PlusCircle size={18} />}
-          LOG A NEW DONATION
-        </Button>
+
+        <div className="flex items-center gap-3 flex-wrap">
+          {currentAvailability !== null && (
+            <Button
+              onClick={handleToggleAvailability}
+              disabled={availabilityLoading}
+              variant="outline"
+              className={`rounded-xl border-gray-200 bg-white font-bold h-11 px-5 ${
+                currentAvailability
+                  ? "text-emerald-700 hover:bg-emerald-50"
+                  : "text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              {availabilityLoading ? (
+                <div className="animate-spin rounded-full h-4 w-4 border-2 border-gray-300/60 border-t-gray-700" />
+              ) : (
+                <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-current" />
+              )}
+              {currentAvailability ? "AVAILABLE" : "NOT AVAILABLE"}
+            </Button>
+          )}
+
+          <Button
+            onClick={handleLogDonation}
+            disabled={loading}
+            className="rounded-xl bg-primary hover:bg-red-700 text-white font-bold gap-2 shadow-lg shadow-red-200 hover:-translate-y-1 transition-all h-11 px-6"
+          >
+            {loading ? (
+              <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/30 border-t-white" />
+            ) : (
+              <PlusCircle size={18} />
+            )}
+            LOG A NEW DONATION
+          </Button>
+        </div>
       </div>
 
       {bloodDonarData?.length == 0 ? (

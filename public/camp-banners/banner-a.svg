@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480">
+  <defs>
+    <linearGradient id="ba" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#dc2626"/>
+      <stop offset="55%" stop-color="#991b1b"/>
+      <stop offset="100%" stop-color="#450a0a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="480" fill="url(#ba)"/>
+  <circle cx="900" cy="120" r="180" fill="#ffffff" opacity="0.06"/>
+  <path d="M120 340c48-112 148-182 268-182 104 0 192 72 268 164 76-92 164-164 268-164 118 0 218 68 266 174" stroke="#ffffff" stroke-width="14" stroke-linecap="round" fill="none" opacity="0.2"/>
+  <text x="80" y="200" fill="#fecaca" font-family="system-ui,sans-serif" font-size="42" font-weight="800">Donation camp</text>
+  <text x="80" y="268" fill="#ffffff" font-family="system-ui,sans-serif" font-size="28" font-weight="600" opacity="0.9">Save lives " Give blood</text>
+</svg>

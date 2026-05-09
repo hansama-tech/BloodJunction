@@ -4,7 +4,14 @@ import { db } from "../../../../db/connect";
 export async function POST(req: Request) {
   try {
     const data = await req.json();
-    const donerData = await db.bloodDonors.create({ data: data });
+    // Default new donors to available unless explicitly set
+    const now = new Date();
+    const payload = {
+      ...data,
+      isAvailable: typeof data?.isAvailable === "boolean" ? data.isAvailable : true,
+      availabilityUpdatedAt: now,
+    };
+    const donerData = await db.bloodDonors.create({ data: payload });
 
     return NextResponse.json({ success: true, donerData });
   } catch (err) {
@@ -47,6 +54,7 @@ export async function GET(req: Request) {
     const state = url.searchParams.get("state") || "";
     const district = url.searchParams.get("dist") || "";
     const city = url.searchParams.get("city") || "";
+    const onlyAvailable = url.searchParams.get("available");
 
     // Radius search parameters
     const latParam = url.searchParams.get("lat");
@@ -77,6 +85,13 @@ export async function GET(req: Request) {
       });
 
       const filteredDonors = donorsWithDistance
+        .filter((donor) => {
+          // Prisma types may be stale until `prisma generate` runs after schema changes.
+          // Treat as unknown here to avoid TS blocking runtime.
+          const anyDonor = donor as any;
+          if (onlyAvailable === "true") return anyDonor.isAvailable !== false;
+          return true;
+        })
         .filter((donor) => donor.distance <= searchRadius)
         .sort((a, b) => a.distance - b.distance);
 
@@ -87,7 +102,8 @@ export async function GET(req: Request) {
         where: {
           state: state,
           district: district,
-          city: city
+          city: city,
+          ...(onlyAvailable === "true" ? { isAvailable: true } : {}),
         }
       });
       return NextResponse.json({ success: true, data: bloodDoner });

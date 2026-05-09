@@ -84,3 +84,151 @@ export const sendUrgentBloodRequestEmail = async (
     console.error("Failed to send broadcast email:", err);
   }
 };
+
+function appLoginBaseUrl(): string {
+  const domain = process.env.DOMAIN_NAME || "localhost:3000";
+  return domain.includes("http") ? domain : `http://${domain}`;
+}
+
+/** New app account created at walk-in — email contains temporary login password */
+export async function sendWalkInNewAccountEmail(params: {
+  to: string;
+  donorName: string;
+  temporaryPassword: string;
+  bankLabel: string;
+}): Promise<boolean> {
+  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+    console.error("Walk-in invite email: EMAIL_USER / EMAIL_PASS missing");
+    return false;
+  }
+  const loginUrl = `${appLoginBaseUrl()}/login`;
+  const html = `
+    <div style="font-family: system-ui,sans-serif;background:#f4f4f5;padding:32px;">
+      <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;padding:28px;">
+        <h1 style="color:#991b1b;font-size:22px;margin:0 0 12px;">Your BloodJunction account</h1>
+        <p style="color:#374151;line-height:1.6">${params.bankLabel} has registered your donation profile and opened an account for you.</p>
+        <p style="color:#374151;"><strong>Name:</strong> ${escapeHtml(params.donorName)}</p>
+        <div style="background:#fef3c7;border-left:4px solid #f59e0b;padding:14px;margin:18px 0;border-radius:4px;">
+          <p style="margin:0 0 8px;"><strong>Use these once</strong>, then change your password after login:</p>
+          <p style="margin:4px 0;"><strong>Email:</strong> ${escapeHtml(params.to)}</p>
+          <p style="margin:4px 0;"><strong>Temporary password:</strong> <code style="background:#fde68a;padding:4px 8px;border-radius:6px;font-size:15px">${escapeHtml(
+            params.temporaryPassword
+          )}</code></p>
+        </div>
+        <a href="${loginUrl}" style="display:inline-block;background:#dc2626;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">Log in</a>
+        <p style="font-size:12px;color:#6b7280;margin-top:24px;border-top:1px solid #e5e7eb;padding-top:16px;">
+          For security, log in soon and choose a new password from your profile. If you didn’t donate, ignore this mail and contact support.
+        </p>
+      </div>
+    </div>`;
+
+  try {
+    await transporter.sendMail({
+      from: '"BloodJunction" <' + process.env.EMAIL_USER + ">",
+      to: params.to,
+      subject: "Your account & donor profile — BloodJunction",
+      html,
+    });
+    return true;
+  } catch (e) {
+    console.error("sendWalkInNewAccountEmail:", e);
+    return false;
+  }
+}
+
+/** Existing user — donor profile linked under their account */
+export async function sendWalkInLinkedAccountEmail(params: {
+  to: string;
+  donorName: string;
+  bankLabel: string;
+}): Promise<boolean> {
+  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) return false;
+  const loginUrl = `${appLoginBaseUrl()}/login`;
+  const html = `
+    <div style="font-family: system-ui,sans-serif;background:#f4f4f5;padding:32px;">
+      <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;padding:28px;">
+        <h1 style="color:#059669;font-size:20px;margin:0 0 12px;">Donor profile linked</h1>
+        <p style="color:#374151;line-height:1.6">${params.bankLabel} added a donor registration to your existing BloodJunction account.</p>
+        <p style="color:#374151;"><strong>Name on record:</strong> ${escapeHtml(params.donorName)}</p>
+        <a href="${loginUrl}" style="display:inline-block;background:#059669;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold;margin-top:12px;">Open BloodJunction</a>
+      </div>
+    </div>`;
+  try {
+    await transporter.sendMail({
+      from: '"BloodJunction" <' + process.env.EMAIL_USER + ">",
+      to: params.to,
+      subject: "Donor profile linked — BloodJunction",
+      html,
+    });
+    return true;
+  } catch (e) {
+    console.error("sendWalkInLinkedAccountEmail:", e);
+    return false;
+  }
+}
+
+function escapeHtml(s: string): string {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+export async function sendCampStaffEmails(opts: {
+  variant: "assigned" | "updated";
+  recipients: { email: string | null | undefined; fullName: string }[];
+  campTitle: string;
+  branchLabel: string;
+  startAtLabel: string;
+  venueLine: string;
+  publicUrl: string;
+}): Promise<void> {
+  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+    console.warn("sendCampStaffEmails: EMAIL_USER / EMAIL_PASS missing");
+    return;
+  }
+  const valid = opts.recipients.filter(
+    (r): r is { email: string; fullName: string } =>
+      typeof r.email === "string" && r.email.includes("@")
+  );
+  if (!valid.length) return;
+
+  const subject =
+    opts.variant === "assigned"
+      ? `BloodJunction camp duty — ${opts.campTitle}`
+      : `BloodJunction — camp updated: ${opts.campTitle}`;
+  const lead =
+    opts.variant === "assigned"
+      ? "You’ve been assigned to help coordinate this blood donation camp."
+      : "This camp’s details were updated (time, place, title, etc.). Please review below.";
+
+  for (const r of valid) {
+    const greeting = r.fullName ? `Hi ${escapeHtml(r.fullName)},` : "Hello,";
+    const html = `
+    <div style="font-family: system-ui,sans-serif;background:#f4f4f5;padding:28px;">
+      <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;padding:26px;">
+        <h1 style="color:#b91c1c;font-size:20px;margin:0 0 12px;">${opts.variant === "assigned" ? "Camp assignment" : "Camp update"}</h1>
+        <p style="color:#374151;line-height:1.6">${greeting}</p>
+        <p style="color:#374151;line-height:1.6">${lead}</p>
+        <div style="background:#fef2f2;border-left:4px solid #dc2626;padding:14px;margin:18px 0;border-radius:4px;">
+          <p style="margin:0 0 6px;"><strong>Camp:</strong> ${escapeHtml(opts.campTitle)}</p>
+          <p style="margin:0 0 6px;"><strong>Branch:</strong> ${escapeHtml(opts.branchLabel)}</p>
+          <p style="margin:0 0 6px;"><strong>When:</strong> ${escapeHtml(opts.startAtLabel)}</p>
+          <p style="margin:0;"><strong>Venue:</strong> ${escapeHtml(opts.venueLine)}</p>
+        </div>
+        <a href="${opts.publicUrl}" style="display:inline-block;background:#dc2626;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">View public camp page</a>
+        <p style="font-size:12px;color:#6b7280;margin-top:22px;border-top:1px solid #e5e7eb;padding-top:14px;">
+          You also have an in-app notification on BloodJunction (when logged in).
+        </p>
+      </div>
+    </div>`;
+
+    try {
+      await transporter.sendMail({
+        from: '"BloodJunction" <' + process.env.EMAIL_USER + ">",
+        to: r.email,
+        subject,
+        html,
+      });
+    } catch (e) {
+      console.error("sendCampStaffEmails:", r.email, e);
+    }
+  }
+}
