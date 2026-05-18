@@ -171,6 +171,191 @@ function escapeHtml(s: string): string {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+export type BloodBankEmailInfo = {
+  id: string;
+  organization: string;
+  city: string;
+  district: string;
+  state: string;
+  address: string;
+  mobileNo: string;
+  email?: string | null;
+  slug?: string | null;
+};
+
+function adminNotifyRecipients(): string[] {
+  const raw = process.env.ADMIN_NOTIFY_EMAIL || process.env.EMAIL_USER || "";
+  return raw
+    .split(",")
+    .map((e) => e.trim())
+    .filter((e) => e.includes("@"));
+}
+
+/** Admin: new blood bank pending approval */
+export async function sendBloodBankPendingAdminEmail(
+  bank: BloodBankEmailInfo,
+  adminUrl: string
+): Promise<boolean> {
+  const toList = adminNotifyRecipients();
+  if (!toList.length || !process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+    console.warn("sendBloodBankPendingAdminEmail: no admin email or SMTP config");
+    return false;
+  }
+
+  const location = [bank.city, bank.district, bank.state].filter(Boolean).join(", ");
+  const html = `
+    <div style="font-family:system-ui,sans-serif;background:#f4f4f5;padding:32px;">
+      <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;padding:28px;">
+        <h1 style="color:#b91c1c;font-size:22px;margin:0 0 12px;">New blood bank — approval needed</h1>
+        <p style="color:#374151;line-height:1.6">A new blood bank registration is waiting for review on BloodJunction.</p>
+        <div style="background:#fef2f2;border-left:4px solid #dc2626;padding:14px;margin:18px 0;border-radius:4px;">
+          <p style="margin:0 0 8px;"><strong>Organization:</strong> ${escapeHtml(bank.organization)}</p>
+          <p style="margin:0 0 8px;"><strong>Location:</strong> ${escapeHtml(location)}</p>
+          <p style="margin:0 0 8px;"><strong>Address:</strong> ${escapeHtml(bank.address)}</p>
+          <p style="margin:0 0 8px;"><strong>Mobile:</strong> ${escapeHtml(bank.mobileNo)}</p>
+          ${bank.email ? `<p style="margin:0;"><strong>Email:</strong> ${escapeHtml(bank.email)}</p>` : ""}
+        </div>
+        <a href="${adminUrl}" style="display:inline-block;background:#dc2626;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">Open admin panel</a>
+      </div>
+    </div>`;
+
+  try {
+    await transporter.sendMail({
+      from: '"BloodJunction" <' + process.env.EMAIL_USER + ">",
+      to: toList.join(", "),
+      subject: `[Action required] New blood bank: ${bank.organization}`,
+      html,
+    });
+    return true;
+  } catch (e) {
+    console.error("sendBloodBankPendingAdminEmail:", e);
+    return false;
+  }
+}
+
+/** Submitter: application received */
+export async function sendBloodBankSubmittedUserEmail(params: {
+  to: string;
+  fullName?: string;
+  organization: string;
+}): Promise<boolean> {
+  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS || !params.to.includes("@")) return false;
+
+  const greeting = params.fullName ? `Hi ${escapeHtml(params.fullName)},` : "Hello,";
+  const html = `
+    <div style="font-family:system-ui,sans-serif;background:#f4f4f5;padding:32px;">
+      <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;padding:28px;">
+        <h1 style="color:#b91c1c;font-size:20px;margin:0 0 12px;">Blood bank application received</h1>
+        <p style="color:#374151;line-height:1.6">${greeting}</p>
+        <p style="color:#374151;line-height:1.6">
+          We received your registration for <strong>${escapeHtml(params.organization)}</strong>.
+          Our team will review it shortly. You will get another email once it is approved.
+        </p>
+        <p style="font-size:12px;color:#6b7280;margin-top:24px;border-top:1px solid #e5e7eb;padding-top:16px;">
+          Thank you for partnering with BloodJunction.
+        </p>
+      </div>
+    </div>`;
+
+  try {
+    await transporter.sendMail({
+      from: '"BloodJunction" <' + process.env.EMAIL_USER + ">",
+      to: params.to,
+      subject: `Blood bank application received — ${params.organization}`,
+      html,
+    });
+    return true;
+  } catch (e) {
+    console.error("sendBloodBankSubmittedUserEmail:", e);
+    return false;
+  }
+}
+
+/** Blood bank owner: application rejected */
+export async function sendBloodBankRejectedEmail(params: {
+  to: string;
+  fullName?: string;
+  organization: string;
+}): Promise<boolean> {
+  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS || !params.to.includes("@")) return false;
+
+  const greeting = params.fullName ? `Hi ${escapeHtml(params.fullName)},` : "Hello,";
+  const html = `
+    <div style="font-family:system-ui,sans-serif;background:#f4f4f5;padding:32px;">
+      <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;padding:28px;">
+        <h1 style="color:#b91c1c;font-size:20px;margin:0 0 12px;">Blood bank application update</h1>
+        <p style="color:#374151;line-height:1.6">${greeting}</p>
+        <p style="color:#374151;line-height:1.6">
+          Thank you for applying to list <strong>${escapeHtml(params.organization)}</strong> on BloodJunction.
+          After review, we are unable to approve this registration at this time.
+        </p>
+        <p style="color:#374151;line-height:1.6">
+          You may update your details and submit again, or contact support if you believe this was a mistake.
+        </p>
+        <p style="font-size:12px;color:#6b7280;margin-top:24px;border-top:1px solid #e5e7eb;padding-top:16px;">
+          — BloodJunction Team
+        </p>
+      </div>
+    </div>`;
+
+  try {
+    await transporter.sendMail({
+      from: '"BloodJunction" <' + process.env.EMAIL_USER + ">",
+      to: params.to,
+      subject: `Update on your blood bank application — ${params.organization}`,
+      html,
+    });
+    return true;
+  } catch (e) {
+    console.error("sendBloodBankRejectedEmail:", e);
+    return false;
+  }
+}
+
+/** Blood bank owner / contact: approved and live */
+export async function sendBloodBankApprovedEmail(params: {
+  to: string;
+  fullName?: string;
+  organization: string;
+  publicPageUrl: string;
+  panelUrl: string;
+}): Promise<boolean> {
+  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS || !params.to.includes("@")) return false;
+
+  const greeting = params.fullName ? `Hi ${escapeHtml(params.fullName)},` : "Hello,";
+  const html = `
+    <div style="font-family:system-ui,sans-serif;background:#f4f4f5;padding:32px;">
+      <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;padding:28px;">
+        <h1 style="color:#059669;font-size:22px;margin:0 0 12px;">Blood bank approved</h1>
+        <p style="color:#374151;line-height:1.6">${greeting}</p>
+        <p style="color:#374151;line-height:1.6">
+          Great news! <strong>${escapeHtml(params.organization)}</strong> is now approved on BloodJunction
+          and visible to donors and patients searching for blood banks.
+        </p>
+        <div style="margin:24px 0;display:flex;flex-direction:column;gap:10px;">
+          <a href="${params.publicPageUrl}" style="display:inline-block;background:#059669;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold;text-align:center">View public page</a>
+          <a href="${params.panelUrl}" style="display:inline-block;background:#dc2626;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold;text-align:center">Open blood bank panel</a>
+        </div>
+        <p style="font-size:12px;color:#6b7280;margin-top:24px;border-top:1px solid #e5e7eb;padding-top:16px;">
+          You can manage inventory, camps, and donors from the blood bank panel after logging in.
+        </p>
+      </div>
+    </div>`;
+
+  try {
+    await transporter.sendMail({
+      from: '"BloodJunction" <' + process.env.EMAIL_USER + ">",
+      to: params.to,
+      subject: `Approved: ${params.organization} is live on BloodJunction`,
+      html,
+    });
+    return true;
+  } catch (e) {
+    console.error("sendBloodBankApprovedEmail:", e);
+    return false;
+  }
+}
+
 export async function sendCampStaffEmails(opts: {
   variant: "assigned" | "updated";
   recipients: { email: string | null | undefined; fullName: string }[];

@@ -78,9 +78,22 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       typeof body?.fullAddress === "string" && body.fullAddress.trim() ? body.fullAddress.trim() : null;
     const smsAlert = body?.smsAlert === "YES" ? "YES" : "NO";
 
-    if (!fullName || !mobileNo || !bloodGroup || !gender || !birthDate || !weight) {
+    const missingWalkin: string[] = [];
+    if (!fullName) missingWalkin.push("full name");
+    if (!mobileNo) missingWalkin.push("mobile number");
+    if (!bloodGroup) missingWalkin.push("blood group");
+    if (!gender) missingWalkin.push("gender");
+    if (!birthDate) missingWalkin.push("birth date");
+    if (!weight) missingWalkin.push("weight");
+    if (missingWalkin.length > 0) {
       return NextResponse.json(
-        { success: false, message: "fullName, mobileNo, bloodGroup, gender, birthDate, and weight are required." },
+        {
+          success: false,
+          message:
+            missingWalkin.length === 1
+              ? `Please enter ${missingWalkin[0]}.`
+              : `Missing: ${missingWalkin.join(", ")}.`,
+        },
         { status: 400 }
       );
     }
@@ -118,6 +131,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const bankLabel =
       `${(bank.organization || "Blood bank").trim()} (${[bank.city, bank.district].filter(Boolean).join(", ")})`.trim();
 
+    const restDays =
+      Number.isFinite(Number(process.env.DONOR_REST_DAYS)) && Number(process.env.DONOR_REST_DAYS) > 0
+        ? Math.min(400, Math.floor(Number(process.env.DONOR_REST_DAYS)))
+        : DEFAULT_WHOLE_BLOOD_REST_DAYS;
+
     const dup = await db.bloodDonors.findFirst({
       where: {
         district: donorDistrict,
@@ -126,16 +144,35 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       },
       select: { id: true, fullName: true },
     });
+    /** Same mobile+district+state already on file — do not create a second donor row; return success so the UI can link the bag. */
     if (dup) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: `This mobile is already registered as “${dup.fullName}” in this district. Use search to link, or open details.`,
-          code: "DUPLICATE_MOBILE",
-          data: { existingId: dup.id, existingFullName: dup.fullName },
+      const fullDupe = await db.bloodDonors.findFirst({
+        where: { id: dup.id as any },
+        include: { User: { select: { userName: true, email: true } } },
+      });
+      if (!fullDupe) {
+        return NextResponse.json({ success: false, message: "Existing donor record missing." }, { status: 500 });
+      }
+      const enrichedDupe = enrichDonorRow(fullDupe, restDays);
+      const registryUserNameDupe = enrichedDupe.User?.userName ?? null;
+      const { User: _uDupe, ...rowDupe } = enrichedDupe as typeof enrichedDupe & {
+        User?: { userName: string | null; email: string | null };
+      };
+
+      return NextResponse.json({
+        success: true,
+        data: {
+          ...rowDupe,
+          registryUserName: registryUserNameDupe,
+          registryEmail: enrichedDupe.User?.email ?? rowDupe.email ?? null,
         },
-        { status: 409 }
-      );
+        meta: {
+          restDays,
+          source: "walk_in_bank_panel" as const,
+          duplicateMobileResolved: true as const,
+          matchedFullName: dup.fullName,
+        },
+      });
     }
 
     const now = new Date();
@@ -256,11 +293,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       include: { User: { select: { userName: true, email: true } } },
     });
     if (!full) return NextResponse.json({ success: false, message: "Donor vanished after save" }, { status: 500 });
-
-    const restDays =
-      Number.isFinite(Number(process.env.DONOR_REST_DAYS)) && Number(process.env.DONOR_REST_DAYS) > 0
-        ? Math.min(400, Math.floor(Number(process.env.DONOR_REST_DAYS)))
-        : DEFAULT_WHOLE_BLOOD_REST_DAYS;
 
     const enriched = enrichDonorRow(full, restDays);
     const registryUserName = enriched.User?.userName ?? null;

@@ -45,6 +45,7 @@ import { CampBannerUploadButton } from "@/components/custom/CampBannerUploadButt
 import LocationSelector from "@/components/custom/LocationSelector";
 import ProBloodBank from "@/components/custom/ProBloodBank";
 import { normalizeCampBannerVariant, sanitizeBannerImageUrl } from "@/lib/camp-banner";
+import { bloodBankPublicPath } from "@/lib/bloodbank-slug";
 
 type PanelTab = "dashboard" | "inventory" | "requests" | "donors" | "units" | "camps" | "reports" | "settings";
 
@@ -279,6 +280,8 @@ export default function BloodBankPanelPage() {
   const [staffRole, setStaffRole] = useState("STAFF");
   const [staffList, setStaffList] = useState<any[]>([]);
   const [settingsBusy, setSettingsBusy] = useState(false);
+  const [settingsSlug, setSettingsSlug] = useState("");
+  const [settingsSlugSaving, setSettingsSlugSaving] = useState(false);
 
   const [donorDetailOpen, setDonorDetailOpen] = useState(false);
   const [donorDetailLoading, setDonorDetailLoading] = useState(false);
@@ -692,6 +695,7 @@ export default function BloodBankPanelPage() {
   const openWalkinDialog = () => {
     if (!activeBank?.id) return;
     resetWalkinForm();
+    if (campDriveOpen) setWalkinBloodGroup(campDeskBloodGroup);
     setWalkinLocNonce((n) => n + 1);
     setWalkinOpen(true);
   };
@@ -715,18 +719,40 @@ export default function BloodBankPanelPage() {
       });
       return;
     }
+    const wFull = walkinFullName.trim();
+    const wMob = walkinMobile.trim();
+    const wGen = walkinGender.trim();
+    const wBd = walkinBirthDate.trim();
+    const wWt = walkinWeight.trim();
+    const walkinMissing: string[] = [];
+    if (!wFull) walkinMissing.push("full name");
+    if (!wMob) walkinMissing.push("mobile number");
+    if (!wGen) walkinMissing.push("gender");
+    if (!wBd) walkinMissing.push("birth date");
+    if (!wWt) walkinMissing.push("weight");
+    if (walkinMissing.length > 0) {
+      toast({
+        variant: "destructive",
+        title: "Complete the form",
+        description:
+          walkinMissing.length === 1
+            ? `Enter ${walkinMissing[0]}.`
+            : `Still needed: ${walkinMissing.join(", ")}.`,
+      });
+      return;
+    }
     setWalkinSubmitting(true);
     const submittedEmailForToast = walkinEmail.trim();
     try {
       const res = await axios.post(
         `/api/bloodbank/${activeBank.id}/donors/walkin`,
         {
-          fullName: walkinFullName.trim(),
-          mobileNo: walkinMobile.trim(),
+          fullName: wFull,
+          mobileNo: wMob,
           bloodGroup: walkinBloodGroup,
-          gender: walkinGender.trim(),
-          birthDate: walkinBirthDate,
-          weight: walkinWeight.trim(),
+          gender: wGen,
+          birthDate: wBd,
+          weight: wWt,
           state: walkinLoc.state.trim(),
           district: walkinLoc.district.trim(),
           city: walkinLoc.city.trim(),
@@ -741,20 +767,28 @@ export default function BloodBankPanelPage() {
       );
       const row = res.data?.data;
       if (row?.id && row.fullName) {
-        setUnitDonorPick({
+        const pick = {
           id: row.id,
           fullName: row.fullName,
           bloodGroup: row.bloodGroup,
           isAvailable: row.isAvailable,
           intervalEligible: row.intervalEligible,
           coolingOffUntil: row.coolingOffUntil ?? null,
-        });
-        if (row.bloodGroup) setUnitBloodGroup(row.bloodGroup);
+        };
+        if (campDriveOpen) {
+          setCampDeskDonorPick(pick);
+          if (row.bloodGroup) setCampDeskBloodGroup(row.bloodGroup);
+        } else {
+          setUnitDonorPick(pick);
+          if (row.bloodGroup) setUnitBloodGroup(row.bloodGroup);
+        }
       }
       setWalkinOpen(false);
       resetWalkinForm();
 
       const meta = res.data?.meta as {
+        duplicateMobileResolved?: boolean;
+        matchedFullName?: string;
         accountCreated?: boolean;
         accountLinked?: boolean;
         welcomeEmailSent?: boolean;
@@ -762,11 +796,22 @@ export default function BloodBankPanelPage() {
       } | undefined;
 
       let title = "Walk-in donor saved";
-      let description =
-        "Linked for this unit. Tap Add unit to record the bag (last donation date updates when the unit is added).";
+      let description = campDriveOpen
+        ? "Linked for this drive. Tap “Add collected bag” to save the unit; donor donation date updates when the bag is saved."
+        : "Linked for this unit. Tap Add unit to record the bag (last donation date updates when the unit is added).";
       let variant: "default" | "destructive" | undefined;
 
-      if (meta?.accountCreated && meta.accountLinked === false) {
+      if (meta?.duplicateMobileResolved) {
+        const who = typeof meta.matchedFullName === "string" ? meta.matchedFullName.trim() : "";
+        title = "Mobile already on file";
+        description = campDriveOpen
+          ? who
+            ? `"${who}" already has this mobile in this district — linked for this drive. Tap “Add collected bag”.`
+            : "This mobile is already registered in this district — linked for this drive. Tap “Add collected bag”."
+          : who
+            ? `"${who}" already has this mobile in this district — linked for this unit. Tap Add unit.`
+            : "This mobile is already registered in this district — linked for this unit. Tap Add unit.";
+      } else if (meta?.accountCreated && meta.accountLinked === false) {
         title = meta.welcomeEmailSent ? "Donor saved · new login sent" : "Donor saved · email not sent";
         description = meta.welcomeEmailSent
           ? `${description} A new app account was created; temporary password emailed to ${submittedEmailForToast || "them"}.`
@@ -791,19 +836,29 @@ export default function BloodBankPanelPage() {
           const r = await axios.get(`/api/bloodbank/${activeBank.id}/donors/${existingId}`, { headers });
           const d = r.data?.data;
           if (d?.id) {
-            setUnitDonorPick({
+            const pick = {
               id: d.id,
               fullName: d.fullName,
               bloodGroup: d.bloodGroup,
               isAvailable: d.isAvailable,
               intervalEligible: d.intervalEligible,
               coolingOffUntil: d.coolingOffUntil ?? null,
-            });
-            if (d.bloodGroup) setUnitBloodGroup(d.bloodGroup);
+            };
+            if (campDriveOpen) {
+              setCampDeskDonorPick(pick);
+              if (d.bloodGroup) setCampDeskBloodGroup(d.bloodGroup);
+            } else {
+              setUnitDonorPick(pick);
+              if (d.bloodGroup) setUnitBloodGroup(d.bloodGroup);
+            }
             setWalkinOpen(false);
             toast({
               title: "Already registered",
-              description: e?.response?.data?.message || "This mobile exists — donor linked for this unit.",
+              description:
+                e?.response?.data?.message ||
+                (campDriveOpen
+                  ? "This mobile exists — donor linked for this drive. Use “Add collected bag” to log the unit."
+                  : "This mobile exists — donor linked for this unit."),
             });
             return;
           }
@@ -1220,6 +1275,45 @@ export default function BloodBankPanelPage() {
         title: "Invite failed",
         description: String(msg),
       });
+    }
+  };
+
+  useEffect(() => {
+    setSettingsSlug(activeBank?.slug ?? "");
+  }, [activeBank?.id, activeBank?.slug]);
+
+  const savePublicSlug = async () => {
+    if (!activeBank?.id) return;
+    const headers = bearerAuthHeaders();
+    if (!headers) {
+      toast({
+        variant: "destructive",
+        title: "Not signed in",
+        description: "Please log in again.",
+      });
+      router.push("/login");
+      return;
+    }
+    setSettingsSlugSaving(true);
+    try {
+      await axios.patch(
+        `/api/bloodbank/${activeBank.id}`,
+        { slug: settingsSlug.trim() || null },
+        { headers }
+      );
+      await fetchAccessible();
+      toast({
+        title: "Public URL saved",
+        description: "Your friendly page link is updated.",
+      });
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "Could not save URL",
+        description: err?.response?.data?.message || "Try a different name.",
+      });
+    } finally {
+      setSettingsSlugSaving(false);
     }
   };
 
@@ -2523,6 +2617,50 @@ export default function BloodBankPanelPage() {
           <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 space-y-10">
             {settingsBusy && <p className="text-gray-600">Loading...</p>}
             <section className="space-y-4">
+              <h3 className="text-lg font-black text-gray-900">Public page URL</h3>
+              {!activeBank ? (
+                <p className="text-sm text-gray-600">Select a branch above to set its friendly URL.</p>
+              ) : (
+                <>
+                  <p className="text-sm text-gray-600">
+                    Share a readable link for <span className="font-bold">{activeBank.organization}</span>. Example:{" "}
+                    <span className="font-mono text-xs">/blood-bank/red-cross-ahmedabad</span>
+                  </p>
+                  <div className="flex flex-wrap gap-2 items-end">
+                    <div className="flex flex-col gap-1 min-w-[260px] flex-1">
+                      <label htmlFor="branch-slug" className="text-[11px] font-black text-gray-600">
+                        Friendly name
+                      </label>
+                      <div className="flex h-11 rounded-xl border border-gray-200 overflow-hidden bg-gray-50">
+                        <span className="px-3 flex items-center text-xs font-semibold text-gray-500 shrink-0">/blood-bank/</span>
+                        <input
+                          id="branch-slug"
+                          className="flex-1 h-full px-3 text-sm font-bold text-gray-800 bg-white border-0 outline-none focus:ring-2 focus:ring-primary/20"
+                          value={settingsSlug}
+                          onChange={(e) => setSettingsSlug(e.target.value)}
+                          placeholder="red-cross-ahmedabad"
+                        />
+                      </div>
+                    </div>
+                    <Button className="rounded-xl" onClick={savePublicSlug} disabled={settingsSlugSaving}>
+                      {settingsSlugSaving ? "Saving…" : "Save URL"}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-gray-500">
+                    Letters, numbers, hyphens only. Leave empty to use the default ID link.{" "}
+                    <Link
+                      href={bloodBankPublicPath(activeBank)}
+                      target="_blank"
+                      className="text-primary font-semibold underline"
+                    >
+                      Open public page
+                    </Link>
+                  </p>
+                </>
+              )}
+            </section>
+
+            <section className="space-y-4 border-t border-gray-100 pt-10">
               <h3 className="text-lg font-black text-gray-900">Organizations (multi-branch)</h3>
               <p className="text-sm text-gray-600">
                 Create an organization, link branches you registered, then invite staff — they&apos;ll access all branches
@@ -2803,11 +2941,14 @@ export default function BloodBankPanelPage() {
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor="walkin-mobile" className="text-[11px] font-black text-gray-600">
-                Mobile
+                Mobile <span className="font-bold text-red-600">*</span>
               </label>
               <input
                 id="walkin-mobile"
                 aria-label="Walk-in mobile"
+                required
+                autoComplete="tel"
+                placeholder="10-digit number"
                 className="h-10 rounded-xl border border-gray-200 px-3 font-bold text-gray-800"
                 value={walkinMobile}
                 onChange={(e) => setWalkinMobile(e.target.value)}

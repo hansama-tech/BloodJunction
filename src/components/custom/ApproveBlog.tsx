@@ -19,9 +19,9 @@ import axios from "axios";
 import Image from "next/image";
 import { Button } from "../ui/button";
 import Link from "next/link";
-import { toast } from "../ui/use-toast";
 import { format } from "date-fns";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { putModerationStatus } from "@/lib/admin-moderation-client";
 
 const ApproveBlog = () => {
   const [pendingBlogs, setPendingBlogs] = useState<any>();
@@ -38,42 +38,15 @@ const ApproveBlog = () => {
     }
   };
 
-  const blogApprove = async (id: any) => {
-    axios
-      .put("/api/blogs/status", {
-        id: id,
-        status: "APPROVED",
-      })
-      .then((res) => {
-        toast({
-          description: "Blog Approve successfully",
-          variant: "default",
-        });
-        window.location.reload();
-      })
-      .catch(() => {
-        toast({ description: "Error", variant: "destructive" });
-      });
-    window.location.reload();
-  };
-  const blogReject = async (id: any) => {
-    axios
-      .put("/api/blogs/status", {
-        id: id,
-        status: "REJECTED",
-      })
-      .then((res) => {
-        toast({
-          description: "Blog Reject successfully",
-          variant: "default",
-        });
-        window.location.reload();
-      })
-      .catch(() => {
-        toast({ description: "Error", variant: "destructive" });
-      });
-    window.location.reload();
-  };
+  const blogApprove = (id: string) =>
+    putModerationStatus("/api/blogs/status", id, "APPROVED", getEventData, {
+      success: "Blog approved",
+    });
+
+  const blogReject = (id: string) =>
+    putModerationStatus("/api/blogs/status", id, "REJECTED", getEventData, {
+      success: "Blog rejected",
+    });
 
   useEffect(() => {
     getEventData();
@@ -84,7 +57,7 @@ const ApproveBlog = () => {
       <Accordion type="single" collapsible className="w-full">
         <AccordionItem value="item-1">
           <AccordionTrigger className="text-yellow-500">
-            Pendding
+            Pending ({pendingBlogs?.length ?? 0})
           </AccordionTrigger>
           <AccordionContent>
             <div className="mt-2">

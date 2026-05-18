@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { db } from "../../../../../db/connect";
 import { getAuthUserFromRequest } from "@/lib/server-auth";
 import { canOperateBloodBank } from "@/lib/bloodbank-access";
+import {
+  findBloodBankByIdOrSlug,
+  normalizeBloodBankSlug,
+  validateBloodBankSlug,
+} from "@/lib/bloodbank-slug";
 
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   try {
@@ -10,9 +15,10 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
     }
 
-    const { id } = params;
-    const access = await canOperateBloodBank(user.id, id);
-    if (!access.bank) return NextResponse.json({ success: false, message: "Blood bank not found" }, { status: 404 });
+    const bankRow = await findBloodBankByIdOrSlug(params.id);
+    if (!bankRow) return NextResponse.json({ success: false, message: "Blood bank not found" }, { status: 404 });
+
+    const access = await canOperateBloodBank(user.id, bankRow.id);
     if (!access.ok) return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
 
     const data = await req.json();
@@ -34,9 +40,29 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       serviceTime: data.serviceTime,
     };
 
+    if (data.slug !== undefined) {
+      if (data.slug === null || String(data.slug).trim() === "") {
+        patch.slug = null;
+      } else {
+        const normalized = normalizeBloodBankSlug(String(data.slug));
+        const check = validateBloodBankSlug(normalized);
+        if (!check.ok) {
+          return NextResponse.json({ success: false, message: check.message }, { status: 400 });
+        }
+        const taken = await db.bloodBank.findFirst({
+          where: { slug: normalized, NOT: { id: bankRow.id } },
+          select: { id: true },
+        });
+        if (taken) {
+          return NextResponse.json({ success: false, message: "This friendly URL is already taken." }, { status: 409 });
+        }
+        patch.slug = normalized;
+      }
+    }
+
     if (data.organizationId !== undefined) {
       const branch = await db.bloodBank.findFirst({
-        where: { id },
+        where: { id: bankRow.id },
         select: { userId: true },
       });
       if (!branch || branch.userId !== user.id) {
@@ -57,7 +83,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     }
 
     const updated = await db.bloodBank.update({
-      where: { id },
+      where: { id: bankRow.id },
       data: patch as any,
     });
 

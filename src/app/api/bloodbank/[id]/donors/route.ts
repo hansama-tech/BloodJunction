@@ -39,11 +39,11 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
       Number.isFinite(bank.latitude) &&
       Number.isFinite(bank.longitude);
 
+    /** State-scoped so walk‑in donors aren’t hidden when their `district` differs from the branch (same state as walk‑in rules). */
     if (radiusKm && coordsOk) {
       const donors = await db.bloodDonors.findMany({
         where: {
           state: bank.state,
-          district: bank.district,
           ...(bloodGroup ? { bloodGroup } : {}),
           ...(prismaAvailableFilter ? { isAvailable: true } : {}),
         },
@@ -89,7 +89,6 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     const donors = await db.bloodDonors.findMany({
       where: {
         state: bank.state,
-        district: bank.district,
         ...(bloodGroup ? { bloodGroup } : {}),
         ...(prismaAvailableFilter ? { isAvailable: true } : {}),
       },

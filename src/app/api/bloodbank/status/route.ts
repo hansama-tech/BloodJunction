@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../../../db/connect";
+import { requireAdmin } from "@/lib/admin-auth";
+import { notifyBloodBankApproved, notifyBloodBankRejected } from "@/lib/bloodbank-notify";
 
 export async function GET(req: Request) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
+
   try {
     const PendingBloodBank = await db.bloodBank.findMany({
       where: {
@@ -27,6 +32,9 @@ export async function GET(req: Request) {
 }
 
 export async function PUT(req: Request) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
+
   try {
     const data = await req.json();
 
@@ -40,6 +48,14 @@ export async function PUT(req: Request) {
         status: data.status,
       },
     });
+
+    const nextStatus = String(data.status).toUpperCase();
+    if (nextStatus === "APPROVED") {
+      notifyBloodBankApproved(updatedData.id).catch(console.error);
+    } else if (nextStatus === "REJECTED") {
+      notifyBloodBankRejected(updatedData.id).catch(console.error);
+    }
+
     return NextResponse.json({ success: true, data: updatedData });
   } catch (error) {
     console.error(error);

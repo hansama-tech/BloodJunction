@@ -127,6 +127,7 @@ model BloodBank {
   organizationId String? @db.ObjectId
   organizationOrg BloodBankOrganization? @relation(fields: [organizationId], references: [id])
   organization String
+  slug         String?
   state        String
   district     String
   city         String
@@ -156,6 +157,8 @@ model BloodBank {
   camps        BloodBankCamp[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  @@index([slug])
 }
 
 model BloodBankStaff {

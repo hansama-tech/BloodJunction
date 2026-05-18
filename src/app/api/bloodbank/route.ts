@@ -1,11 +1,80 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../../db/connect";
+import { getAuthUserFromRequest } from "@/lib/server-auth";
+import { canOperateBloodBank } from "@/lib/bloodbank-access";
+import {
+  ensureUniqueBloodBankSlug,
+  findBloodBankByIdOrSlug,
+  normalizeBloodBankSlug,
+  suggestBloodBankSlug,
+  validateBloodBankSlug,
+} from "@/lib/bloodbank-slug";
+import { notifyBloodBankSubmitted } from "@/lib/bloodbank-notify";
+
+async function canViewBloodBank(
+  bank: { id: string; status: string; userId: string | null },
+  viewerUserId?: string
+): Promise<boolean> {
+  if (bank.status === "APPROVED") return true;
+  if (!viewerUserId) return false;
+  if (bank.userId === viewerUserId) return true;
+  const access = await canOperateBloodBank(viewerUserId, bank.id);
+  return access.ok;
+}
 
 export async function POST(req: Request) {
   try {
-    const data = await req.json();
+    const user = getAuthUserFromRequest(req);
+    if (!user) {
+      return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+    }
 
-    const bloodBankData = await db.bloodBank.create({ data });
+    const data = await req.json();
+    const organization = String(data.organization ?? "").trim();
+    if (!organization) {
+      return NextResponse.json({ success: false, message: "Organization name is required" }, { status: 400 });
+    }
+
+    let slug: string | null = null;
+    if (data.slug != null && String(data.slug).trim() !== "") {
+      const normalized = normalizeBloodBankSlug(String(data.slug));
+      const check = validateBloodBankSlug(normalized);
+      if (!check.ok) {
+        return NextResponse.json({ success: false, message: check.message }, { status: 400 });
+      }
+      slug = await ensureUniqueBloodBankSlug(normalized);
+    } else {
+      const suggested = suggestBloodBankSlug(organization, String(data.city ?? ""));
+      if (suggested) {
+        const check = validateBloodBankSlug(suggested);
+        if (check.ok) slug = await ensureUniqueBloodBankSlug(suggested);
+      }
+    }
+
+    const bloodBankData = await db.bloodBank.create({
+      data: {
+        organization,
+        slug,
+        state: String(data.state ?? "").trim(),
+        district: String(data.district ?? "").trim(),
+        city: String(data.city ?? "").trim(),
+        pincode: String(data.pincode ?? "").trim(),
+        address: String(data.address ?? "").trim(),
+        mobileNo: String(data.mobileNo ?? "").trim(),
+        altMobileNo: data.altMobileNo ? String(data.altMobileNo).trim() : null,
+        email: data.email ? String(data.email).trim() : null,
+        website: data.website ? String(data.website).trim() : null,
+        serviceTime: data.serviceTime ? String(data.serviceTime).trim() : null,
+        image: data.image ? String(data.image).trim() : null,
+        fullAddress: data.fullAddress ? String(data.fullAddress).trim() : null,
+        latitude: typeof data.latitude === "number" ? data.latitude : null,
+        longitude: typeof data.longitude === "number" ? data.longitude : null,
+        userId: user.id,
+        status: "PENDING",
+      },
+    });
+
+    notifyBloodBankSubmitted(bloodBankData, user.id).catch(console.error);
 
     return NextResponse.json({ success: true, data: bloodBankData });
   } catch (err) {
@@ -46,12 +115,44 @@ export async function GET(req: Request) {
     const radiusParam = url.searchParams.get("radius");
 
     if (BlodBankId) {
-      const bloodBankDetails = await db.bloodBank.findMany({
-        where: {
-          id: BlodBankId,
-        },
+      const bank = await findBloodBankByIdOrSlug(BlodBankId);
+      if (!bank) {
+        return NextResponse.json({ success: true, data: [], siblings: [], organization: null });
+      }
+
+      const viewer = getAuthUserFromRequest(req);
+      const allowed = await canViewBloodBank(bank, viewer?.id);
+      if (!allowed) {
+        return NextResponse.json({ success: true, data: [], siblings: [], organization: null });
+      }
+
+      const bloodBankDetails = [bank];
+      let siblings: typeof bloodBankDetails = [];
+      let organization: { id: string; name: string } | null = null;
+
+      if (bank.organizationId) {
+        const org = await db.bloodBankOrganization.findUnique({
+          where: { id: bank.organizationId },
+          select: { id: true, name: true },
+        });
+        if (org) organization = org;
+
+        siblings = await db.bloodBank.findMany({
+          where: {
+            organizationId: bank.organizationId,
+            status: "APPROVED",
+            id: { not: bank.id },
+          },
+          orderBy: [{ state: "asc" }, { city: "asc" }],
+        });
+      }
+
+      return NextResponse.json({
+        success: true,
+        data: bloodBankDetails,
+        siblings,
+        organization,
       });
-      return NextResponse.json({ success: true, data: bloodBankDetails });
     } else {
       // If we have precise coordinates and a radius limit
       if (latParam && lngParam && radiusParam && radiusParam !== "everywhere") {

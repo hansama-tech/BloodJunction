@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import whyBlood from "../../assets/whyBlood.jpg";
 import { format } from "date-fns";
 import axios from "axios";
+import { bearerAuthHeaders } from "@/lib/client-auth";
 import { CheckCircle2, Clock, Share2 } from "lucide-react";
 import { toast } from "../ui/use-toast";
 import ShareRequestDialog from "./ShareRequestDialog";
@@ -12,7 +13,9 @@ const ProBloodRequest = (props: any) => {
 
   const handleStatusUpdate = async (id: string, newStatus: string) => {
     try {
-      const response = await axios.patch(`/api/bloodrequest/${id}`, { status: newStatus });
+      const headers = bearerAuthHeaders();
+      if (!headers) throw new Error("Not signed in");
+      const response = await axios.patch(`/api/bloodrequest/${id}`, { status: newStatus }, { headers });
       if (response.data.success) {
         setBloodRequesttData((prev: any) =>
           prev.map((req: any) =>

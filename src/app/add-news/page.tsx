@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/use-toast";
 import axios from "axios";
 import Cookies from 'js-cookie';
+import { bearerAuthHeaders } from "@/lib/client-auth";
 import ReactQuill from "react-quill";
 import "react-quill/dist/quill.snow.css";
 import dynamic from "next/dynamic";
@@ -41,14 +42,22 @@ const AddNews = () => {
       });
     } else {
       try {
-        axios.post("/api/news", {
-          title: title,
-          author: name,
-          email: email,
-          description: desc,
-          image: image,
-          userId: tokanId
-        });
+        const headers = bearerAuthHeaders();
+        if (!headers) {
+          router.push("/login");
+          return;
+        }
+        axios.post(
+          "/api/news",
+          {
+            title: title,
+            author: name,
+            email: email,
+            description: desc,
+            image: image,
+          },
+          { headers }
+        );
         toast({
           title: "News Add Successfully  ✅",
           variant: "default",

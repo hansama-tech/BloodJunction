@@ -20,6 +20,8 @@ type SearchRow = ReturnType<typeof enrichDonorRow<DonorWithUser>> & {
   registryUserName: string | null;
   registryEmail: string | null;
   distanceKm?: number;
+  /** True when donor home district equals this branch — used only for sorting, stripped from API payloads. */
+  sameBankDistrict?: boolean;
 };
 
 export async function GET(req: Request, { params }: { params: { id: string } }) {
@@ -63,6 +65,8 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     const bankState = (bank.state || "").trim();
     const bankDistrict = (bank.district || "").trim();
 
+    /** Same-state only — branch district can differ from walk‑in donor `district`; strict bank.district hid linked donors after email walk‑in. */
+
     const userHits = await db.user.findMany({
       where: {
         OR: [{ userName: { contains: q } }, { email: { contains: q } }],
@@ -75,7 +79,6 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     const donors = await db.bloodDonors.findMany({
       where: {
         state: bankState,
-        district: bankDistrict,
         OR: [
           { fullName: { contains: q } },
           { email: { contains: q } },
@@ -97,6 +100,8 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
         ...base,
         registryUserName: userName,
         registryEmail: base.User?.email ?? base.email ?? null,
+        sameBankDistrict:
+          !!(bankDistrict && (base.district || "").trim().toLowerCase() === bankDistrict.toLowerCase()),
       };
     });
 
@@ -137,7 +142,20 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
       radiusIgnored = true;
     }
 
-    const capped = rows.slice(0, 25).map(stripUserKey);
+    const rankTime = (row: SearchRow & { sameBankDistrict?: boolean; updatedAt?: Date | string | null }) => {
+      const u = row.updatedAt;
+      const n = u instanceof Date ? u.getTime() : typeof u === "string" ? new Date(u).getTime() : 0;
+      return Number.isFinite(n) ? n : 0;
+    };
+    rows.sort((a, b) => {
+      if (a.sameBankDistrict !== b.sameBankDistrict) return a.sameBankDistrict ? -1 : 1;
+      return rankTime(b as any) - rankTime(a as any);
+    });
+    type RowWithDistrictFlag = SearchRow & { sameBankDistrict?: boolean };
+    const capped = rows.slice(0, 25).map((r: RowWithDistrictFlag) => {
+      const { sameBankDistrict: _sd, ...rest } = r;
+      return stripUserKey(rest as SearchRow);
+    });
 
     return NextResponse.json({
       success: true,
@@ -147,6 +165,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
         restDays,
         soonWindowDays: soonWindow,
         radiusKm: radiusKm || null,
+        donorScope: "state" as const,
         ...(radiusIgnored ? { radiusKmIgnored: true as const } : {}),
       },
     });

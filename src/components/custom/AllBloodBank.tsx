@@ -8,6 +8,7 @@ import { format } from "date-fns";
 import { Building2, MapPin, Phone, Mail, Globe, Clock, Calendar, Share2, HelpCircle } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { Button } from "../ui/button";
+import { bloodBankPublicPath } from "@/lib/bloodbank-slug";
 
 const AllBloodBank = ({ filterData }: any) => {
   const { t } = useLanguage();
@@ -204,7 +205,7 @@ const AllBloodBank = ({ filterData }: any) => {
                     </Link>
                   )}
                   <Link
-                    href={`/blood-bank/${e.id}`}
+                    href={bloodBankPublicPath(e)}
                     className="inline-flex items-center justify-center gap-2 px-6 py-2 bg-green-500 hover:bg-green-600 text-white rounded-xl text-xs font-bold shadow-md shadow-green-200 transition-all hover:-translate-y-0.5 ml-auto"
                   >
                     <Share2 className="w-4 h-4" />

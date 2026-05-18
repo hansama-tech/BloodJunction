@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../../../db/connect";
+import { requireAdmin } from "@/lib/admin-auth";
 
 export async function GET(req: Request) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
+
   try {
     const PendingEvent = await db.eventBlock.findMany({
       where: {
@@ -31,6 +35,9 @@ export async function GET(req: Request) {
 
 
 export async function PUT(req: Request) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
+
   try {
     const data = await req.json();
 

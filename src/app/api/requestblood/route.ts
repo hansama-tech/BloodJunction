@@ -6,12 +6,39 @@ import { sendUrgentBloodRequestEmail } from "@/lib/email";
 export async function POST(req: Request) {
   try {
     const raw = await req.json();
+    const patientName = String(raw.patientName ?? "").trim();
+    const bloodGroup = String(raw.bloodGroup ?? "").trim();
+    const mobileNo = String(raw.mobileNo ?? "").trim();
+    const hospitalAddress = String(raw.hospitalAddress ?? "").trim();
+
+    if (!patientName || !bloodGroup || !mobileNo || !hospitalAddress) {
+      return NextResponse.json(
+        { success: false, message: "patientName, bloodGroup, mobileNo, and hospitalAddress are required" },
+        { status: 400 }
+      );
+    }
+
     const data = {
-      ...raw,
-      state: typeof raw.state === "string" ? raw.state.trim() : raw.state,
-      district: typeof raw.district === "string" ? raw.district.trim() : raw.district,
-      city: typeof raw.city === "string" ? raw.city.trim() : raw.city,
+      patientName,
+      DoctorName: String(raw.DoctorName ?? "").trim(),
+      bloodGroup,
+      state: typeof raw.state === "string" ? raw.state.trim() : "",
+      district: typeof raw.district === "string" ? raw.district.trim() : "",
+      city: typeof raw.city === "string" ? raw.city.trim() : "",
+      pincode: String(raw.pincode ?? "").trim(),
+      hospitalAddress,
+      bloodQuantity: String(raw.bloodQuantity ?? "").trim(),
+      needDate: String(raw.needDate ?? "").trim(),
+      mobileNo,
+      priorityType: String(raw.priorityType ?? "").trim(),
+      email: raw.email ? String(raw.email).trim() : null,
+      message: raw.message ? String(raw.message).trim() : null,
+      fullAddress: raw.fullAddress ? String(raw.fullAddress).trim() : null,
+      latitude: typeof raw.latitude === "number" ? raw.latitude : null,
+      longitude: typeof raw.longitude === "number" ? raw.longitude : null,
+      userId: raw.userId ? String(raw.userId) : null,
     };
+
     const donerData = await db.bloodRequest.create({
       data: { ...data, status: "PENDING", stage: "OPEN" },
     });

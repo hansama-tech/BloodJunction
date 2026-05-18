@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/use-toast";
 import axios from "axios";
 import Cookies from 'js-cookie';
+import { bearerAuthHeaders } from "@/lib/client-auth";
 import ReactQuill from "react-quill";
 import "react-quill/dist/quill.snow.css";
 import dynamic from "next/dynamic";
@@ -56,21 +57,29 @@ const AddEvent = () => {
       });
     } else {
       try {
-        axios.post("/api/event", {
-          title: title,
-          address: address,
-          author: name,
-          mobileNo: mobileNo,
-          email: email,
-          date: date,
-          time: time,
-          description: desc,
-          image: image,
-          fullAddress,
-          latitude,
-          longitude,
-          userId: tokanId
-        });
+        const headers = bearerAuthHeaders();
+        if (!headers) {
+          router.push("/login");
+          return;
+        }
+        axios.post(
+          "/api/event",
+          {
+            title: title,
+            address: address,
+            author: name,
+            mobileNo: mobileNo,
+            email: email,
+            date: date,
+            time: time,
+            description: desc,
+            image: image,
+            fullAddress,
+            latitude,
+            longitude,
+          },
+          { headers }
+        );
         toast({
           title: "Event Add Successfully  ✅",
           variant: "default",

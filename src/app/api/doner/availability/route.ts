@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../../../db/connect";
+import { getAuthUserFromRequest } from "@/lib/server-auth";
 
 export async function PATCH(req: Request) {
   try {
+    const user = getAuthUserFromRequest(req);
+    if (!user) {
+      return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+    }
+
     const { userId, isAvailable } = await req.json();
 
     if (!userId || typeof isAvailable !== "boolean") {
@@ -12,10 +18,12 @@ export async function PATCH(req: Request) {
       );
     }
 
-    // A user can have multiple donor records today; update all for simplicity.
-    // If you want 1:1 donor profile per user, enforce it at creation time.
+    if (String(userId) !== user.id) {
+      return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+    }
+
     const result = await db.bloodDonors.updateMany({
-      where: { userId },
+      where: { userId: user.id },
       data: { isAvailable, availabilityUpdatedAt: new Date() },
     });
 
@@ -27,4 +35,3 @@ export async function PATCH(req: Request) {
     );
   }
 }
-

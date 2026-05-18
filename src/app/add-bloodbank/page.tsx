@@ -14,12 +14,14 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/use-toast";
 import axios from "axios";
 import Cookies from "js-cookie";
+import { bearerAuthHeaders } from "@/lib/client-auth";
 import { useRouter } from "next/navigation";
 import LocationSelector from "@/components/custom/LocationSelector";
 import { Building2, MapPin, Contact, Image as ImageIcon, CheckCircle2 } from "lucide-react";
 
 const AddBloodBank = () => {
   const [organization, setOrganization] = useState("");
+  const [publicSlug, setPublicSlug] = useState("");
   const [state, setState] = useState("");
   const [district, setDistrict] = useState("");
   const [city, setCity] = useState("");
@@ -68,24 +70,35 @@ const AddBloodBank = () => {
       return;
     }
     try {
-      await axios.post("/api/bloodbank", {
-        organization,
-        state,
-        district,
-        city,
-        pincode,
-        fullAddress,
-        latitude,
-        longitude,
-        address,
-        mobileNo,
-        altMobileNo,
-        email,
-        website,
-        serviceTime,
-        image,
-        userId: tokanId,
-      });
+      const headers = bearerAuthHeaders();
+      if (!headers) {
+        toast({ title: "Please sign in again", variant: "destructive" });
+        router.push("/login");
+        return;
+      }
+
+      await axios.post(
+        "/api/bloodbank",
+        {
+          organization,
+          ...(publicSlug.trim() ? { slug: publicSlug.trim() } : {}),
+          state,
+          district,
+          city,
+          pincode,
+          fullAddress,
+          latitude,
+          longitude,
+          address,
+          mobileNo,
+          altMobileNo,
+          email,
+          website,
+          serviceTime,
+          image,
+        },
+        { headers }
+      );
       toast({
         title: "BloodBank Submit Successfully ✅",
         variant: "default",
@@ -149,6 +162,23 @@ const AddBloodBank = () => {
                     onChange={(e) => setOrganization(e.target.value)}
                     required
                   />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-gray-700 font-semibold" htmlFor="publicSlug">
+                    Public friendly URL <span className="text-gray-400 font-normal">(optional)</span>
+                  </Label>
+                  <div className="flex h-12 rounded-xl border border-gray-200 overflow-hidden bg-gray-50 shadow-sm">
+                    <span className="px-4 flex items-center text-sm text-gray-500 font-semibold shrink-0">/blood-bank/</span>
+                    <Input
+                      className="border-0 rounded-none h-12 bg-white focus-visible:ring-0"
+                      type="text"
+                      id="publicSlug"
+                      placeholder="red-cross-ahmedabad"
+                      value={publicSlug}
+                      onChange={(e) => setPublicSlug(e.target.value)}
+                    />
+                  </div>
+                  <p className="text-xs text-gray-500">Leave empty to auto-generate from name and city.</p>
                 </div>
               </div>
             </div>

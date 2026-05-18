@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "../../../../../../db/connect";
 import { getAuthUserFromRequest } from "@/lib/server-auth";
 import { canOperateBloodBank } from "@/lib/bloodbank-access";
+import { incrementUserDonationCount } from "@/lib/user-donation-metrics";
 
 const stockKeyByGroup: Record<string, string> = {
   "A+": "stockAplus",
@@ -112,6 +113,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     });
 
     let donorSynced: { lastDonationDate: string; isAvailable: boolean } | null = null;
+    let profileDonationCount: number | null = null;
     if (created.donorId) {
       const y = new Date();
       const ymd = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, "0")}-${String(y.getDate()).padStart(2, "0")}`;
@@ -127,13 +129,25 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             },
           });
           donorSynced = { lastDonationDate: ymd, isAvailable: false };
+          const uid = existing.userId;
+          if (uid) {
+            try {
+              profileDonationCount = await incrementUserDonationCount(uid);
+            } catch {
+              /* donor + unit still valid */
+            }
+          }
         }
       } catch {
         /* unit row still valid */
       }
     }
 
-    return NextResponse.json({ success: true, data: created, meta: { donorSynced } });
+    return NextResponse.json({
+      success: true,
+      data: created,
+      meta: { donorSynced, profileDonationCount },
+    });
   } catch (err) {
     const code = (err as any)?.code;
     // Prisma unique constraint violation (e.g. duplicate barcode)

@@ -23,13 +23,45 @@ import { toast } from "../ui/use-toast";
 import { format } from "date-fns";
 
 const ManageBloodRequest = () => {
-  const [bloodRequest, setBloodRequest] = useState<any>();
+  const [bloodRequest, setBloodRequest] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [actionId, setActionId] = useState<string | null>(null);
 
   const getBloodRequestData = async () => {
+    setLoading(true);
     try {
-      const data = await axios.get("api/requestblood");
-      setBloodRequest(data.data.bloodRequestData.reverse());
-    } catch (err) {
+      const data = await axios.get("/api/admin/bloodrequest?scope=open");
+      setBloodRequest((data.data.bloodRequestData || []).reverse());
+    } catch (err: unknown) {
+      const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+      toast({
+        description:
+          status === 401
+            ? "Admin login required. Open /admin and sign in again."
+            : "Could not load blood requests",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const runAction = async (id: string, action: "FULFILL" | "CANCEL") => {
+    setActionId(id);
+    try {
+      await axios.patch("/api/admin/bloodrequest", { id, action });
+      toast({
+        description: action === "FULFILL" ? "Request marked fulfilled" : "Request cancelled",
+      });
+      await getBloodRequestData();
+    } catch (err: unknown) {
+      const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+      toast({
+        description: status === 401 ? "Admin login required" : "Update failed",
+        variant: "destructive",
+      });
+    } finally {
+      setActionId(null);
     }
   };
 
@@ -37,96 +69,77 @@ const ManageBloodRequest = () => {
     getBloodRequestData();
   }, []);
 
-
   return (
     <main>
       <Accordion type="single" collapsible className="w-full">
         <AccordionItem value="item-1">
-          <AccordionTrigger className="text-yellow-500">show</AccordionTrigger>
+          <AccordionTrigger className="text-yellow-500">
+            Open requests ({bloodRequest.length})
+            {loading ? " — loading…" : ""}
+          </AccordionTrigger>
           <AccordionContent>
             <div className="mt-2">
-              {bloodRequest?.map((e: any) => (
+              {bloodRequest.length === 0 && !loading ? (
+                <p className="text-sm text-gray-500 py-4 text-center">No open urgent requests.</p>
+              ) : null}
+              {bloodRequest.map((e: any) => (
                 <div key={e.id} className="border relative mb-3 flex flex-col gap-2 box_shadow rounded-sm p-1">
-                  <h2 className="text-lg">patient: {e.patientName}</h2>
-                  <h3 className="text-md">BloodGroup: {e.bloodGroup}</h3>
-                  <h3 className="text-md">DoctorName: {e.DoctorName}</h3>
-                  <h3 className="text-md">CreateAt: {format(new Date(e.createdAt), 'dd-MM-yyyy')}</h3>
+                  <h2 className="text-lg">Patient: {e.patientName}</h2>
+                  <h3 className="text-md">Blood group: {e.bloodGroup}</h3>
+                  <h3 className="text-md">Doctor: {e.DoctorName}</h3>
+                  <h3 className="text-md">Created: {format(new Date(e.createdAt), "dd-MM-yyyy")}</h3>
                   <div className="absolute right-0 p-2 top-0">
                     <Dialog>
-                      <DialogTrigger>👁️👁️</DialogTrigger>
+                      <DialogTrigger asChild>
+                        <Button variant="outline" size="sm">
+                          View
+                        </Button>
+                      </DialogTrigger>
                       <DialogContent>
                         <DialogHeader>
-                          {/* <DialogTitle>Are you absolutely sure?</DialogTitle> */}
-                          <DialogDescription>
-                            <div className="border  gap-5 p-4 box_shadow ">
+                          <DialogTitle>{e.patientName}</DialogTitle>
+                          <DialogDescription asChild>
+                            <div>
+                            <div className="border gap-5 p-4 box_shadow">
                               <div className="w-full flex justify-center min-w-1/4 h-full">
-                                <Image
-                                  className="w-[100%] h-full"
-                                  src={whyBlood}
-                                  alt=""
-                                />
+                                <Image className="w-[100%] h-full" src={whyBlood} alt="" />
                               </div>
                               <div className="flex flex-col gap-3">
-                                <h1 className="text-xl  text-red-600 font-bold">
-                                  {e.patientName}
-                                </h1>
-                                <h2 className="text-lg">
-                                  Doctor Name: {e.DoctorName}
-                                </h2>
-                                <h2 className="text-lg">
-                                  blood Quantity: {e.bloodQuantity}
-                                </h2>
-                                <h3 className="text-lg">
-                                  📍{e.hospitalAddress}
-                                </h3>
+                                <h2 className="text-lg">Doctor: {e.DoctorName}</h2>
+                                <h2 className="text-lg">Quantity: {e.bloodQuantity}</h2>
+                                <h3 className="text-lg">📍{e.hospitalAddress}</h3>
                                 <div className="text-lg">
-                                  <span className="ml-4">{e.city}</span>,{" "}
-                                  <span>{e.district}</span>,{" "}
-                                  <span>{e.state}</span>,{" "}
-                                  <span>{e.pincode}</span>
+                                  {e.city}, {e.district}, {e.state} {e.pincode}
                                 </div>
                                 <div className="text-lg">
-                                  ☎️<span> {e.mobileNo}</span>,{" "}
-                                  {e.email&&<h2 className="text-lg">
-                                    ✉️
-                                    <Link
-                                      className="text-blue-500"
-                                      href={`mailto:${e.email}`}
-                                    >
-                                      {" "}
+                                  ☎️ {e.mobileNo}
+                                  {e.email && (
+                                    <Link className="text-blue-500 ml-2" href={`mailto:${e.email}`}>
                                       {e.email}
                                     </Link>
-                                  </h2>}
-                                  
+                                  )}
                                 </div>
-                                <h2 className="text-lg">
-                                  Request Date: {format(new Date(e.createdAt), 'dd-MM-yyyy')}
-                                </h2>
-                                <h2 className="text-lg">
-                                  Need Date: {e.needDate}
-                                </h2>
-                                <h2 className="text-lg">
-                                  Priority Type: {e.priorityType}
-                                </h2>
-                                {e.message&&<p className="text-lg">
-                                  {" "}
-                                  message :{" "}
-                                  <span>
-                                    {e.message}
-                                  </span>{" "}
-                                </p>}
-                                
+                                <h2 className="text-lg">Need date: {e.needDate}</h2>
+                                <h2 className="text-lg">Priority: {e.priorityType}</h2>
+                                {e.message && <p className="text-lg">Message: {e.message}</p>}
                               </div>
                             </div>
-                            <div className="py-5 flex justify-end">
+                            <div className="py-5 flex justify-end gap-2">
                               <Button
-                                variant={"destructive"}
-                                // onClick={() => {
-                                //   blogReject(e.id);
-                                // }}
+                                variant="destructive"
+                                disabled={actionId === e.id}
+                                onClick={() => runAction(e.id, "CANCEL")}
                               >
-                                Delete
+                                Cancel request
                               </Button>
+                              <Button
+                                className="bg-green-600 text-white hover:bg-green-700"
+                                disabled={actionId === e.id}
+                                onClick={() => runAction(e.id, "FULFILL")}
+                              >
+                                Mark fulfilled
+                              </Button>
+                            </div>
                             </div>
                           </DialogDescription>
                         </DialogHeader>

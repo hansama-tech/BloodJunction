@@ -4,34 +4,63 @@ import Link from "next/link";
 import CustomLoader from "@/components/custom/loader";
 import React, { useEffect, useState } from "react";
 import whyBlood from "../../../assets/whyBlood.jpg";
-import { MapPin, Phone, Mail, Globe, Clock, Calendar, Share2 } from "lucide-react";
+import { MapPin, Phone, Mail, Globe, Clock, Calendar, Share2, Building2, ChevronRight } from "lucide-react";
 import { useParams } from "next/navigation";
 import axios from "axios";
 import { format } from "date-fns";
+import { bloodBankPublicPath } from "@/lib/bloodbank-slug";
+
+type SiblingBranch = {
+  id: string;
+  slug?: string | null;
+  organization: string;
+  address: string;
+  city: string;
+  district: string;
+  state: string;
+  pincode: string;
+  mobileNo?: string;
+};
 
 const BloodBankDetailsPage = () => {
   const qs = useParams();
-  const [bloodbankId, setBloodbankId] = useState(qs.bloodBankDetails);
+  const bloodbankId = qs.bloodBankDetails as string;
   const [loder, setLodar] = useState(true);
   const [bloodBankData, setBloodBankData] = useState<any>({});
+  const [siblingBranches, setSiblingBranches] = useState<SiblingBranch[]>([]);
+  const [orgName, setOrgName] = useState<string | null>(null);
   const [currentUrl, setCurrentUrl] = useState("");
 
-  const getBloodBankData = async () => {
-    try {
-      const bloodData = await axios.get(
-        `/api/bloodbank?bloodbankId=${bloodbankId}`
-      );
-      setBloodBankData(bloodData.data.data[0]);
-    } catch (err) {
-    } finally {
-      setLodar(false);
-    }
-  };
-
   useEffect(() => {
-    getBloodBankData();
+    if (!bloodbankId) return;
+    let cancelled = false;
+
+    const load = async () => {
+      setLodar(true);
+      try {
+        const bloodData = await axios.get(`/api/bloodbank?bloodbankId=${bloodbankId}`);
+        if (cancelled) return;
+        setBloodBankData(bloodData.data.data[0] ?? {});
+        setSiblingBranches(bloodData.data.siblings ?? []);
+        setOrgName(bloodData.data.organization?.name ?? null);
+      } catch {
+        if (!cancelled) {
+          setBloodBankData({});
+          setSiblingBranches([]);
+          setOrgName(null);
+        }
+      } finally {
+        if (!cancelled) setLodar(false);
+      }
+    };
+
+    load();
     setCurrentUrl(window.location.href);
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [bloodbankId]);
 
   return (
     <main className="min-h-screen bg-gray-50 pb-20 relative overflow-hidden">
@@ -40,7 +69,7 @@ const BloodBankDetailsPage = () => {
       <div className="absolute top-0 right-0 -mr-40 -mt-20 w-80 h-80 rounded-full bg-red-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob"></div>
 
       <div className="relative z-10 w-full max-w-[1100px] mx-auto px-4 sm:px-6 lg:px-8 mt-12 text-left">
-        <div className="justify-center flex">
+        <div className="justify-center flex flex-col w-full">
           {loder ? (
             <div className="min-h-[60vh] flex items-center justify-center">
             <CustomLoader size={56} text="Loading Blood Bank..." />
@@ -159,6 +188,58 @@ const BloodBankDetailsPage = () => {
             </div>
           )}
         </div>
+
+        {!loder && siblingBranches.length > 0 && (
+          <section className="mt-10 w-full text-left">
+            <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden">
+              <div className="h-1.5 w-full bg-gradient-to-r from-red-600 via-rose-500 to-orange-400" />
+              <div className="p-6 md:p-8">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-11 h-11 rounded-2xl bg-red-50 flex items-center justify-center text-primary">
+                    <Building2 size={22} />
+                  </div>
+                  <div>
+                    <h2 className="text-xl md:text-2xl font-black text-gray-900">Other branches</h2>
+                    {orgName && (
+                      <p className="text-sm text-gray-500 mt-0.5">
+                        Part of <span className="font-semibold text-gray-700">{orgName}</span>
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <ul className="space-y-3">
+                  {siblingBranches.map((branch) => (
+                    <li key={branch.id}>
+                      <Link
+                        href={bloodBankPublicPath(branch)}
+                        className="group flex items-center gap-4 p-4 md:p-5 rounded-2xl border border-gray-100 bg-gray-50/50 hover:bg-red-50/40 hover:border-red-100 transition-all"
+                      >
+                        <div className="w-10 h-10 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-primary shrink-0 group-hover:border-red-200">
+                          <MapPin size={18} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-bold text-gray-900 group-hover:text-primary transition-colors">
+                            {branch.organization}
+                          </p>
+                          <p className="text-sm text-gray-600 mt-0.5 line-clamp-2">{branch.address}</p>
+                          <p className="text-xs text-gray-400 mt-1">
+                            {[branch.city, branch.district, branch.state].filter(Boolean).join(", ")}
+                            {branch.pincode ? ` - ${branch.pincode}` : ""}
+                          </p>
+                        </div>
+                        <ChevronRight
+                          size={20}
+                          className="text-gray-300 group-hover:text-primary shrink-0 transition-colors"
+                        />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </section>
+        )}
       </div>
     </main>
   );

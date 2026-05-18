@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import { PlusCircle, Heart, Trophy, CheckCircle } from "lucide-react";
 import { Button } from "../ui/button";
 import axios from "axios";
+import { bearerAuthHeaders } from "@/lib/client-auth";
 import { toast } from "../ui/use-toast";
 
 const ProBloodDonar = (props: any) => {
@@ -47,10 +48,16 @@ const ProBloodDonar = (props: any) => {
     setAvailabilityLoading(true);
     try {
       const nextValue = !currentAvailability;
-      const res = await axios.patch("/api/doner/availability", {
-        userId: props.id,
-        isAvailable: nextValue,
-      });
+      const headers = bearerAuthHeaders();
+      if (!headers) throw new Error("Not signed in");
+      const res = await axios.patch(
+        "/api/doner/availability",
+        {
+          userId: props.id,
+          isAvailable: nextValue,
+        },
+        { headers }
+      );
 
       if (!res.data?.success) {
         throw new Error("Failed to update availability");

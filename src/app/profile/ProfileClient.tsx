@@ -27,6 +27,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import Cookies from 'js-cookie';
+import { bearerAuthHeaders } from "@/lib/client-auth";
 
 const ProfilePage = () => {
   const [slide, setSlide] = useState("profile-info");
@@ -55,7 +56,12 @@ const ProfilePage = () => {
   const getUserData = async () => {
     setLoader(true);
     try {
-      const data = await axios.get(`/api/user/register?id=${userId}`);
+      const headers = bearerAuthHeaders();
+      if (!headers) {
+        router.push("/login");
+        return;
+      }
+      const data = await axios.get(`/api/user/register?id=${userId}`, { headers });
       setUserData(data.data.userData);
     } catch (err) {
     } finally {

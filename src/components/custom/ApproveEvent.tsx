@@ -19,9 +19,9 @@ import axios from "axios";
 import Image from "next/image";
 import { Button } from "../ui/button";
 import Link from "next/link";
-import { toast } from "../ui/use-toast";
 import { format } from "date-fns";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { putModerationStatus } from "@/lib/admin-moderation-client";
 
 const ApproveEvent = () => {
   const [pendingEvent, setPendingEvent] = useState<any>();
@@ -38,43 +38,15 @@ const ApproveEvent = () => {
     }
   };
 
-  const eventApprove = async (id: any) => {
-    axios
-      .put("/api/event/status", {
-        id: id,
-        status: "APPROVED",
-      })
-      .then((res) => {
-        toast({
-          description: "Event Approve successfully",
-          variant: "default",
-        });
-        window.location.reload();
-      })
-      .catch(() => {
-        toast({ description: "Error", variant: "destructive" });
-      });
-    window.location.reload();
-  };
+  const eventApprove = (id: string) =>
+    putModerationStatus("/api/event/status", id, "APPROVED", getEventData, {
+      success: "Event approved",
+    });
 
-  const eventReject = async (id: any) => {
-    axios
-      .put("/api/event/status", {
-        id: id,
-        status: "REJECTED",
-      })
-      .then((res) => {
-        toast({
-          description: "Event Reject successfully",
-          variant: "default",
-        });
-        window.location.reload();
-      })
-      .catch(() => {
-        toast({ description: "Error", variant: "destructive" });
-      });
-    window.location.reload();
-  };
+  const eventReject = (id: string) =>
+    putModerationStatus("/api/event/status", id, "REJECTED", getEventData, {
+      success: "Event rejected",
+    });
 
   useEffect(() => {
     getEventData();
@@ -85,7 +57,7 @@ const ApproveEvent = () => {
       <Accordion type="single" collapsible className="w-full">
         <AccordionItem value="item-1">
           <AccordionTrigger className="text-yellow-500">
-            Pendding
+            Pending ({pendingEvent?.length ?? 0})
           </AccordionTrigger>
           <AccordionContent>
             <div className="mt-2">

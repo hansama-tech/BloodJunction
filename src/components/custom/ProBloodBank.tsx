@@ -21,6 +21,7 @@ import { toast } from "../ui/use-toast";
 import { format } from "date-fns";
 import LocationSelector from "@/components/custom/LocationSelector";
 import { bearerAuthHeaders } from "@/lib/client-auth";
+import { bloodBankPublicPath } from "@/lib/bloodbank-slug";
 
 const ProBloodBank = (props: any) => {
   const [bloodBankData, setBloodBanksData] = useState(props.bloodBanks);
@@ -87,10 +88,10 @@ const ProBloodBank = (props: any) => {
           description: "Your blood bank details have been successfully updated.",
         });
       }
-    } catch (error) {
+    } catch (error: any) {
       toast({
         title: "Update Failed",
-        description: "Could not update blood bank details.",
+        description: error?.response?.data?.message || "Could not update blood bank details.",
         variant: "destructive",
       });
     } finally {
@@ -314,6 +315,7 @@ const ProBloodBank = (props: any) => {
                             email: fd.get("email"),
                             website: fd.get("website"),
                             serviceTime: fd.get("serviceTime"),
+                            slug: String(fd.get("slug") ?? "").trim() || null,
                           };
                           handleEditBloodBank(e.id, data);
                         }}
@@ -324,6 +326,25 @@ const ProBloodBank = (props: any) => {
                           <div className="flex flex-col gap-1.5">
                             <Label className="font-bold text-gray-700">Organization Name <span className="text-red-500">*</span></Label>
                             <Input name="organization" defaultValue={e.organization} required className="rounded-xl border-gray-200 h-11" />
+                          </div>
+
+                          <div className="flex flex-col gap-1.5">
+                            <Label className="font-bold text-gray-700">Public friendly URL</Label>
+                            <div className="flex items-center rounded-xl border border-gray-200 overflow-hidden h-11 bg-gray-50">
+                              <span className="px-3 text-xs text-gray-500 font-semibold shrink-0">/blood-bank/</span>
+                              <Input
+                                name="slug"
+                                defaultValue={e.slug ?? ""}
+                                placeholder="red-cross-ahmedabad"
+                                className="border-0 rounded-none h-11 bg-white focus-visible:ring-0"
+                              />
+                            </div>
+                            <p className="text-xs text-gray-500">
+                              Letters, numbers, hyphens. Leave empty to use ID.{" "}
+                              <Link href={bloodBankPublicPath(e)} className="text-primary font-semibold underline" target="_blank">
+                                View public page
+                              </Link>
+                            </p>
                           </div>
 
                           {/* Location Selector */}
