@@ -20,15 +20,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Invalid password" });
     }
 
-    // Generate JWT Token
     const token = generateToken({ id: user.id, email: user.email });
 
     return NextResponse.json({
       message: "Login successful",
       success: true,
       data: {
-        ...user,
-        token
+        id: user.id,
+        fullName: user.fullName,
+        email: user.email,
+        token,
       },
     });
   } catch (err) {

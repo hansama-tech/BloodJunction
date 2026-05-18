@@ -5,6 +5,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const donarId = url.searchParams.get("donarId");
   const bloodGroup = url.searchParams.get("bloodGroup");
+  const onlyAvailable = url.searchParams.get("available");
 
   try {
     if (donarId) {
@@ -14,7 +15,10 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: true, data: bloodDoner });
     } else if (bloodGroup) {
       const bloodDoner = await db.bloodDonors.findMany({
-        where: { bloodGroup: bloodGroup },
+        where: {
+          bloodGroup: bloodGroup,
+          ...(onlyAvailable === "true" ? { isAvailable: true } : {}),
+        },
       });
       return NextResponse.json({ success: true, data: bloodDoner });
     } else {

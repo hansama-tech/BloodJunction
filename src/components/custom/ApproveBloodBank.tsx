@@ -19,9 +19,9 @@ import axios from "axios";
 import Image from "next/image";
 import { Button } from "../ui/button";
 import Link from "next/link";
-import { toast } from "../ui/use-toast";
 import { format } from "date-fns";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { putModerationStatus } from "@/lib/admin-moderation-client";
 
 const ApproveBloodBank = () => {
   const [pendingBloodBank, setPendingBloodBank] = useState<any>();
@@ -38,42 +38,15 @@ const ApproveBloodBank = () => {
     }
   };
 
-  const bloodBankApprove = async (id: any) => {
-    axios
-      .put("/api/bloodbank/status", {
-        id: id,
-        status: "APPROVED",
-      })
-      .then((res) => {
-        toast({
-          description: "BloodBank Approve successfully",
-          variant: "default",
-        });
-        window.location.reload();
-      })
-      .catch(() => {
-        toast({ description: "Error", variant: "destructive" });
-      });
-    window.location.reload();
-  };
-  const bloodBankReject = async (id: any) => {
-    axios
-      .put("/api/bloodbank/status", {
-        id: id,
-        status: "REJECTED",
-      })
-      .then((res) => {
-        toast({
-          description: "BloodBank Reject successfully",
-          variant: "default",
-        });
-        window.location.reload();
-      })
-      .catch(() => {
-        toast({ description: "Error", variant: "destructive" });
-      });
-    window.location.reload();
-  };
+  const bloodBankApprove = (id: string) =>
+    putModerationStatus("/api/bloodbank/status", id, "APPROVED", getEventData, {
+      success: "Blood bank approved",
+    });
+
+  const bloodBankReject = (id: string) =>
+    putModerationStatus("/api/bloodbank/status", id, "REJECTED", getEventData, {
+      success: "Blood bank rejected",
+    });
 
   useEffect(() => {
     getEventData();
@@ -84,7 +57,7 @@ const ApproveBloodBank = () => {
       <Accordion type="single" collapsible className="w-full">
         <AccordionItem value="item-1">
           <AccordionTrigger className="text-yellow-500">
-            Pendding
+            Pending ({pendingBloodBank?.length ?? 0})
           </AccordionTrigger>
           <AccordionContent>
             <div className="mt-2">

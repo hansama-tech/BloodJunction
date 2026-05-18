@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/use-toast";
 import axios from "axios";
 import Cookies from "js-cookie";
+import { bearerAuthHeaders } from "@/lib/client-auth";
 import { useRouter } from "next/navigation";
 import LocationSelector from "@/components/custom/LocationSelector";
 import { Heart, UserCircle, MapPin, BadgeAlert, CheckCircle2 } from "lucide-react";
@@ -68,26 +69,36 @@ const DonateBlood = () => {
       });
     } else {
       try {
-        await axios.post("/api/doner", {
-          fullName,
-          email,
-          bloodGroup,
-          gender,
-          mobileNo,
-          lastDonationDate: lastDonation,
-          birthDate: bitrhDate,
-          weight,
-          state,
-          district,
-          city,
-          pincode,
-          village,
-          fullAddress,
-          latitude,
-          longitude,
-          smsAlert,
-          userId: tokanId,
-        });
+        const headers = bearerAuthHeaders();
+        if (!headers) {
+          toast({ title: "Please sign in again", variant: "destructive" });
+          router.push("/login");
+          return;
+        }
+
+        await axios.post(
+          "/api/doner",
+          {
+            fullName,
+            email,
+            bloodGroup,
+            gender,
+            mobileNo,
+            lastDonationDate: lastDonation,
+            birthDate: bitrhDate,
+            weight,
+            state,
+            district,
+            city,
+            pincode,
+            village,
+            fullAddress,
+            latitude,
+            longitude,
+            smsAlert,
+          },
+          { headers }
+        );
         toast({ title: "Doner Submit Successfully ✅" });
         window.location.reload();
       } catch (err) {

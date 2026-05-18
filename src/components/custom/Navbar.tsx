@@ -24,6 +24,7 @@ import Cookies from "js-cookie";
 import { Menu, Bell, Send } from "lucide-react";
 import axios from "axios";
 import { useRouter } from "next/navigation";
+import { bearerAuthHeaders } from "@/lib/client-auth";
 import { Button } from "../ui/button";
 import Logo from "./Logo";
 import { useLanguage } from "@/context/LanguageContext";
@@ -39,6 +40,7 @@ const Navbar = () => {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [globalRequestId, setGlobalRequestId] = useState<string | null>(null);
+  const [canManageBloodBank, setCanManageBloodBank] = useState(false);
 
   const fetchNotifications = async (userId: string) => {
     if (!userId) return;
@@ -94,6 +96,30 @@ const Navbar = () => {
     }
   }, [tokanId]);
 
+  useEffect(() => {
+    if (!tokanId) {
+      setCanManageBloodBank(false);
+      return;
+    }
+    const headers = bearerAuthHeaders();
+    if (!headers) {
+      setCanManageBloodBank(false);
+      return;
+    }
+    let cancelled = false;
+    axios
+      .get("/api/bloodbank/accessible", { headers })
+      .then((res) => {
+        if (!cancelled) setCanManageBloodBank((res.data?.data?.length ?? 0) > 0);
+      })
+      .catch(() => {
+        if (!cancelled) setCanManageBloodBank(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tokanId]);
+
   return (
     <nav className="sticky top-0 z-50 glass-nav transition-all duration-300">
       <div className="flex px-4 sm:px-8 lg:px-24 justify-between border-b border-gray-100/50 py-4 items-center">
@@ -110,6 +136,13 @@ const Navbar = () => {
           <li>
             <Link href="/blood-bank" className="hover:text-primary transition-colors">{t('nav.blood_banks')}</Link>
           </li>
+          {canManageBloodBank && (
+            <li>
+              <Link href="/bloodbank-panel" className="hover:text-primary transition-colors text-primary font-semibold">
+                {t('nav.bloodbank_panel')}
+              </Link>
+            </li>
+          )}
           <li>
             <Link href="/event" className="hover:text-primary transition-colors">{t('nav.events')}</Link>
           </li>
@@ -268,6 +301,15 @@ const Navbar = () => {
                   <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors" href="/blood-bank">
                     {t('nav.blood_banks')}
                   </Link>
+                  {canManageBloodBank && (
+                    <Link
+                      onClick={closeSheet}
+                      className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors text-primary font-bold"
+                      href="/bloodbank-panel"
+                    >
+                      {t('nav.bloodbank_panel')}
+                    </Link>
+                  )}
                   <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors" href="/event">
                     {t('nav.events')}
                   </Link>

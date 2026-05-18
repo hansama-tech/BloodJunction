@@ -1,44 +1,81 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../../db/connect";
+import { requireAdmin } from "@/lib/admin-auth";
+import { getAuthUserFromRequest } from "@/lib/server-auth";
+
+const BLOOD_GROUPS = new Set(["A-", "A+", "AB-", "AB+", "B-", "B+", "O-", "O+"]);
 
 export async function POST(req: Request) {
   try {
+    const user = getAuthUserFromRequest(req);
+    if (!user) {
+      return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+    }
+
     const data = await req.json();
-    const donerData = await db.bloodDonors.create({ data: data });
+    const fullName = String(data.fullName ?? "").trim();
+    const bloodGroup = String(data.bloodGroup ?? "").trim();
+    const mobileNo = String(data.mobileNo ?? "").trim();
+
+    if (!fullName || !bloodGroup || !mobileNo) {
+      return NextResponse.json(
+        { success: false, message: "fullName, bloodGroup, and mobileNo are required" },
+        { status: 400 }
+      );
+    }
+    if (!BLOOD_GROUPS.has(bloodGroup)) {
+      return NextResponse.json({ success: false, message: "Invalid blood group" }, { status: 400 });
+    }
+
+    const now = new Date();
+    const donerData = await db.bloodDonors.create({
+      data: {
+        userId: user.id,
+        fullName,
+        email: data.email ? String(data.email).trim() : null,
+        bloodGroup,
+        gender: String(data.gender ?? "").trim(),
+        mobileNo,
+        lastDonationDate: data.lastDonationDate ? String(data.lastDonationDate) : null,
+        birthDate: String(data.birthDate ?? "").trim(),
+        weight: String(data.weight ?? "").trim(),
+        state: String(data.state ?? "").trim(),
+        district: String(data.district ?? "").trim(),
+        city: String(data.city ?? "").trim(),
+        pincode: String(data.pincode ?? "").trim(),
+        village: String(data.village ?? "").trim(),
+        fullAddress: data.fullAddress ? String(data.fullAddress).trim() : null,
+        latitude: typeof data.latitude === "number" ? data.latitude : null,
+        longitude: typeof data.longitude === "number" ? data.longitude : null,
+        smsAlert: String(data.smsAlert ?? "").trim(),
+        isAvailable: typeof data?.isAvailable === "boolean" ? data.isAvailable : true,
+        availabilityUpdatedAt: now,
+      },
+    });
 
     return NextResponse.json({ success: true, donerData });
   } catch (err) {
-    return NextResponse.json({ success: false, message: err });
+    return NextResponse.json({ success: false, message: "Something went wrong" }, { status: 500 });
   }
 }
 
-// export async function DELETE(req: Request) {
-//   const deletUser = await db.bloodDonors.deleteMany({});
-
-//   return NextResponse.json({
-//     success: true,
-//     data: "delete complete",
-//     deletUser,
-//   });
-// }
-
-// Haversine formula to calculate the distance between two latitude/longitude points in kilometers
 function getDistanceFromLatLonInKm(lat1: number, lon1: number, lat2: number, lon2: number) {
-  const R = 6371; // Radius of the earth in km
+  const R = 6371;
   const dLat = deg2rad(lat2 - lat1);
   const dLon = deg2rad(lon2 - lon1);
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) *
-    Math.sin(dLon / 2) * Math.sin(dLon / 2)
-    ;
+    Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  const d = R * c; // Distance in km
-  return d;
+  return R * c;
 }
 
 function deg2rad(deg: number) {
   return deg * (Math.PI / 180);
+}
+
+function isUnscopedDonorListing(state: string, district: string, city: string, latParam: string | null) {
+  return !state && !district && !city && !latParam;
 }
 
 export async function GET(req: Request) {
@@ -47,20 +84,27 @@ export async function GET(req: Request) {
     const state = url.searchParams.get("state") || "";
     const district = url.searchParams.get("dist") || "";
     const city = url.searchParams.get("city") || "";
-
-    // Radius search parameters
+    const onlyAvailable = url.searchParams.get("available");
     const latParam = url.searchParams.get("lat");
     const lngParam = url.searchParams.get("lng");
     const radiusParam = url.searchParams.get("radius");
 
-    // If we have precise coordinates and a radius limit
+    if (isUnscopedDonorListing(state, district, city, latParam)) {
+      const denied = requireAdmin(req);
+      if (denied) return denied;
+
+      const bloodDoner = await db.bloodDonors.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 500,
+      });
+      return NextResponse.json({ success: true, data: bloodDoner });
+    }
+
     if (latParam && lngParam && radiusParam && radiusParam !== "everywhere") {
       const searchLat = parseFloat(latParam);
       const searchLng = parseFloat(lngParam);
       const searchRadius = parseFloat(radiusParam);
 
-      // Fetch all donors (Since MongoDB via Prisma doesn't have native GeoSpatial $near queries set up by default)
-      // We will filter them in application memory. For a huge database, you would use MongoDB 2dsphere indexes.
       const allDonors = await db.bloodDonors.findMany();
 
       const donorsWithDistance = allDonors.map((donor) => {
@@ -77,22 +121,27 @@ export async function GET(req: Request) {
       });
 
       const filteredDonors = donorsWithDistance
+        .filter((donor) => {
+          const anyDonor = donor as { isAvailable?: boolean };
+          if (onlyAvailable === "true") return anyDonor.isAvailable !== false;
+          return true;
+        })
         .filter((donor) => donor.distance <= searchRadius)
         .sort((a, b) => a.distance - b.distance);
 
       return NextResponse.json({ success: true, data: filteredDonors });
-    } else {
-      // Classic string-match fallback (Everywhere or no coordinates provided)
-      const bloodDoner = await db.bloodDonors.findMany({
-        where: {
-          state: state,
-          district: district,
-          city: city
-        }
-      });
-      return NextResponse.json({ success: true, data: bloodDoner });
     }
+
+    const bloodDoner = await db.bloodDonors.findMany({
+      where: {
+        state: state,
+        district: district,
+        city: city,
+        ...(onlyAvailable === "true" ? { isAvailable: true } : {}),
+      },
+    });
+    return NextResponse.json({ success: true, data: bloodDoner });
   } catch (err) {
-    return NextResponse.json({ success: false, message: "something Wrong" })
+    return NextResponse.json({ success: false, message: "something Wrong" }, { status: 500 });
   }
 }

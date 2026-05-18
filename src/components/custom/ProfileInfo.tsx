@@ -4,6 +4,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "../ui/button";
 import { toast } from "../ui/use-toast";
 import axios from "axios";
+import { bearerAuthHeaders } from "@/lib/client-auth";
 import {
   Select,
   SelectContent,
@@ -37,13 +38,22 @@ const ProfileInfo = (props: any) => {
       });
       return;
     }
+    const headers = bearerAuthHeaders();
+    if (!headers) {
+      toast({ description: "Please sign in again", variant: "destructive" });
+      return;
+    }
     axios
-      .put("/api/user/register", {
-        id: props.id,
-        fullName: name,
-        userName: username,
-        bloodType: bloodType,
-      })
+      .put(
+        "/api/user/register",
+        {
+          id: props.id,
+          fullName: name,
+          userName: username,
+          bloodType: bloodType,
+        },
+        { headers }
+      )
       .then((res) => {
         toast({ description: "update User information" });
         window.location.reload();

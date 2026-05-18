@@ -1,37 +1,36 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  adminUnauthorizedResponse,
+  isAdminProtectedApiPath,
+  verifyAdminBasicAuth,
+} from "@/lib/admin-auth";
+
+function requiresAdminAuth(pathname: string): boolean {
+  return pathname.startsWith("/admin") || isAdminProtectedApiPath(pathname);
+}
 
 export function middleware(request: NextRequest) {
-  // Only protect /admin routes
-  if (!request.nextUrl.pathname.startsWith("/admin")) {
+  const { pathname } = request.nextUrl;
+
+  if (!requiresAdminAuth(pathname)) {
     return NextResponse.next();
   }
 
-  const authHeader = request.headers.get("authorization");
-
-  if (authHeader) {
-    // Authorization: Basic <base64(username:password)>
-    const base64Credentials = authHeader.split(" ")[1];
-    const credentials = Buffer.from(base64Credentials, "base64").toString("utf-8");
-    const [username, password] = credentials.split(":");
-
-    const validUsername = process.env.ADMIN_USERNAME;
-    const validPassword = process.env.ADMIN_PASSWORD;
-
-    if (username === validUsername && password === validPassword) {
-      return NextResponse.next(); // ✅ Authorized — allow through
-    }
+  if (verifyAdminBasicAuth(request)) {
+    return NextResponse.next();
   }
 
-  // ❌ Not authorized — show browser native login dialog
-  return new NextResponse("Unauthorized: Admin access required.", {
-    status: 401,
-    headers: {
-      "WWW-Authenticate": 'Basic realm="BloodJunction Admin Panel"',
-    },
-  });
+  return adminUnauthorizedResponse();
 }
 
 export const config = {
-  // Apply middleware only to /admin and its sub-paths
-  matcher: ["/admin", "/admin/:path*"],
+  matcher: [
+    "/admin",
+    "/admin/:path*",
+    "/api/bloodbank/status",
+    "/api/event/status",
+    "/api/blogs/status",
+    "/api/news/status",
+    "/api/admin/:path*",
+  ],
 };

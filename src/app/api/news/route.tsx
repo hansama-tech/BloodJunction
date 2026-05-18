@@ -1,11 +1,19 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../../db/connect";
+import { getAuthUserFromRequest } from "@/lib/server-auth";
 
 export async function POST(req: Request) {
   try {
+    const user = getAuthUserFromRequest(req);
+    if (!user) {
+      return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+    }
+
     const data = await req.json();
 
-    const newsData = await db.newsBlock.create({ data });
+    const newsData = await db.newsBlock.create({
+      data: { ...data, userId: user.id, status: "PENDING" },
+    });
 
     return NextResponse.json({ success: true, data: newsData });
   } catch (err) {

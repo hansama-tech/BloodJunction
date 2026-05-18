@@ -20,11 +20,15 @@ import axios from "axios";
 import { toast } from "../ui/use-toast";
 import { format } from "date-fns";
 import LocationSelector from "@/components/custom/LocationSelector";
+import { bearerAuthHeaders } from "@/lib/client-auth";
+import { bloodBankPublicPath } from "@/lib/bloodbank-slug";
 
 const ProBloodBank = (props: any) => {
   const [bloodBankData, setBloodBanksData] = useState(props.bloodBanks);
   const [loading, setLoading] = useState(false);
   const [editLoading, setEditLoading] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyLogs, setHistoryLogs] = useState<any[]>([]);
   // Stores location data per blood bank id for the edit dialog
   const [editLocationData, setEditLocationData] = useState<Record<string, any>>({});
 
@@ -42,7 +46,9 @@ const ProBloodBank = (props: any) => {
   const handleInventoryUpdate = async (id: string, formData: any) => {
     setLoading(true);
     try {
-      const response = await axios.patch(`/api/bloodbank/${id}/inventory`, formData);
+      const response = await axios.patch(`/api/bloodbank/${id}/inventory`, formData, {
+        headers: bearerAuthHeaders(),
+      });
       if (response.data.success) {
         setBloodBanksData((prev: any) =>
           prev.map((bank: any) =>
@@ -68,7 +74,9 @@ const ProBloodBank = (props: any) => {
   const handleEditBloodBank = async (id: string, formData: any) => {
     setEditLoading(true);
     try {
-      const response = await axios.patch(`/api/bloodbank/${id}`, formData);
+      const response = await axios.patch(`/api/bloodbank/${id}`, formData, {
+        headers: bearerAuthHeaders(),
+      });
       if (response.data.success) {
         setBloodBanksData((prev: any) =>
           prev.map((bank: any) =>
@@ -80,14 +88,26 @@ const ProBloodBank = (props: any) => {
           description: "Your blood bank details have been successfully updated.",
         });
       }
-    } catch (error) {
+    } catch (error: any) {
       toast({
         title: "Update Failed",
-        description: "Could not update blood bank details.",
+        description: error?.response?.data?.message || "Could not update blood bank details.",
         variant: "destructive",
       });
     } finally {
       setEditLoading(false);
+    }
+  };
+
+  const fetchInventoryHistory = async (id: string) => {
+    setHistoryLoading(true);
+    try {
+      const res = await axios.get(`/api/bloodbank/${id}/inventory/history`, {
+        headers: bearerAuthHeaders(),
+      });
+      setHistoryLogs(res.data?.data || []);
+    } finally {
+      setHistoryLoading(false);
     }
   };
 
@@ -203,6 +223,60 @@ const ProBloodBank = (props: any) => {
                     </DialogContent>
                   </Dialog>
 
+                  {/* Inventory History Dialog */}
+                  <Dialog
+                    onOpenChange={(open) => {
+                      if (open) fetchInventoryHistory(e.id);
+                    }}
+                  >
+                    <DialogTrigger asChild>
+                      <Button variant="outline" size="sm" className="rounded-xl gap-2 border-gray-200 text-gray-700 hover:bg-gray-50 transition-all font-bold">
+                        <History size={14} />
+                        History
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[520px] rounded-3xl max-h-[85vh] overflow-y-auto">
+                      <DialogHeader>
+                        <DialogTitle className="text-2xl font-bold flex items-center gap-2">
+                          <History className="text-gray-700" />
+                          Inventory History
+                        </DialogTitle>
+                        <DialogDescription className="text-gray-500">
+                          Recent stock updates for <b>{e.organization}</b>.
+                        </DialogDescription>
+                      </DialogHeader>
+
+                      {historyLoading ? (
+                        <p className="text-sm text-gray-600 py-6">Loading history...</p>
+                      ) : historyLogs.length === 0 ? (
+                        <p className="text-sm text-gray-600 py-6">No inventory updates yet.</p>
+                      ) : (
+                        <div className="mt-4 flex flex-col gap-3">
+                          {historyLogs.map((log: any) => (
+                            <div key={log.id} className="rounded-2xl border border-gray-100 p-4">
+                              <div className="flex items-center justify-between gap-3">
+                                <p className="text-sm font-bold text-gray-900">Stock updated</p>
+                                <p className="text-xs text-gray-500">
+                                  {log.createdAt ? format(new Date(log.createdAt), "MMM dd, p") : ""}
+                                </p>
+                              </div>
+                              <div className="mt-3 grid grid-cols-1 gap-2 text-xs">
+                                {Object.entries(log.changes || {}).map(([k, v]: any) => (
+                                  <div key={k} className="flex items-center justify-between bg-gray-50 rounded-xl px-3 py-2 border border-gray-100">
+                                    <span className="font-bold text-gray-700">{k}</span>
+                                    <span className="font-semibold text-gray-900">
+                                      {v?.from ?? "-"} → {v?.to ?? "-"}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </DialogContent>
+                  </Dialog>
+
                   {/* Edit Blood Bank Dialog */}
                   <Dialog>
                     <DialogTrigger asChild>
@@ -241,6 +315,7 @@ const ProBloodBank = (props: any) => {
                             email: fd.get("email"),
                             website: fd.get("website"),
                             serviceTime: fd.get("serviceTime"),
+                            slug: String(fd.get("slug") ?? "").trim() || null,
                           };
                           handleEditBloodBank(e.id, data);
                         }}
@@ -251,6 +326,25 @@ const ProBloodBank = (props: any) => {
                           <div className="flex flex-col gap-1.5">
                             <Label className="font-bold text-gray-700">Organization Name <span className="text-red-500">*</span></Label>
                             <Input name="organization" defaultValue={e.organization} required className="rounded-xl border-gray-200 h-11" />
+                          </div>
+
+                          <div className="flex flex-col gap-1.5">
+                            <Label className="font-bold text-gray-700">Public friendly URL</Label>
+                            <div className="flex items-center rounded-xl border border-gray-200 overflow-hidden h-11 bg-gray-50">
+                              <span className="px-3 text-xs text-gray-500 font-semibold shrink-0">/blood-bank/</span>
+                              <Input
+                                name="slug"
+                                defaultValue={e.slug ?? ""}
+                                placeholder="red-cross-ahmedabad"
+                                className="border-0 rounded-none h-11 bg-white focus-visible:ring-0"
+                              />
+                            </div>
+                            <p className="text-xs text-gray-500">
+                              Letters, numbers, hyphens. Leave empty to use ID.{" "}
+                              <Link href={bloodBankPublicPath(e)} className="text-primary font-semibold underline" target="_blank">
+                                View public page
+                              </Link>
+                            </p>
                           </div>
 
                           {/* Location Selector */}
@@ -350,6 +444,18 @@ const ProBloodBank = (props: any) => {
                     Last updated: {format(new Date(e.lastStockUpdate), "MMM dd, p")}
                   </div>
                 )}
+
+                {/* Low stock helper */}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {bloodGroups
+                    .filter(g => (e?.[g.key] ?? 0) <= 2)
+                    .slice(0, 4)
+                    .map(g => (
+                      <span key={g.key} className="text-[10px] font-black uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-100 px-2 py-1 rounded-lg">
+                        Low: {g.label} ({e?.[g.key] ?? 0})
+                      </span>
+                    ))}
+                </div>
 
                 <div className="mt-auto pt-3 border-t border-gray-100 flex flex-col gap-1.5 text-xs text-gray-500">
                   <div className="flex items-center gap-2 bg-gray-50 p-2 rounded-xl border border-gray-100 transition-colors hover:bg-white hover:border-red-100">

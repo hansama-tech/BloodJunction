@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Login from "@/components/custom/Login";
 import Register from "@/components/custom/Register";
@@ -13,7 +13,9 @@ const LoginAuth = () => {
             <TabsTrigger value="register">Register</TabsTrigger>
           </TabsList>
           <TabsContent value="login" className="rounded-lg">
-            <Login />
+            <Suspense fallback={null}>
+              <Login />
+            </Suspense>
           </TabsContent>
           <TabsContent value="register" className=" rounded-lg">
             <Register />

@@ -17,11 +17,11 @@ export async function POST(req: Request) {
     }
 
     const data = await req.json();
+    const userId = (decodedToken as { id?: string }).id;
 
-    // Ensure the blog is created by the authenticated user if required
-    // data.userId = (decodedToken as any).id; 
-
-    const blogData = await db.blogBlock.create({ data });
+    const blogData = await db.blogBlock.create({
+      data: { ...data, userId, status: "PENDING" },
+    });
 
     return NextResponse.json({ success: true, data: blogData });
   } catch (err) {

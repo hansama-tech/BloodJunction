@@ -27,6 +27,9 @@ export const metadata: Metadata = {
 
 import { LanguageProvider } from "@/context/LanguageContext";
 import PwaRegistrar from "@/components/custom/PwaRegistrar";
+import { NextSSRPlugin } from "@uploadthing/react/next-ssr-plugin";
+import { extractRouterConfig } from "uploadthing/server";
+import { ourFileRouter } from "@/app/api/uploadthing/core";
 
 export default function RootLayout({
   children,
@@ -36,6 +39,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${plusJakartaSans.className} antialiased min-h-screen flex flex-col`}>
+        <NextSSRPlugin routerConfig={extractRouterConfig(ourFileRouter)} />
         <PwaRegistrar />
         <LanguageProvider>
           <Navbar />

@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "../ui/button";
@@ -12,6 +13,22 @@ import Cookies from "js-cookie";
 import { Eye, EyeOff, Mail, Lock, Droplet } from "lucide-react";
 
 const Login = () => {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const sessionToastShown = useRef(false);
+
+  useEffect(() => {
+    if (sessionToastShown.current) return;
+    if (searchParams.get("session") !== "needed") return;
+    sessionToastShown.current = true;
+    toast({
+      title: "Session needed",
+      description: "Sign in again to use the Blood Bank Panel (your browser had no auth token).",
+      variant: "destructive",
+    });
+    router.replace("/login", { scroll: false });
+  }, [router, searchParams]);
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");

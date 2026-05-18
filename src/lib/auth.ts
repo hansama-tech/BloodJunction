@@ -1,15 +1,21 @@
 import jwt from "jsonwebtoken";
 
-const SECRET_KEY = process.env.JWT_SECRET || "fallback_secret_key";
+function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (!secret) {
+    throw new Error("JWT_SECRET environment variable is required");
+  }
+  return secret;
+}
 
 export const generateToken = (payload: object) => {
-    return jwt.sign(payload, SECRET_KEY, { expiresIn: "7d" });
+  return jwt.sign(payload, getJwtSecret(), { expiresIn: "7d" });
 };
 
 export const verifyToken = (token: string) => {
-    try {
-        return jwt.verify(token, SECRET_KEY);
-    } catch (error) {
-        return null;
-    }
+  try {
+    return jwt.verify(token, getJwtSecret());
+  } catch {
+    return null;
+  }
 };
