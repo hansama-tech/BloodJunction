@@ -9,7 +9,11 @@ import axios from "axios";
 import { toast } from "@/components/ui/use-toast";
 import Loader from "./loader";
 import Link from "next/link";
-import Cookies from "js-cookie";
+import {
+  hasClientAuthSession,
+  safeNextPath,
+  setClientAuthSession,
+} from "@/lib/client-auth";
 import { Eye, EyeOff, Mail, Lock, Droplet } from "lucide-react";
 
 const Login = () => {
@@ -18,6 +22,17 @@ const Login = () => {
   const sessionToastShown = useRef(false);
 
   useEffect(() => {
+    if (hasClientAuthSession()) {
+      const next = safeNextPath(searchParams.get("next"));
+      if (next) {
+        window.location.replace(next);
+        return;
+      }
+      if (searchParams.get("session") === "needed") {
+        window.location.replace("/bloodbank-panel");
+      }
+      return;
+    }
     if (sessionToastShown.current) return;
     if (searchParams.get("session") !== "needed") return;
     sessionToastShown.current = true;
@@ -26,7 +41,9 @@ const Login = () => {
       description: "Sign in again to use the Blood Bank Panel (your browser had no auth token).",
       variant: "destructive",
     });
-    router.replace("/login", { scroll: false });
+    const next = searchParams.get("next");
+    const q = next ? `?next=${encodeURIComponent(next)}` : "";
+    router.replace(`/login${q}`, { scroll: false });
   }, [router, searchParams]);
 
   const [email, setEmail] = useState("");
@@ -37,15 +54,6 @@ const Login = () => {
   const [rememberMe, setRememberMe] = useState(false);
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
-
-  const setIDInCookie = (id: any, name: string, token: string) => {
-    const cookieOptions = rememberMe ? { expires: 30 } : { expires: 1 };
-    Cookies.set("userID", id, cookieOptions);
-    Cookies.set("userName", name, cookieOptions);
-    if (token) {
-      Cookies.set("token", token, cookieOptions);
-    }
-  };
 
   const validateEmail = (email: string) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -94,12 +102,38 @@ const Login = () => {
       });
       setError(response.data.message);
       if (response.data.success) {
-        setIDInCookie(response.data.data.id, response.data.data.fullName, response.data.data.token);
+        const { id, fullName, token } = response.data.data ?? {};
+        if (!token) {
+          toast({
+            title: "Login incomplete",
+            description: "No session token received. Check server JWT_SECRET and try again.",
+            variant: "destructive",
+          });
+          setLoading(false);
+          return;
+        }
+        setClientAuthSession(String(id), String(fullName ?? ""), token, rememberMe);
         toast({
           title: "Login Successful",
           description: "Welcome back!",
           variant: "default",
         });
+        const next = safeNextPath(searchParams.get("next"));
+        if (next) {
+          window.location.replace(next);
+          return;
+        }
+        try {
+          const accessRes = await axios.get("/api/bloodbank/accessible", {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if ((accessRes.data?.data?.length ?? 0) > 0) {
+            window.location.replace("/bloodbank-panel");
+            return;
+          }
+        } catch {
+          /* fall through to home */
+        }
         window.location.replace("/");
       }
     } catch (err: any) {

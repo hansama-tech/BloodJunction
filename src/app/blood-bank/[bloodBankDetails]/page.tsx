@@ -9,6 +9,7 @@ import { useParams } from "next/navigation";
 import axios from "axios";
 import { format } from "date-fns";
 import { bloodBankPublicPath } from "@/lib/bloodbank-slug";
+import { bearerAuthHeaders } from "@/lib/client-auth";
 
 type SiblingBranch = {
   id: string;
@@ -30,6 +31,7 @@ const BloodBankDetailsPage = () => {
   const [siblingBranches, setSiblingBranches] = useState<SiblingBranch[]>([]);
   const [orgName, setOrgName] = useState<string | null>(null);
   const [currentUrl, setCurrentUrl] = useState("");
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!bloodbankId) return;
@@ -37,17 +39,36 @@ const BloodBankDetailsPage = () => {
 
     const load = async () => {
       setLodar(true);
+      setLoadError(null);
       try {
-        const bloodData = await axios.get(`/api/bloodbank?bloodbankId=${bloodbankId}`);
+        const headers = bearerAuthHeaders();
+        const bloodData = await axios.get(
+          `/api/bloodbank?bloodbankId=${encodeURIComponent(bloodbankId)}`,
+          headers ? { headers } : undefined
+        );
         if (cancelled) return;
-        setBloodBankData(bloodData.data.data[0] ?? {});
+        const bank = bloodData.data.data?.[0];
+        if (!bank?.id) {
+          setLoadError("Blood bank not found.");
+          setBloodBankData({});
+          setSiblingBranches([]);
+          setOrgName(null);
+          return;
+        }
+        setBloodBankData(bank);
         setSiblingBranches(bloodData.data.siblings ?? []);
         setOrgName(bloodData.data.organization?.name ?? null);
-      } catch {
+      } catch (err: any) {
         if (!cancelled) {
           setBloodBankData({});
           setSiblingBranches([]);
           setOrgName(null);
+          setLoadError(
+            err?.response?.data?.message ||
+              (err?.response?.status === 404
+                ? "Blood bank not found. Check the URL or run: npx prisma db push"
+                : "Could not load blood bank details.")
+          );
         }
       } finally {
         if (!cancelled) setLodar(false);
@@ -71,9 +92,20 @@ const BloodBankDetailsPage = () => {
       <div className="relative z-10 w-full max-w-[1100px] mx-auto px-4 sm:px-6 lg:px-8 mt-12 text-left">
         <div className="justify-center flex flex-col w-full">
           {loder ? (
-            <div className="min-h-[60vh] flex items-center justify-center">
-            <CustomLoader size={56} text="Loading Blood Bank..." />
-          </div>
+            <div className="min-h-[60vh] flex items-center justify-center w-full">
+              <CustomLoader size={56} text="Loading Blood Bank..." />
+            </div>
+          ) : loadError || !bloodBankData?.id ? (
+            <div className="min-h-[40vh] w-full flex flex-col items-center justify-center text-center px-6 py-16 bg-white rounded-3xl border border-gray-100 shadow-lg">
+              <p className="text-xl font-black text-gray-900 mb-2">Page not available</p>
+              <p className="text-sm text-gray-600 max-w-md">{loadError ?? "Blood bank not found."}</p>
+              <Link
+                href="/blood-bank"
+                className="mt-6 inline-flex px-6 py-3 rounded-xl bg-primary text-white font-bold text-sm hover:bg-red-700"
+              >
+                Browse blood banks
+              </Link>
+            </div>
           ) : (
             <div key={bloodBankData.id} className="bg-white rounded-[2.5rem] shadow-2xl border border-gray-100 overflow-hidden w-full flex flex-col md:flex-row p-6 md:p-10 gap-10 text-left">
               <div className="relative w-full md:w-[350px] aspect-[4/5] shrink-0 rounded-[2rem] overflow-hidden shadow-xl border border-gray-100 group">

@@ -1,22 +1,17 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React from "react";
 import whyBlood from "../../assets/whyBlood.jpg";
 import Image from "next/image";
 import Link from "next/link";
 import { format } from "date-fns";
 
-import { Building2, MapPin, Phone, Mail, Globe, Clock, Calendar, Share2, HelpCircle } from "lucide-react";
+import { Building2, MapPin, Phone, Mail, Globe, Clock, Calendar, ChevronRight, HelpCircle } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { Button } from "../ui/button";
 import { bloodBankPublicPath } from "@/lib/bloodbank-slug";
 
 const AllBloodBank = ({ filterData }: any) => {
   const { t } = useLanguage();
-  const [currentUrl, setCurrentUrl] = useState("");
-
-  useEffect(() => {
-    setCurrentUrl(window.location.href);
-  }, []);
 
   if (!filterData || filterData.length === 0) {
     return (
@@ -63,22 +58,27 @@ const AllBloodBank = ({ filterData }: any) => {
             )}
 
             {/* Blood Bank Image Container */}
-            <div className="w-full md:w-64 h-56 md:h-auto relative overflow-hidden flex-shrink-0 bg-blue-50 flex items-center justify-center">
+            <Link
+              href={bloodBankPublicPath(e)}
+              className="w-full md:w-64 h-56 md:h-auto relative overflow-hidden flex-shrink-0 bg-blue-50 flex items-center justify-center"
+            >
               <Image
                 className="w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-500"
                 src={whyBlood}
                 alt={e.organization}
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-blue-900/40 via-transparent to-transparent"></div>
-            </div>
+              <div className="absolute inset-0 bg-gradient-to-t from-blue-900/40 via-transparent to-transparent" />
+            </Link>
 
             {/* Content Container */}
             <div className="p-4 sm:p-6 md:p-8 flex flex-col justify-between flex-1 relative">
               <div>
                 <div className="flex justify-between items-start gap-4 mb-6">
-                  <h3 className="text-2xl font-bold text-gray-900 group-hover:text-blue-600 transition-colors">
-                    {e.organization}
-                  </h3>
+                  <Link href={bloodBankPublicPath(e)} className="group/title">
+                    <h3 className="text-2xl font-bold text-gray-900 group-hover/title:text-blue-600 transition-colors">
+                      {e.organization}
+                    </h3>
+                  </Link>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -208,8 +208,8 @@ const AllBloodBank = ({ filterData }: any) => {
                     href={bloodBankPublicPath(e)}
                     className="inline-flex items-center justify-center gap-2 px-6 py-2 bg-green-500 hover:bg-green-600 text-white rounded-xl text-xs font-bold shadow-md shadow-green-200 transition-all hover:-translate-y-0.5 ml-auto"
                   >
-                    <Share2 className="w-4 h-4" />
-                    Share Details
+                    {t("common.view_details")}
+                    <ChevronRight className="w-4 h-4" />
                   </Link>
                 </div>
               </div>

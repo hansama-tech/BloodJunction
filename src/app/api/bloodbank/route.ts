@@ -117,13 +117,23 @@ export async function GET(req: Request) {
     if (BlodBankId) {
       const bank = await findBloodBankByIdOrSlug(BlodBankId);
       if (!bank) {
-        return NextResponse.json({ success: true, data: [], siblings: [], organization: null });
+        return NextResponse.json({ success: false, message: "Blood bank not found" }, { status: 404 });
       }
 
       const viewer = getAuthUserFromRequest(req);
       const allowed = await canViewBloodBank(bank, viewer?.id);
       if (!allowed) {
-        return NextResponse.json({ success: true, data: [], siblings: [], organization: null });
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              bank.status === "PENDING"
+                ? "This blood bank is pending admin approval and is not public yet."
+                : "This blood bank is not available.",
+            status: bank.status,
+          },
+          { status: 403 }
+        );
       }
 
       const bloodBankDetails = [bank];
@@ -137,11 +147,14 @@ export async function GET(req: Request) {
         });
         if (org) organization = org;
 
+        const viewerCanOperate =
+          viewer?.id != null && (await canOperateBloodBank(viewer.id, bank.id)).ok;
+
         siblings = await db.bloodBank.findMany({
           where: {
             organizationId: bank.organizationId,
-            status: "APPROVED",
             id: { not: bank.id },
+            ...(viewerCanOperate ? {} : { status: "APPROVED" }),
           },
           orderBy: [{ state: "asc" }, { city: "asc" }],
         });
