@@ -51,6 +51,7 @@
     "delete": "Delete",
     "call": "Call Now",
     "email": "Send Email",
-    "contact": "Contact"
+    "contact": "Contact",
+    "view_details": "View Details"
   }
 }

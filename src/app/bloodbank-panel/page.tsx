@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { toast } from "@/components/ui/use-toast";
-import { bearerAuthHeaders, getJwtFromCookie } from "@/lib/client-auth";
+import { bearerAuthHeaders, getJwtFromCookie, hasClientAuthSession } from "@/lib/client-auth";
 import {
   ALLOWED_NEXT_BLOOD_UNIT_STATUSES,
   type BloodUnitLifecycleStatus,
@@ -305,13 +305,8 @@ export default function BloodBankPanelPage() {
   useEffect(() => {
     const id = Cookies.get("userID") || "";
     setUserId(id);
-    if (!id) {
-      router.replace("/login");
-      return;
-    }
-    if (!getJwtFromCookie()) {
-      router.replace("/login?session=needed");
-      return;
+    if (!hasClientAuthSession()) {
+      router.replace("/login?session=needed&next=/bloodbank-panel");
     }
   }, [router]);
 
@@ -2664,7 +2659,8 @@ export default function BloodBankPanelPage() {
               <h3 className="text-lg font-black text-gray-900">Organizations (multi-branch)</h3>
               <p className="text-sm text-gray-600">
                 Create an organization, link branches you registered, then invite staff — they&apos;ll access all branches
-                linked to that org.
+                linked to that org. <span className="font-semibold text-gray-800">Both branches must use the same organization</span> to
+                show as &quot;Other branches&quot; on each public page.
               </p>
               <div className="flex flex-wrap gap-2 items-end">
                 <input
@@ -2798,6 +2794,10 @@ export default function BloodBankPanelPage() {
                   {orgs.length === 0 && (
                     <p className="text-xs text-gray-500">Create an organization above, then return here.</p>
                   )}
+                  <p className="text-xs text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
+                    Repeat for each branch: switch branch in the header dropdown, then select the same organization here
+                    (e.g. link both Hani and Hansama to one org).
+                  </p>
                 </>
               )}
             </section>
