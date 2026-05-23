@@ -1,5 +1,5 @@
 import Link from "next/link";
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import whyBlood from "../../assets/whyBlood.jpg";
 import Image from "next/image";
 import {
@@ -15,7 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Package, Save, History, Pencil, CheckCircle2 } from "lucide-react";
+import { Package, Save, History, Pencil, CheckCircle2, RefreshCw, TestTube2, PenLine } from "lucide-react";
+import type { BloodBankInventoryMode } from "@/lib/bloodbank-inventory";
 import axios from "axios";
 import { toast } from "../ui/use-toast";
 import { format } from "date-fns";
@@ -29,8 +30,77 @@ const ProBloodBank = (props: any) => {
   const [editLoading, setEditLoading] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyLogs, setHistoryLogs] = useState<any[]>([]);
+  const [liveStockByBankId, setLiveStockByBankId] = useState<Record<string, Record<string, number>>>({});
+  const [liveStockLoading, setLiveStockLoading] = useState<Record<string, boolean>>({});
+  const [modeSavingId, setModeSavingId] = useState<string | null>(null);
   // Stores location data per blood bank id for the edit dialog
   const [editLocationData, setEditLocationData] = useState<Record<string, any>>({});
+
+  const inventoryModeOf = (bank: any): BloodBankInventoryMode =>
+    String(bank?.inventoryMode ?? "MANUAL").toUpperCase() === "UNITS" ? "UNITS" : "MANUAL";
+
+  const fetchLiveStock = useCallback(async (bankId: string) => {
+    const headers = bearerAuthHeaders();
+    if (!headers) return;
+    setLiveStockLoading((prev) => ({ ...prev, [bankId]: true }));
+    try {
+      const res = await axios.get(`/api/bloodbank/${bankId}/inventory/live`, { headers });
+      if (res.data?.success && res.data?.data) {
+        setLiveStockByBankId((prev) => ({ ...prev, [bankId]: res.data.data }));
+      }
+    } finally {
+      setLiveStockLoading((prev) => ({ ...prev, [bankId]: false }));
+    }
+  }, []);
+
+  useEffect(() => {
+    setBloodBanksData(props.bloodBanks);
+  }, [props.bloodBanks]);
+
+  useEffect(() => {
+    for (const b of bloodBankData || []) {
+      if (b?.id && inventoryModeOf(b) === "UNITS") {
+        fetchLiveStock(b.id);
+      }
+    }
+  }, [bloodBankData, fetchLiveStock]);
+
+  const stockCountFor = (bank: any, stockKey: string) => {
+    if (inventoryModeOf(bank) === "UNITS") {
+      return liveStockByBankId[bank.id]?.[stockKey] ?? 0;
+    }
+    return bank?.[stockKey] ?? 0;
+  };
+
+  const setInventoryMode = async (bankId: string, mode: BloodBankInventoryMode) => {
+    const headers = bearerAuthHeaders();
+    if (!headers) return;
+    setModeSavingId(bankId);
+    try {
+      const res = await axios.patch(`/api/bloodbank/${bankId}`, { inventoryMode: mode }, { headers });
+      if (res.data?.success) {
+        setBloodBanksData((prev: any) =>
+          prev.map((bank: any) => (bank.id === bankId ? { ...bank, ...res.data.data } : bank))
+        );
+        if (mode === "UNITS") await fetchLiveStock(bankId);
+        toast({
+          title: mode === "UNITS" ? "Unit-based inventory" : "Manual inventory",
+          description:
+            mode === "UNITS"
+              ? "Stock counts follow AVAILABLE units from the Units tab."
+              : "You can edit stock numbers by hand; unit status changes also update these fields.",
+        });
+      }
+    } catch (error: any) {
+      toast({
+        title: "Could not change mode",
+        description: error?.response?.data?.message || "Try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setModeSavingId(null);
+    }
+  };
 
   const bloodGroups = [
     { key: "stockAplus", label: "A+" },
@@ -113,8 +183,12 @@ const ProBloodBank = (props: any) => {
 
   return (
     <div className="w-full h-full flex flex-col">
-      <div className="flex justify-between items-center mb-8 pb-4 border-b border-gray-100">
+      <div className="flex flex-col gap-3 mb-8 pb-4 border-b border-gray-100">
         <h2 className="text-2xl font-bold text-gray-900 tracking-tight">Your Registered Blood Banks</h2>
+        <p className="text-sm text-gray-600 max-w-3xl">
+          Choose <strong>Manual</strong> to type stock numbers, or <strong>From units</strong> to show live counts from
+          AVAILABLE bags on the Units tab (recommended).
+        </p>
       </div>
 
       {bloodBankData?.length == 0 ? (
@@ -171,11 +245,68 @@ const ProBloodBank = (props: any) => {
                   <span className="font-medium">{e.mobileNo}</span>
                 </div>
 
+                <div className="mt-2 rounded-2xl border border-gray-100 bg-gray-50/80 p-3 flex flex-col gap-2">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-gray-500">Inventory source</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex rounded-xl border border-gray-200 bg-white p-0.5">
+                      <button
+                        type="button"
+                        disabled={modeSavingId === e.id}
+                        onClick={() => setInventoryMode(e.id, "MANUAL")}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                          inventoryModeOf(e) === "MANUAL"
+                            ? "bg-primary text-white"
+                            : "text-gray-600 hover:bg-gray-50"
+                        }`}
+                      >
+                        <PenLine size={12} />
+                        Manual
+                      </button>
+                      <button
+                        type="button"
+                        disabled={modeSavingId === e.id}
+                        onClick={() => setInventoryMode(e.id, "UNITS")}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                          inventoryModeOf(e) === "UNITS"
+                            ? "bg-primary text-white"
+                            : "text-gray-600 hover:bg-gray-50"
+                        }`}
+                      >
+                        <TestTube2 size={12} />
+                        From units
+                      </button>
+                    </div>
+                    {inventoryModeOf(e) === "UNITS" ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="rounded-xl h-8 gap-1.5 text-xs font-bold"
+                        disabled={liveStockLoading[e.id]}
+                        onClick={() => fetchLiveStock(e.id)}
+                      >
+                        <RefreshCw size={12} className={liveStockLoading[e.id] ? "animate-spin" : ""} />
+                        Refresh
+                      </Button>
+                    ) : null}
+                  </div>
+                  <p className="text-xs text-gray-600">
+                    {inventoryModeOf(e) === "UNITS"
+                      ? "Counts = AVAILABLE units only. Use Units tab → mark bags Available / Issue."
+                      : "Edit numbers below. Unit Available/Issue also updates these fields."}
+                  </p>
+                </div>
+
                 <div className="mt-2 flex flex-wrap gap-2">
                   {/* Manage Inventory Dialog */}
                   <Dialog>
                     <DialogTrigger asChild>
-                      <Button variant="outline" size="sm" className="rounded-xl gap-2 border-red-100 text-primary hover:bg-red-50 hover:border-red-200 transition-all font-bold">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={inventoryModeOf(e) === "UNITS"}
+                        className="rounded-xl gap-2 border-red-100 text-primary hover:bg-red-50 hover:border-red-200 transition-all font-bold disabled:opacity-50"
+                      >
                         <Package size={14} />
                         Manage Inventory
                       </Button>
@@ -207,7 +338,8 @@ const ProBloodBank = (props: any) => {
                                 id={group.key}
                                 name={group.key}
                                 type="number"
-                                defaultValue={e[group.key] || 0}
+                                min={0}
+                                defaultValue={stockCountFor(e, group.key)}
                                 className="rounded-xl border-gray-200 focus:ring-primary h-11"
                               />
                             </div>
@@ -438,23 +570,43 @@ const ProBloodBank = (props: any) => {
                   </Dialog>
                 </div>
 
-                {e.lastStockUpdate && (
+                {inventoryModeOf(e) === "MANUAL" && e.lastStockUpdate ? (
                   <div className="flex items-center gap-2 text-[10px] text-gray-400 mt-1">
                     <History size={10} />
-                    Last updated: {format(new Date(e.lastStockUpdate), "MMM dd, p")}
+                    Last manual update: {format(new Date(e.lastStockUpdate), "MMM dd, p")}
                   </div>
-                )}
+                ) : null}
+                {inventoryModeOf(e) === "UNITS" ? (
+                  <div className="flex items-center gap-2 text-[10px] text-emerald-700 mt-1 font-semibold">
+                    <TestTube2 size={10} />
+                    Live from AVAILABLE units
+                    {liveStockLoading[e.id] ? " · updating…" : ""}
+                  </div>
+                ) : null}
 
                 {/* Low stock helper */}
                 <div className="mt-3 flex flex-wrap gap-2">
                   {bloodGroups
-                    .filter(g => (e?.[g.key] ?? 0) <= 2)
+                    .filter((g) => stockCountFor(e, g.key) <= 2)
                     .slice(0, 4)
-                    .map(g => (
+                    .map((g) => (
                       <span key={g.key} className="text-[10px] font-black uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-100 px-2 py-1 rounded-lg">
-                        Low: {g.label} ({e?.[g.key] ?? 0})
+                        Low: {g.label} ({stockCountFor(e, g.key)})
                       </span>
                     ))}
+                </div>
+
+                <div className="mt-2 grid grid-cols-4 gap-1.5">
+                  {bloodGroups.map((g) => (
+                    <div
+                      key={g.key}
+                      className="rounded-lg bg-gray-50 border border-gray-100 px-2 py-1 text-center"
+                      title={g.label}
+                    >
+                      <p className="text-[9px] font-bold text-gray-400">{g.label}</p>
+                      <p className="text-sm font-black text-gray-900 tabular-nums">{stockCountFor(e, g.key)}</p>
+                    </div>
+                  ))}
                 </div>
 
                 <div className="mt-auto pt-3 border-t border-gray-100 flex flex-col gap-1.5 text-xs text-gray-500">

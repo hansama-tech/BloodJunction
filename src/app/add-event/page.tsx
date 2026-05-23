@@ -20,7 +20,8 @@ import "react-quill/dist/quill.snow.css";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import LocationSelector from "@/components/custom/LocationSelector";
-import { CalendarHeart, MapPin, Image as ImageIcon, CheckCircle2, Contact } from "lucide-react";
+import { CalendarHeart, MapPin, CheckCircle2, Contact } from "lucide-react";
+import { ContentImageUploadField } from "@/components/custom/ContentImageUploadField";
 
 const DynamicReactQuill = dynamic(() => import('react-quill'), { ssr: false });
 
@@ -257,19 +258,11 @@ const AddEvent = () => {
 
             {/* 3. Media & Contact */}
             <div className="mb-12">
-              <div className="flex items-center gap-6 mb-8">
-                <div className="flex items-center gap-3">
-                  <div className="bg-green-50 p-2 rounded-lg text-green-600">
-                    <Contact className="w-6 h-6" />
-                  </div>
-                  <h2 className="text-2xl font-bold text-gray-900">Contact</h2>
+              <div className="flex items-center gap-3 mb-8">
+                <div className="bg-green-50 p-2 rounded-lg text-green-600">
+                  <Contact className="w-6 h-6" />
                 </div>
-                <div className="flex items-center gap-3 border-l border-gray-200 pl-6">
-                  <div className="bg-purple-50 p-2 rounded-lg text-purple-600">
-                    <ImageIcon className="w-6 h-6" />
-                  </div>
-                  <h2 className="text-2xl font-bold text-gray-900">Banner Image</h2>
-                </div>
+                <h2 className="text-2xl font-bold text-gray-900">Contact</h2>
               </div>
 
               <div className="grid md:grid-cols-2 gap-8">
@@ -299,20 +292,13 @@ const AddEvent = () => {
                   </div>
                 </div>
 
-                {/* Banner Upload */}
-                <div className="space-y-2">
-                  <Label className="text-gray-700 font-semibold block mb-2">Event Cover Image (URL)</Label>
-                  <div className="bg-gray-50 border-2 border-dashed border-gray-300 rounded-2xl p-6 flex flex-col items-center justify-center text-center h-[175px] transition-colors hover:bg-gray-100 hover:border-gray-400">
-                    <ImageIcon className="w-10 h-10 text-gray-400 mb-3" />
-                    <p className="text-sm text-gray-500 font-medium mb-4">Paste an image URL for the event banner</p>
-                    <Input
-                      type="url"
-                      placeholder="https://..."
-                      className="w-full bg-white shadow-sm border-gray-200"
-                      onChange={(e) => setImage(e.target.value)}
-                    />
-                  </div>
-                </div>
+                <ContentImageUploadField
+                  label="Event Cover Image"
+                  hint="Upload an image for the event banner"
+                  imageUrl={image}
+                  onImageUrlChange={setImage}
+                  buttonLabel="Upload cover image"
+                />
 
               </div>
             </div>

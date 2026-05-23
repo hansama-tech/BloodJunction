@@ -17,7 +17,8 @@ import Cookies from "js-cookie";
 import { bearerAuthHeaders } from "@/lib/client-auth";
 import { useRouter } from "next/navigation";
 import LocationSelector from "@/components/custom/LocationSelector";
-import { Building2, MapPin, Contact, Image as ImageIcon, CheckCircle2 } from "lucide-react";
+import { Building2, MapPin, Contact, CheckCircle2 } from "lucide-react";
+import { ContentImageUploadField } from "@/components/custom/ContentImageUploadField";
 
 const AddBloodBank = () => {
   const [organization, setOrganization] = useState("");
@@ -334,19 +335,15 @@ const AddBloodBank = () => {
                       onChange={(e) => setServiceTime(e.target.value)}
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label className="text-gray-700 font-semibold block mb-2" htmlFor="picture">Facility Image (URL)</Label>
-                    <div className="bg-gray-50 border-2 border-dashed border-gray-300 rounded-2xl p-6 flex flex-col items-center justify-center text-center h-[120px] transition-colors hover:bg-gray-100 hover:border-gray-400">
-                      <ImageIcon className="w-8 h-8 text-gray-400 mb-2" />
-                      <Input
-                        type="url"
-                        id="picture"
-                        placeholder="Paste image URL here..."
-                        className="w-full bg-white shadow-sm border-gray-200 h-10"
-                        onChange={(e) => setImage(e.target.value)}
-                      />
-                    </div>
-                  </div>
+                  <ContentImageUploadField
+                    id="picture"
+                    label="Facility Image"
+                    hint="Upload a photo of the blood bank facility"
+                    imageUrl={image}
+                    onImageUrlChange={setImage}
+                    buttonLabel="Upload facility image"
+                    heightClass="min-h-[120px]"
+                  />
                 </div>
 
               </div>

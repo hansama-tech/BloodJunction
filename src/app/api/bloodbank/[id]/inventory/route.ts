@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "../../../../../../db/connect";
 import { getAuthUserFromRequest } from "@/lib/server-auth";
 import { canOperateBloodBank } from "@/lib/bloodbank-access";
+import { normalizeInventoryMode, STOCK_FIELD_KEYS } from "@/lib/bloodbank-inventory";
 
 export async function PATCH(
     req: Request,
@@ -21,29 +22,42 @@ export async function PATCH(
         const before = await db.bloodBank.findFirst({
             where: { id },
             select: {
+                inventoryMode: true,
                 stockAplus: true, stockAminus: true,
                 stockBplus: true, stockBminus: true,
                 stockABplus: true, stockABminus: true,
                 stockOplus: true, stockOminus: true,
             },
         });
+        if (!before) {
+            return NextResponse.json({ success: false, message: "Blood bank not found" }, { status: 404 });
+        }
+        if (normalizeInventoryMode(before.inventoryMode) === "UNITS") {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message:
+                        "This branch uses unit-based inventory. Switch to Manual mode in Inventory, or manage stock from the Units tab (Available).",
+                },
+                { status: 400 }
+            );
+        }
 
         const body = await req.json();
 
-        // Ensure we only update allowed stock fields
-        const allowedFields = [
-            "stockAplus", "stockAminus",
-            "stockBplus", "stockBminus",
-            "stockABplus", "stockABminus",
-            "stockOplus", "stockOminus"
-        ];
-
-        const updateData: any = {};
-        allowedFields.forEach(field => {
+        const updateData: Record<string, number> = {};
+        for (const field of STOCK_FIELD_KEYS) {
             if (body[field] !== undefined) {
-                updateData[field] = parseInt(body[field]);
+                const n = parseInt(String(body[field]), 10);
+                if (!Number.isFinite(n) || n < 0) {
+                    return NextResponse.json(
+                        { success: false, message: `${field} must be a number ≥ 0.` },
+                        { status: 400 }
+                    );
+                }
+                updateData[field] = n;
             }
-        });
+        }
 
         const updatedBank = await db.bloodBank.update({
             where: { id },

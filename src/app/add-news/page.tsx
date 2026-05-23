@@ -11,7 +11,8 @@ import ReactQuill from "react-quill";
 import "react-quill/dist/quill.snow.css";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { Newspaper, Contact, Image as ImageIcon } from "lucide-react";
+import { Newspaper, Contact } from "lucide-react";
+import { ContentImageUploadField } from "@/components/custom/ContentImageUploadField";
 
 const DynamicReactQuill = dynamic(() => import('react-quill'), { ssr: false });
 
@@ -185,21 +186,14 @@ const AddNews = () => {
                   </div>
                 </div>
 
-                {/* Cover Image Upload */}
-                <div className="space-y-2">
-                  <Label className="text-gray-700 font-semibold block mb-2" htmlFor="picture">Cover Image (URL)</Label>
-                  <div className="bg-gray-50 border-2 border-dashed border-gray-300 rounded-2xl p-6 flex flex-col items-center justify-center text-center h-[175px] transition-colors hover:bg-gray-100 hover:border-gray-400">
-                    <ImageIcon className="w-10 h-10 text-gray-400 mb-3" />
-                    <p className="text-sm text-gray-500 font-medium mb-4">Paste an image URL for the news cover</p>
-                    <Input
-                      type="url"
-                      id="picture"
-                      placeholder="https://..."
-                      className="w-full bg-white shadow-sm border-gray-200"
-                      onChange={(e) => setImage(e.target.value)}
-                    />
-                  </div>
-                </div>
+                <ContentImageUploadField
+                  id="picture"
+                  label="Cover Image"
+                  hint="Upload an image for the news cover"
+                  imageUrl={image}
+                  onImageUrlChange={setImage}
+                  buttonLabel="Upload cover image"
+                />
 
               </div>
             </div>

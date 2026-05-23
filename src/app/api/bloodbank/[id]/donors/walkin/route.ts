@@ -35,6 +35,114 @@ type WalkInMailPayload =
   | { kind: "new"; to: string; pwd: string }
   | { kind: "link"; to: string };
 
+type WalkInTx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
+
+async function resolveWalkInAccountLink(
+  tx: WalkInTx,
+  input: {
+    emailNormalized: string | null;
+    rawEmail: string;
+    fullName: string;
+    bloodGroup: string;
+    existingDonorUserId: string | null;
+  }
+): Promise<{ userId: string | null; meta: Record<string, unknown>; mail: WalkInMailPayload | null }> {
+  const { emailNormalized, rawEmail, fullName, bloodGroup, existingDonorUserId } = input;
+
+  if (!emailNormalized) {
+    return { userId: existingDonorUserId, meta: { noAppAccount: true as const }, mail: null };
+  }
+
+  const uniqEmails: { email: string }[] = [];
+  for (const e of [emailNormalized, rawEmail]) {
+    if (e && !uniqEmails.some((x) => x.email === e)) uniqEmails.push({ email: e });
+  }
+
+  const existingUser = uniqEmails.length
+    ? await tx.user.findFirst({
+        where: { OR: uniqEmails },
+      })
+    : null;
+
+  /** Staff-entered email wins: re-link donor to that login (blood bank panel is trusted). */
+  if (existingUser && existingDonorUserId && existingDonorUserId !== existingUser.id) {
+    await tx.user.update({
+      where: { id: existingUser.id },
+      data: {
+        ...(existingUser.fullName?.trim() ? {} : { fullName }),
+        ...(!existingUser.bloodType || existingUser.bloodType.trim() === "" ? { bloodType: bloodGroup } : {}),
+      },
+    });
+    return {
+      userId: existingUser.id,
+      meta: {
+        accountLinked: true as const,
+        accountCreated: false as const,
+        accountRelinked: true as const,
+      },
+      mail: { kind: "link", to: existingUser.email },
+    };
+  }
+
+  if (existingUser) {
+    await tx.user.update({
+      where: { id: existingUser.id },
+      data: {
+        ...(existingUser.fullName?.trim() ? {} : { fullName }),
+        ...(!existingUser.bloodType || existingUser.bloodType.trim() === "" ? { bloodType: bloodGroup } : {}),
+      },
+    });
+    return {
+      userId: existingUser.id,
+      meta: { accountLinked: true as const, accountCreated: false as const },
+      mail: { kind: "link", to: existingUser.email },
+    };
+  }
+
+  const plain = tempPasswordPlain();
+  const salt = await bcrypt.genSalt(10);
+  const hashed = await bcrypt.hash(plain, salt);
+
+  const newUser = await tx.user.create({
+    data: {
+      fullName,
+      email: emailNormalized,
+      password: hashed,
+      bloodType: bloodGroup,
+      badges: [],
+      donationCount: 0,
+      userName: null,
+    },
+  });
+
+  return {
+    userId: newUser.id,
+    meta: { accountLinked: false as const, accountCreated: true as const },
+    mail: { kind: "new", to: emailNormalized, pwd: plain },
+  };
+}
+
+async function sendWalkInMail(
+  mailJob: WalkInMailPayload | null,
+  fullName: string,
+  bankLabel: string
+): Promise<boolean> {
+  if (!mailJob) return false;
+  if (mailJob.kind === "new") {
+    return sendWalkInNewAccountEmail({
+      to: mailJob.to,
+      donorName: fullName,
+      temporaryPassword: mailJob.pwd,
+      bankLabel,
+    });
+  }
+  return sendWalkInLinkedAccountEmail({
+    to: mailJob.to,
+    donorName: fullName,
+    bankLabel,
+  });
+}
+
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   try {
     const auth = getAuthUserFromRequest(req);
@@ -144,8 +252,51 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       },
       select: { id: true, fullName: true },
     });
-    /** Same mobile+district+state already on file — do not create a second donor row; return success so the UI can link the bag. */
+    /** Same mobile+district+state already on file — link bag + optional email→User link (do not create duplicate donor). */
     if (dup) {
+      let metaDupe: Record<string, unknown> = {
+        restDays,
+        source: "walk_in_bank_panel" as const,
+        duplicateMobileResolved: true as const,
+        matchedFullName: dup.fullName,
+      };
+      let mailJob: WalkInMailPayload | null = null;
+
+      if (emailNormalized) {
+        const linkTx = await db.$transaction(async (tx) => {
+          const dupeRow = await tx.bloodDonors.findFirst({
+            where: { id: dup.id as any },
+            select: { userId: true },
+          });
+          const link = await resolveWalkInAccountLink(tx, {
+            emailNormalized,
+            rawEmail,
+            fullName,
+            bloodGroup,
+            existingDonorUserId: dupeRow?.userId ? String(dupeRow.userId) : null,
+          });
+
+          if (link.userId && !link.meta.accountLinkSkipped) {
+            await tx.bloodDonors.update({
+              where: { id: dup.id as any },
+              data: {
+                userId: link.userId as any,
+                email: emailNormalized,
+              },
+            });
+          }
+
+          return link;
+        });
+
+        metaDupe = { ...metaDupe, ...linkTx.meta };
+        mailJob = linkTx.mail;
+        const welcomeEmailSent = await sendWalkInMail(mailJob, fullName, bankLabel);
+        if (mailJob) metaDupe = { ...metaDupe, welcomeEmailSent };
+      } else {
+        metaDupe = { ...metaDupe, noAppAccount: true as const };
+      }
+
       const fullDupe = await db.bloodDonors.findFirst({
         where: { id: dup.id as any },
         include: { User: { select: { userName: true, email: true } } },
@@ -166,69 +317,24 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           registryUserName: registryUserNameDupe,
           registryEmail: enrichedDupe.User?.email ?? rowDupe.email ?? null,
         },
-        meta: {
-          restDays,
-          source: "walk_in_bank_panel" as const,
-          duplicateMobileResolved: true as const,
-          matchedFullName: dup.fullName,
-        },
+        meta: metaDupe,
       });
     }
 
     const now = new Date();
 
     const txResult = await db.$transaction(async (tx) => {
-      let metaSnap: Record<string, unknown> = {};
-      let userIdOut: string | null = null;
       const donorEmail: string | null = emailNormalized || (rawEmail || null);
-      let mailAfter: WalkInMailPayload | null = null;
-
-      if (emailNormalized) {
-        const uniqEmails: { email: string }[] = [];
-        for (const e of [emailNormalized, rawEmail]) {
-          if (e && !uniqEmails.some((x) => x.email === e)) uniqEmails.push({ email: e });
-        }
-
-        const existingUser = uniqEmails.length
-          ? await tx.user.findFirst({
-              where: { OR: uniqEmails },
-            })
-          : null;
-
-        if (existingUser) {
-          userIdOut = existingUser.id;
-          metaSnap = { accountLinked: true as const, accountCreated: false as const };
-
-          await tx.user.update({
-            where: { id: existingUser.id },
-            data: {
-              ...(existingUser.fullName?.trim() ? {} : { fullName }),
-              ...(!existingUser.bloodType || existingUser.bloodType.trim() === "" ? { bloodType: bloodGroup } : {}),
-            },
-          });
-
-          mailAfter = { kind: "link", to: existingUser.email };
-        } else {
-          const plain = tempPasswordPlain();
-          const salt = await bcrypt.genSalt(10);
-          const hashed = await bcrypt.hash(plain, salt);
-
-          const newUser = await tx.user.create({
-            data: {
-              fullName,
-              email: emailNormalized,
-              password: hashed,
-              bloodType: bloodGroup,
-              badges: [],
-              donationCount: 0,
-              userName: null,
-            },
-          });
-          userIdOut = newUser.id;
-          mailAfter = { kind: "new", to: emailNormalized, pwd: plain };
-          metaSnap = { accountLinked: false as const, accountCreated: true as const };
-        }
-      }
+      const link = await resolveWalkInAccountLink(tx, {
+        emailNormalized,
+        rawEmail,
+        fullName,
+        bloodGroup,
+        existingDonorUserId: null,
+      });
+      const userIdOut = link.userId;
+      const metaSnap = link.meta;
+      const mailAfter = link.mail;
 
       const created = await tx.bloodDonors.create({
         data: {
@@ -266,27 +372,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       return NextResponse.json({ success: false, message: "Walk-in save failed unexpectedly." }, { status: 500 });
     }
 
-    if (!emailNormalized) {
-      metaOut = { ...metaOut, noAppAccount: true as const };
-    }
-
-    let welcomeEmailSent = false;
-    if (mailJob?.kind === "new") {
-      welcomeEmailSent = await sendWalkInNewAccountEmail({
-        to: mailJob.to,
-        donorName: fullName,
-        temporaryPassword: mailJob.pwd,
-        bankLabel,
-      });
-      metaOut = { ...metaOut, welcomeEmailSent };
-    } else if (mailJob?.kind === "link") {
-      welcomeEmailSent = await sendWalkInLinkedAccountEmail({
-        to: mailJob.to,
-        donorName: fullName,
-        bankLabel,
-      });
-      metaOut = { ...metaOut, welcomeEmailSent };
-    }
+    const welcomeEmailSent = await sendWalkInMail(mailJob, fullName, bankLabel);
+    if (mailJob) metaOut = { ...metaOut, welcomeEmailSent };
 
     const full = await db.bloodDonors.findFirst({
       where: { id: createdId as any },
@@ -311,7 +398,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         ...metaOut,
       },
     });
-  } catch {
-    return NextResponse.json({ success: false, message: "Failed to register walk-in donor" }, { status: 500 });
+  } catch (err) {
+    console.error("walk-in donor POST failed:", err);
+    const msg = err instanceof Error ? err.message : "Failed to register walk-in donor";
+    return NextResponse.json({ success: false, message: msg }, { status: 500 });
   }
 }
