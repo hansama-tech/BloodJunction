@@ -10,6 +10,7 @@ import {
   validateBloodBankSlug,
 } from "@/lib/bloodbank-slug";
 import { notifyBloodBankSubmitted } from "@/lib/bloodbank-notify";
+import { enrichBloodBankStockForPublic } from "@/lib/bloodbank-inventory";
 
 async function canViewBloodBank(
   bank: { id: string; status: string; userId: string | null },
@@ -136,7 +137,7 @@ export async function GET(req: Request) {
         );
       }
 
-      const bloodBankDetails = [bank];
+      const bloodBankDetails = [await enrichBloodBankStockForPublic(bank)];
       let siblings: typeof bloodBankDetails = [];
       let organization: { id: string; name: string } | null = null;
 
@@ -150,7 +151,7 @@ export async function GET(req: Request) {
         const viewerCanOperate =
           viewer?.id != null && (await canOperateBloodBank(viewer.id, bank.id)).ok;
 
-        siblings = await db.bloodBank.findMany({
+        const siblingRows = await db.bloodBank.findMany({
           where: {
             organizationId: bank.organizationId,
             id: { not: bank.id },
@@ -158,6 +159,7 @@ export async function GET(req: Request) {
           },
           orderBy: [{ state: "asc" }, { city: "asc" }],
         });
+        siblings = await Promise.all(siblingRows.map((b) => enrichBloodBankStockForPublic(b)));
       }
 
       return NextResponse.json({

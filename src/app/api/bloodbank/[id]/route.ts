@@ -7,6 +7,9 @@ import {
   normalizeBloodBankSlug,
   validateBloodBankSlug,
 } from "@/lib/bloodbank-slug";
+import { normalizeReceiptLang } from "@/lib/blood-issue-receipt-i18n";
+import { normalizeInventoryMode } from "@/lib/bloodbank-inventory";
+import { normalizeReceiptPrintLayout } from "@/lib/blood-issue-receipt-layout";
 
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   try {
@@ -58,6 +61,18 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
         }
         patch.slug = normalized;
       }
+    }
+
+    if (data.receiptLanguage !== undefined) {
+      patch.receiptLanguage = normalizeReceiptLang(data.receiptLanguage);
+    }
+
+    if (data.inventoryMode !== undefined) {
+      patch.inventoryMode = normalizeInventoryMode(data.inventoryMode);
+    }
+
+    if (data.receiptPrintLayout !== undefined) {
+      patch.receiptPrintLayout = normalizeReceiptPrintLayout(data.receiptPrintLayout);
     }
 
     if (data.organizationId !== undefined) {

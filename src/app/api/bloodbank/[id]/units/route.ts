@@ -41,6 +41,25 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
       take: 200,
       include: {
         camp: { select: { id: true, title: true, startAt: true, status: true } },
+        bloodRequest: {
+          select: {
+            id: true,
+            patientName: true,
+            hospitalAddress: true,
+            city: true,
+            bloodGroup: true,
+            stage: true,
+          },
+        },
+        bloodIssueReceipt: {
+          select: {
+            id: true,
+            receiptNumber: true,
+            patientName: true,
+            collectorName: true,
+            collectorMobile: true,
+          },
+        },
       },
     });
 
@@ -109,6 +128,25 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       },
       include: {
         camp: { select: { id: true, title: true, startAt: true, status: true } },
+        bloodRequest: {
+          select: {
+            id: true,
+            patientName: true,
+            hospitalAddress: true,
+            city: true,
+            bloodGroup: true,
+            stage: true,
+          },
+        },
+        bloodIssueReceipt: {
+          select: {
+            id: true,
+            receiptNumber: true,
+            patientName: true,
+            collectorName: true,
+            collectorMobile: true,
+          },
+        },
       },
     });
 

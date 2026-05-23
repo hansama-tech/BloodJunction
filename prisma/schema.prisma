@@ -128,6 +128,9 @@ model BloodBank {
   organizationOrg BloodBankOrganization? @relation(fields: [organizationId], references: [id])
   organization String
   slug         String?
+  receiptLanguage String @default("gu")
+  /// PER_UNIT = one print page per bag; SINGLE_PAGE = all bags on one sheet
+  receiptPrintLayout String @default("PER_UNIT")
   state        String
   district     String
   city         String
@@ -151,9 +154,12 @@ model BloodBank {
   stockABminus Int      @default(0)
   stockOplus   Int      @default(0)
   stockOminus  Int      @default(0)
+  /// MANUAL = editable stock fields; UNITS = display/sync from AVAILABLE blood units only
+  inventoryMode BloodBankInventoryMode @default(MANUAL)
   lastStockUpdate DateTime?
   inventoryLogs BloodBankInventoryLog[]
   bloodUnits   BloodUnit[]
+  issueReceipts BloodIssueReceipt[]
   camps        BloodBankCamp[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -209,8 +215,41 @@ model BloodRequest {
   assignedBloodBankId String? @db.ObjectId
   assignedAt      DateTime?
   fulfilledAt     DateTime?
+  issuedUnits     BloodUnit[]
+  issueReceipts   BloodIssueReceipt[]
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+}
+
+model BloodIssueReceipt {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  bloodBank       BloodBank @relation(fields: [bloodBankId], references: [id])
+  bloodBankId     String   @db.ObjectId
+  receiptNumber   String
+
+  bloodRequestId  String?  @db.ObjectId
+  bloodRequest    BloodRequest? @relation(fields: [bloodRequestId], references: [id])
+
+  patientName     String
+  doctorName      String?
+  hospitalName    String?
+  issuedTo        String
+  unitCount       Int      @default(1)
+
+  collectorName   String?
+  collectorMobile String?
+  testingCharges  String?
+
+  issuedByUserId  String?
+  issuedAt        DateTime @default(now())
+
+  units           BloodUnit[]
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([bloodBankId, receiptNumber])
+  @@index([bloodBankId])
 }
 
 model Contact {
@@ -249,6 +288,10 @@ model BloodUnit {
 
   issuedAt    DateTime?
   issuedTo    String? // hospital/patient name
+  bloodRequestId String? @db.ObjectId
+  bloodRequest   BloodRequest? @relation(fields: [bloodRequestId], references: [id])
+  bloodIssueReceiptId String? @db.ObjectId
+  bloodIssueReceipt   BloodIssueReceipt? @relation(fields: [bloodIssueReceiptId], references: [id])
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -294,6 +337,11 @@ enum Status {
   PENDING
   APPROVED
   REJECTED
+}
+
+enum BloodBankInventoryMode {
+  MANUAL
+  UNITS
 }
 
 enum BloodBankStaffRole {

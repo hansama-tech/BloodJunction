@@ -18,6 +18,7 @@ import Cookies from "js-cookie";
 import { useRouter } from "next/navigation";
 import LocationSelector from "@/components/custom/LocationSelector";
 import { Stethoscope, Droplets, MapPin, Contact, CheckCircle2 } from "lucide-react";
+import { formatBloodQuantityUnits } from "@/lib/blood-request-quantity";
 
 const RequestBlood = () => {
   const bloodcat = ["A-", "A+", "AB-", "AB+", "B-", "B+", "O-", "O+"];
@@ -34,7 +35,8 @@ const RequestBlood = () => {
   const [longitude, setLongitude] = useState<number | null>(null);
   const [hospitalAdd, setHospitalAdd] = useState("");
   const [mobileNo, setMobileNo] = useState("");
-  const [bloodQuantity, setBloodQuantity] = useState("");
+  const [unitsRequired, setUnitsRequired] = useState("");
+  const [quantityNote, setQuantityNote] = useState("");
   const [needDate, setNeedDate] = useState("");
   const [priorityType, setPriorityType] = useState("Urgent");
   const [email, setEmail] = useState("");
@@ -66,7 +68,7 @@ const RequestBlood = () => {
       !city ||
       !pincode ||
       !hospitalAdd ||
-      !bloodQuantity ||
+      !unitsRequired ||
       !mobileNo ||
       !priorityType ||
       !needDate ||
@@ -91,12 +93,12 @@ const RequestBlood = () => {
         latitude,
         longitude,
         hospitalAddress: hospitalAdd,
-        bloodQuantity,
+        bloodQuantity: formatBloodQuantityUnits(Number(unitsRequired)),
         mobileNo,
         priorityType,
         email,
         needDate,
-        message,
+        message: [message, quantityNote.trim() ? `Doctor note: ${quantityNote.trim()}` : ""].filter(Boolean).join("\n"),
         userId: tokanId,
       });
       toast({
@@ -200,14 +202,30 @@ const RequestBlood = () => {
                   </div>
                   <div className="space-y-2">
                     <Label className="text-gray-700 font-semibold">
-                      Quantity Required <span className="text-red-500">*</span>
+                      Units required (bags) <span className="text-red-500">*</span>
                     </Label>
+                    <Select value={unitsRequired} onValueChange={setUnitsRequired} required>
+                      <SelectTrigger className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm font-medium">
+                        <SelectValue placeholder="How many bags?" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-gray-100 shadow-lg">
+                        {["1", "2", "3", "4", "5"].map((n) => (
+                          <SelectItem key={n} value={n} className="font-semibold">
+                            {n === "5" ? "5+ units" : `${n} unit${n === "1" ? "" : "s"}`}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-gray-500">1 unit = one whole blood bag (~350 ml). Banks issue full bags only.</p>
+                  </div>
+                  <div className="space-y-2 md:col-span-2">
+                    <Label className="text-gray-700 font-semibold">Doctor note (optional)</Label>
                     <Input
                       type="text"
-                      placeholder="e.g., 2 Units or 1000 ml"
-                      required
+                      placeholder="e.g. ~600 ml advised — bank will issue 2 units"
                       className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm"
-                      onChange={(e) => setBloodQuantity(e.target.value)}
+                      value={quantityNote}
+                      onChange={(e) => setQuantityNote(e.target.value)}
                     />
                   </div>
                 </div>

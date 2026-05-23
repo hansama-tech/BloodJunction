@@ -46,6 +46,13 @@ import LocationSelector from "@/components/custom/LocationSelector";
 import ProBloodBank from "@/components/custom/ProBloodBank";
 import { normalizeCampBannerVariant, sanitizeBannerImageUrl } from "@/lib/camp-banner";
 import { bloodBankPublicPath } from "@/lib/bloodbank-slug";
+import BloodIssueReceiptPrint from "@/components/custom/BloodIssueReceiptPrint";
+import ReceiptLangSelect from "@/components/custom/ReceiptLangSelect";
+import GovernmentReceiptExport from "@/components/custom/GovernmentReceiptExport";
+import { normalizeReceiptLang, type ReceiptLang } from "@/lib/blood-issue-receipt-i18n";
+import { normalizeReceiptPrintLayout, type ReceiptPrintLayout } from "@/lib/blood-issue-receipt-layout";
+import ReceiptLayoutSelect from "@/components/custom/ReceiptLayoutSelect";
+import { parseUnitsFromBloodQuantity } from "@/lib/blood-request-quantity";
 
 type PanelTab = "dashboard" | "inventory" | "requests" | "donors" | "units" | "camps" | "reports" | "settings";
 
@@ -282,6 +289,9 @@ export default function BloodBankPanelPage() {
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [settingsSlug, setSettingsSlug] = useState("");
   const [settingsSlugSaving, setSettingsSlugSaving] = useState(false);
+  const [settingsReceiptLang, setSettingsReceiptLang] = useState<ReceiptLang>("gu");
+  const [settingsReceiptPrintLayout, setSettingsReceiptPrintLayout] = useState<ReceiptPrintLayout>("PER_UNIT");
+  const [settingsReceiptLangSaving, setSettingsReceiptLangSaving] = useState(false);
 
   const [donorDetailOpen, setDonorDetailOpen] = useState(false);
   const [donorDetailLoading, setDonorDetailLoading] = useState(false);
@@ -302,6 +312,22 @@ export default function BloodBankPanelPage() {
   const [walkinLocNonce, setWalkinLocNonce] = useState(0);
   const [walkinEmail, setWalkinEmail] = useState("");
 
+  const [issueDialogOpen, setIssueDialogOpen] = useState(false);
+  const [issueMode, setIssueMode] = useState<"request" | "manual">("request");
+  const [issueRequestId, setIssueRequestId] = useState("");
+  const [issuePatientName, setIssuePatientName] = useState("");
+  const [issueDoctorName, setIssueDoctorName] = useState("");
+  const [issueHospitalName, setIssueHospitalName] = useState("");
+  const [issueCollectorName, setIssueCollectorName] = useState("");
+  const [issueCollectorMobile, setIssueCollectorMobile] = useState("");
+  const [issueTestingCharges, setIssueTestingCharges] = useState("");
+  const [issueSelectedUnitIds, setIssueSelectedUnitIds] = useState<string[]>([]);
+  const [issueSaving, setIssueSaving] = useState(false);
+  const [issuePrintOpen, setIssuePrintOpen] = useState(false);
+  const [issueReceiptData, setIssueReceiptData] = useState<any>(null);
+  const [issueReceiptLang, setIssueReceiptLang] = useState<ReceiptLang>("gu");
+  const [issueReceiptPrintLayout, setIssueReceiptPrintLayout] = useState<ReceiptPrintLayout>("PER_UNIT");
+
   useEffect(() => {
     const id = Cookies.get("userID") || "";
     setUserId(id);
@@ -313,10 +339,14 @@ export default function BloodBankPanelPage() {
   useEffect(() => {
     const fetchUser = async () => {
       if (!userId) return;
+      const headers = bearerAuthHeaders();
+      if (!headers) return;
       setLoading(true);
       try {
-        const res = await axios.get(`/api/user/register?id=${userId}`);
-        setUserData(res.data.userData);
+        const res = await axios.get(`/api/user/register?id=${userId}`, { headers });
+        if (res.data?.userData) setUserData(res.data.userData);
+      } catch {
+        /* profile optional here — inventory uses active branch from /accessible */
       } finally {
         setLoading(false);
       }
@@ -352,8 +382,8 @@ export default function BloodBankPanelPage() {
   }, [accessibleBanks, selectedBankId]);
 
   const inventoryUserData = useMemo(() => {
-    if (!userData || !activeBank) return null;
-    return { ...userData, bloodBanks: [activeBank] };
+    if (!activeBank) return null;
+    return { ...(userData || {}), bloodBanks: [activeBank] };
   }, [userData, activeBank]);
 
   const campsForUnitPicker = useMemo(() => {
@@ -413,10 +443,44 @@ export default function BloodBankPanelPage() {
   };
 
   useEffect(() => {
-    if (tab === "requests" && activeBank?.id) {
+    if ((tab === "requests" || tab === "units" || issueDialogOpen) && activeBank?.id) {
       fetchRequests(activeBank.id);
     }
-  }, [tab, activeBank?.id, openRequestsRadiusKm]);
+  }, [tab, activeBank?.id, openRequestsRadiusKm, issueDialogOpen]);
+
+  const issueableRequests = useMemo(() => {
+    const claimed = (claimedRequests || []).filter((r: any) => r.stage === "CLAIMED");
+    const open = (openRequests || []).filter((r: any) => r.stage === "OPEN");
+    return [...claimed, ...open];
+  }, [claimedRequests, openRequests]);
+
+  const availableUnitsForIssue = useMemo(() => {
+    return (units || []).filter((u: any) => u.status === "AVAILABLE");
+  }, [units]);
+
+  const issueSelectedRequest = useMemo(() => {
+    if (!issueRequestId) return null;
+    return issueableRequests.find((r: any) => r.id === issueRequestId) ?? null;
+  }, [issueRequestId, issueableRequests]);
+
+  const issueExpectedUnits = useMemo(() => {
+    if (!issueSelectedRequest) return null;
+    return parseUnitsFromBloodQuantity(issueSelectedRequest.bloodQuantity);
+  }, [issueSelectedRequest]);
+
+  const issueUnitCountMismatch =
+    issueExpectedUnits != null &&
+    issueSelectedUnitIds.length > 0 &&
+    issueSelectedUnitIds.length !== issueExpectedUnits;
+
+  useEffect(() => {
+    if (issueMode !== "request" || !issueRequestId) return;
+    const r = issueableRequests.find((x: any) => x.id === issueRequestId);
+    if (!r) return;
+    setIssuePatientName(r.patientName || "");
+    setIssueDoctorName(r.DoctorName || "");
+    setIssueHospitalName([r.hospitalAddress, r.city, r.district].filter(Boolean).join(", "));
+  }, [issueRequestId, issueMode, issueableRequests]);
 
   const fetchDonors = async (bankId: string) => {
     const headers = bearerAuthHeaders();
@@ -659,14 +723,163 @@ export default function BloodBankPanelPage() {
     }
   };
 
-  const updateUnitStatus = async (unitId: string, status: string) => {
+  const updateUnitStatus = async (unitId: string, status: string, extra?: Record<string, unknown>) => {
     try {
-      await axios.patch(`/api/bloodunit/${unitId}`, { status }, { headers: bearerAuthHeaders() });
+      await axios.patch(
+        `/api/bloodunit/${unitId}`,
+        { status, ...extra },
+        { headers: bearerAuthHeaders() }
+      );
       if (activeBank?.id) await fetchUnits(activeBank.id);
+      if (activeBank?.id && (extra?.bloodRequestId || status === "ISSUED")) {
+        await fetchRequests(activeBank.id);
+      }
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || "Status update failed.";
       toast({ variant: "destructive", title: "Cannot change status", description: String(msg) });
+      throw err;
     }
+  };
+
+  const toggleIssueUnit = (unitId: string) => {
+    setIssueSelectedUnitIds((prev) =>
+      prev.includes(unitId) ? prev.filter((id) => id !== unitId) : [...prev, unitId]
+    );
+  };
+
+  const openIssueDialog = (unit?: any) => {
+    setIssueRequestId("");
+    setIssuePatientName("");
+    setIssueDoctorName("");
+    setIssueHospitalName("");
+    setIssueCollectorName("");
+    setIssueCollectorMobile("");
+    setIssueTestingCharges("");
+    setIssueSelectedUnitIds(unit?.id ? [unit.id] : []);
+    setIssueMode(issueableRequests.length > 0 ? "request" : "manual");
+    setIssueDialogOpen(true);
+    if (activeBank?.id) fetchRequests(activeBank.id);
+  };
+
+  const closeIssueDialog = () => {
+    setIssueDialogOpen(false);
+    setIssueSaving(false);
+  };
+
+  const openReceiptPrint = async (receiptId: string) => {
+    if (!activeBank?.id) return;
+    const headers = bearerAuthHeaders();
+    if (!headers) {
+      toast({ variant: "destructive", title: "Sign in required", description: "Please log in again." });
+      return;
+    }
+    try {
+      const res = await axios.get(`/api/bloodbank/${activeBank.id}/issue-receipt/${receiptId}`, { headers });
+      if (res.data?.data) {
+        setIssueReceiptData(res.data.data);
+        setIssuePrintOpen(true);
+      }
+    } catch {
+      toast({ variant: "destructive", title: "Could not load receipt", description: "Try again." });
+    }
+  };
+
+  const confirmIssueUnit = async () => {
+    if (!activeBank?.id) return;
+    const headers = bearerAuthHeaders();
+    if (!headers) {
+      toast({ variant: "destructive", title: "Sign in required", description: "Please log in again." });
+      return;
+    }
+    if (issueSelectedUnitIds.length === 0) {
+      toast({
+        variant: "destructive",
+        title: "Select units",
+        description: "Choose at least one AVAILABLE unit to issue.",
+      });
+      return;
+    }
+    if (issueMode === "request" && !issueRequestId) {
+      toast({
+        variant: "destructive",
+        title: "Select a request",
+        description: "Pick a blood request or switch to manual entry.",
+      });
+      return;
+    }
+    if (issueMode === "manual" && !issuePatientName.trim()) {
+      toast({
+        variant: "destructive",
+        title: "Patient name required",
+        description: "Enter the patient name receiving blood.",
+      });
+      return;
+    }
+
+    const selectedReq = issueSelectedRequest;
+    const selectedUnits = availableUnitsForIssue.filter((u: any) => issueSelectedUnitIds.includes(u.id));
+    if (issueMode === "request" && selectedReq && selectedUnits.length > 0) {
+      const mismatch = selectedUnits.some((u: any) => u.bloodGroup !== selectedReq.bloodGroup);
+      if (mismatch) {
+        toast({
+          title: "Blood group mismatch",
+          description: `Request is ${selectedReq.bloodGroup}. Some selected units differ — proceeding anyway.`,
+        });
+      }
+      const expected = parseUnitsFromBloodQuantity(selectedReq.bloodQuantity);
+      if (expected != null && selectedUnits.length !== expected) {
+        toast({
+          title: "Unit count differs from request",
+          description: `Request asks for ${selectedReq.bloodQuantity} (${expected} bag${expected === 1 ? "" : "s"}). You selected ${selectedUnits.length} — check before saving.`,
+        });
+      }
+    }
+
+    setIssueSaving(true);
+    try {
+      const res = await axios.post(
+        `/api/bloodbank/${activeBank.id}/issue-receipt`,
+        {
+          unitIds: issueSelectedUnitIds,
+          bloodRequestId: issueMode === "request" ? issueRequestId : null,
+          patientName: issueMode === "manual" ? issuePatientName.trim() : undefined,
+          doctorName: issueMode === "manual" ? issueDoctorName.trim() || null : undefined,
+          hospitalName: issueMode === "manual" ? issueHospitalName.trim() || null : undefined,
+          collectorName: issueCollectorName.trim() || null,
+          collectorMobile: issueCollectorMobile.trim() || null,
+          testingCharges: issueTestingCharges.trim() || null,
+        },
+        { headers }
+      );
+      const receipt = res.data?.data;
+      toast({
+        title: "Blood issued",
+        description: `Receipt ${receipt?.receiptNumber || ""} — ${receipt?.unitCount || issueSelectedUnitIds.length} unit(s).`,
+      });
+      closeIssueDialog();
+      await fetchUnits(activeBank.id);
+      await fetchRequests(activeBank.id);
+      if (receipt) {
+        setIssueReceiptData(receipt);
+        setIssuePrintOpen(true);
+      }
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "Issue failed",
+        description: err?.response?.data?.message || "Could not create receipt.",
+      });
+    } finally {
+      setIssueSaving(false);
+    }
+  };
+
+  const handleUnitStatusClick = (unit: any, nextStatus: string) => {
+    if (nextStatus === "ISSUED") {
+      openIssueDialog(unit);
+      return;
+    }
+    updateUnitStatus(unit.id, nextStatus);
   };
 
   const closeDonorDetail = () => {
@@ -786,6 +999,9 @@ export default function BloodBankPanelPage() {
         matchedFullName?: string;
         accountCreated?: boolean;
         accountLinked?: boolean;
+        accountRelinked?: boolean;
+        accountLinkSkipped?: boolean;
+        accountLinkSkippedReason?: string;
         welcomeEmailSent?: boolean;
         noAppAccount?: boolean;
       } | undefined;
@@ -796,7 +1012,13 @@ export default function BloodBankPanelPage() {
         : "Linked for this unit. Tap Add unit to record the bag (last donation date updates when the unit is added).";
       let variant: "default" | "destructive" | undefined;
 
-      if (meta?.duplicateMobileResolved) {
+      if (meta?.accountLinkSkipped) {
+        title = "Could not link this email";
+        description =
+          (typeof meta.accountLinkSkippedReason === "string" && meta.accountLinkSkippedReason) ||
+          "This donor is already tied to a different login.";
+        variant = "destructive";
+      } else if (meta?.duplicateMobileResolved) {
         const who = typeof meta.matchedFullName === "string" ? meta.matchedFullName.trim() : "";
         title = "Mobile already on file";
         description = campDriveOpen
@@ -806,11 +1028,30 @@ export default function BloodBankPanelPage() {
           : who
             ? `"${who}" already has this mobile in this district — linked for this unit. Tap Add unit.`
             : "This mobile is already registered in this district — linked for this unit. Tap Add unit.";
+        if (meta?.accountRelinked && meta?.accountLinked) {
+          title = meta.welcomeEmailSent ? "Mobile on file · login re-linked" : "Mobile on file · re-linked";
+          description = `${description} Donor login updated to ${submittedEmailForToast || "that email"} (replaced a previous link).`;
+          if (!meta.welcomeEmailSent) variant = "destructive";
+        } else if (meta?.accountLinked) {
+          title = meta.welcomeEmailSent ? "Mobile on file · login linked" : "Mobile on file · link saved";
+          description = `${description} Existing BloodJunction account (${submittedEmailForToast || "email"}) is now linked to this donor.`;
+          if (!meta.welcomeEmailSent) variant = "destructive";
+        } else if (meta?.accountCreated) {
+          title = meta.welcomeEmailSent ? "Mobile on file · new login sent" : "Mobile on file · email not sent";
+          description = `${description} New app account created; password emailed to ${submittedEmailForToast || "donor"}.`;
+          if (!meta.welcomeEmailSent) variant = "destructive";
+        }
       } else if (meta?.accountCreated && meta.accountLinked === false) {
         title = meta.welcomeEmailSent ? "Donor saved · new login sent" : "Donor saved · email not sent";
         description = meta.welcomeEmailSent
           ? `${description} A new app account was created; temporary password emailed to ${submittedEmailForToast || "them"}.`
           : `${description} A new app account exists but Gmail failed — ask the donor to use Forgot password at login.`;
+        if (!meta.welcomeEmailSent) variant = "destructive";
+      } else if (meta?.accountRelinked && meta?.accountLinked) {
+        title = meta.welcomeEmailSent ? "Donor re-linked to login" : "Donor re-linked (email skipped)";
+        description = meta.welcomeEmailSent
+          ? `${description} Donor record now uses ${submittedEmailForToast || "that email"} (previous login replaced).`
+          : `${description} Login updated to ${submittedEmailForToast || "that email"}; notification email failed.`;
         if (!meta.welcomeEmailSent) variant = "destructive";
       } else if (meta?.accountLinked) {
         title = meta.welcomeEmailSent ? "Donor linked to existing login" : "Donor linked (email skipped)";
@@ -1185,7 +1426,7 @@ export default function BloodBankPanelPage() {
   };
 
   useEffect(() => {
-    if (tab === "reports" && activeBank?.id) {
+    if ((tab === "reports" || tab === "dashboard") && activeBank?.id) {
       fetchReport(activeBank.id);
     }
   }, [tab, activeBank?.id]);
@@ -1275,7 +1516,53 @@ export default function BloodBankPanelPage() {
 
   useEffect(() => {
     setSettingsSlug(activeBank?.slug ?? "");
-  }, [activeBank?.id, activeBank?.slug]);
+    const lang = normalizeReceiptLang(activeBank?.receiptLanguage);
+    const layout = normalizeReceiptPrintLayout(activeBank?.receiptPrintLayout);
+    setSettingsReceiptLang(lang);
+    setSettingsReceiptPrintLayout(layout);
+    setIssueReceiptLang(lang);
+    setIssueReceiptPrintLayout(layout);
+  }, [activeBank?.id, activeBank?.slug, activeBank?.receiptLanguage, activeBank?.receiptPrintLayout]);
+
+  const saveReceiptSettings = async () => {
+    if (!activeBank?.id) return;
+    const headers = bearerAuthHeaders();
+    if (!headers) {
+      toast({
+        variant: "destructive",
+        title: "Not signed in",
+        description: "Please log in again.",
+      });
+      router.push("/login");
+      return;
+    }
+    setSettingsReceiptLangSaving(true);
+    try {
+      await axios.patch(
+        `/api/bloodbank/${activeBank.id}`,
+        {
+          receiptLanguage: settingsReceiptLang,
+          receiptPrintLayout: settingsReceiptPrintLayout,
+        },
+        { headers }
+      );
+      await fetchAccessible();
+      setIssueReceiptLang(settingsReceiptLang);
+      setIssueReceiptPrintLayout(settingsReceiptPrintLayout);
+      toast({
+        title: "Receipt settings saved",
+        description: "Default language and print layout for issue receipts updated.",
+      });
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "Could not save",
+        description: err?.response?.data?.message || "Try again.",
+      });
+    } finally {
+      setSettingsReceiptLangSaving(false);
+    }
+  };
 
   const savePublicSlug = async () => {
     if (!activeBank?.id) return;
@@ -1460,28 +1747,132 @@ export default function BloodBankPanelPage() {
         </div>
 
         {tab === "dashboard" && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
-              <p className="text-sm font-bold text-gray-500">Accessible branches</p>
-              <p className="text-3xl font-black text-gray-900 mt-2">{accessibleBanks.length}</p>
-            </div>
-            <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
-              <p className="text-sm font-bold text-gray-500">Last stock update</p>
-              <p className="text-lg font-bold text-gray-900 mt-2">
-                {activeBank?.lastStockUpdate ? new Date(activeBank.lastStockUpdate).toLocaleString() : "Not updated yet"}
-              </p>
-            </div>
-            <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
-              <p className="text-sm font-bold text-gray-500">Multi-branch</p>
-              <p className="text-lg font-bold text-gray-900 mt-2">Organizations & staff</p>
-              <p className="text-sm text-gray-600 mt-1">Link branches under one org and invite MANAGER/STAFF.</p>
-            </div>
+          <div className="space-y-6">
+            {!activeBank ? (
+              <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-8 text-center">
+                <p className="text-gray-600">Select a branch above, or register a blood bank to see the dashboard.</p>
+                <Button className="rounded-xl mt-4" variant="outline" onClick={() => setTab("settings")}>
+                  Settings
+                </Button>
+              </div>
+            ) : reportLoading && !report ? (
+              <p className="text-gray-600">Loading dashboard…</p>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-black uppercase tracking-wide text-gray-400">Active branch</p>
+                    <h2 className="text-2xl font-black text-gray-900 mt-1">{activeBank.organization}</h2>
+                    <p className="text-sm text-gray-600 mt-1">
+                      {activeBank.city}, {activeBank.district} · {accessibleBanks.length} branch
+                      {accessibleBanks.length === 1 ? "" : "es"} accessible
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button className="rounded-xl gap-2" size="sm" onClick={() => setTab("units")}>
+                      <TestTubeIcon className="h-4 w-4" />
+                      Units
+                    </Button>
+                    <Button className="rounded-xl gap-2" size="sm" variant="outline" onClick={() => setTab("requests")}>
+                      <ClipboardList className="h-4 w-4" />
+                      Requests
+                    </Button>
+                    <Button className="rounded-xl gap-2" size="sm" variant="outline" onClick={() => setTab("inventory")}>
+                      <Droplets className="h-4 w-4" />
+                      Inventory
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                  {[
+                    { label: "Available units", value: report?.unitsAvailable ?? 0, hint: "In stock (Units tab)", accent: "text-emerald-700" },
+                    { label: "Collected", value: report?.unitsCollected ?? 0, hint: "Awaiting testing" },
+                    { label: "In testing", value: report?.unitsTesting ?? 0, hint: "Not yet available" },
+                    { label: "Expiring ≤7 days", value: report?.unitsExpiredSoon ?? 0, hint: "Available bags", accent: "text-amber-700" },
+                    { label: "Open requests", value: report?.requestsOpenNearby ?? 0, hint: `District: ${activeBank.district}` },
+                    { label: "Claimed by you", value: report?.requestsClaimed ?? 0, hint: "Your branch" },
+                    { label: "Fulfilled (30d)", value: report?.requestsFulfilledLast30Days ?? 0, hint: "Last 30 days" },
+                    { label: "Upcoming camps", value: report?.upcomingCamps ?? 0, hint: "Scheduled" },
+                  ].map((k) => (
+                    <div key={k.label} className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+                      <p className="text-[11px] font-black uppercase tracking-wide text-gray-500">{k.label}</p>
+                      <p className={`text-3xl font-black mt-1 tabular-nums ${k.accent ?? "text-gray-900"}`}>{k.value}</p>
+                      <p className="text-xs text-gray-500 mt-1">{k.hint}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <div>
+                      <h3 className="text-lg font-black text-gray-900">Stock by blood group</h3>
+                      <p className="text-sm text-gray-600 mt-0.5">
+                        {report?.inventoryMode === "UNITS"
+                          ? "From AVAILABLE units (Inventory → From units mode)."
+                          : "From manual inventory fields (Inventory → Manual mode)."}
+                      </p>
+                    </div>
+                    {report?.inventoryMode === "UNITS" ? (
+                      <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-100 px-2 py-1 rounded-lg">
+                        Live · units
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-black uppercase tracking-wider bg-gray-100 text-gray-700 border border-gray-200 px-2 py-1 rounded-lg">
+                        Manual counts
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+                    {(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const).map((bg) => {
+                      const n = report?.stockByGroup?.[bg] ?? 0;
+                      const low = n <= 2;
+                      return (
+                        <div
+                          key={bg}
+                          className={`rounded-xl border px-2 py-2 text-center ${
+                            low ? "border-amber-200 bg-amber-50" : "border-gray-100 bg-gray-50"
+                          }`}
+                        >
+                          <p className="text-[10px] font-bold text-gray-500">{bg}</p>
+                          <p className={`text-lg font-black tabular-nums ${low ? "text-amber-800" : "text-gray-900"}`}>{n}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {report?.lastStockUpdate && report?.inventoryMode !== "UNITS" ? (
+                    <p className="text-xs text-gray-500 mt-3">
+                      Last manual stock save: {new Date(report.lastStockUpdate).toLocaleString()}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+                    <p className="text-sm font-bold text-gray-500">Total units on record</p>
+                    <p className="text-2xl font-black text-gray-900 mt-1">{report?.unitsTotal ?? 0}</p>
+                    <p className="text-xs text-gray-600 mt-2">All statuses — Collected, Testing, Available, Issued, Discarded.</p>
+                  </div>
+                  <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50/80 p-5">
+                    <p className="text-sm font-bold text-gray-700">Multi-branch</p>
+                    <p className="text-sm text-gray-600 mt-2">
+                      Link branches under one organization and invite MANAGER/STAFF in Settings.
+                    </p>
+                    <Button className="rounded-xl mt-3" size="sm" variant="outline" onClick={() => setTab("settings")}>
+                      Organization & staff
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         )}
 
         {tab === "inventory" &&
           (inventoryUserData ? (
             <ProBloodBank {...inventoryUserData} />
+          ) : loading ? (
+            <p className="text-gray-600">Loading…</p>
           ) : (
             <p className="text-gray-600">Select a branch or register a blood bank to manage inventory.</p>
           ))}
@@ -1799,6 +2190,11 @@ export default function BloodBankPanelPage() {
                       <span className="font-semibold">Drive workspace</span> on the Camps tab (opens this camp&apos;s pickup screen with
                       the same lifecycle).
                     </p>
+                    <p className="text-xs text-blue-900 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2 mt-2 max-w-3xl">
+                      <span className="font-bold">1 unit = 1 whole blood bag</span> (~350 ml typical). No ml split in software — need
+                      ~600 ml? Issue <span className="font-semibold">2 units</span> (two bags). Partial volume from one bag is handled
+                      in the lab, not here.
+                    </p>
                   </div>
 
                   <div className="rounded-2xl border border-gray-100 p-4 bg-gray-50 flex flex-wrap items-end gap-2">
@@ -1843,6 +2239,16 @@ export default function BloodBankPanelPage() {
                     <Button className="rounded-xl h-10" onClick={createUnit}>
                       Add unit
                     </Button>
+                    {availableUnitsForIssue.length > 0 ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="rounded-xl h-10"
+                        onClick={() => openIssueDialog()}
+                      >
+                        Issue blood (receipt)
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
 
@@ -2182,6 +2588,42 @@ export default function BloodBankPanelPage() {
                             <p className="text-sm text-gray-600 mt-1">
                               Barcode: <span className="font-semibold">{u.barcode || "—"}</span>
                             </p>
+                            {(u.status === "ISSUED" || u.issuedTo) && (
+                              <div className="text-sm text-emerald-800 mt-1 font-semibold space-y-0.5">
+                                <p>
+                                  Issued to:{" "}
+                                  <span className="font-bold">
+                                    {u.issuedTo || u.bloodRequest?.patientName || "—"}
+                                  </span>
+                                </p>
+                                {u.bloodIssueReceipt?.receiptNumber ? (
+                                  <p className="text-xs">
+                                    Receipt:{" "}
+                                    <button
+                                      type="button"
+                                      className="font-bold text-primary hover:underline underline-offset-2"
+                                      onClick={() => openReceiptPrint(u.bloodIssueReceipt.id)}
+                                    >
+                                      {u.bloodIssueReceipt.receiptNumber}
+                                    </button>
+                                    {u.bloodIssueReceipt.collectorName ? (
+                                      <span className="text-gray-600 font-normal">
+                                        {" "}
+                                        • Collector: {u.bloodIssueReceipt.collectorName}
+                                        {u.bloodIssueReceipt.collectorMobile
+                                          ? ` (${u.bloodIssueReceipt.collectorMobile})`
+                                          : ""}
+                                      </span>
+                                    ) : null}
+                                  </p>
+                                ) : null}
+                                {u.issuedAt ? (
+                                  <p className="text-xs font-normal text-gray-500">
+                                    {new Date(u.issuedAt).toLocaleString()}
+                                  </p>
+                                ) : null}
+                              </div>
+                            )}
                             <p className="text-xs text-gray-500 mt-1">
                               Collected:{" "}
                               <span className="font-semibold">
@@ -2209,7 +2651,7 @@ export default function BloodBankPanelPage() {
                                 variant="outline"
                                 className="rounded-xl"
                                 type="button"
-                                onClick={() => updateUnitStatus(u.id, ns)}
+                                onClick={() => handleUnitStatusClick(u, ns)}
                               >
                                 {unitStatusActionLabel(ns)}
                               </Button>
@@ -2592,6 +3034,8 @@ export default function BloodBankPanelPage() {
                 {[
                   { label: "Total units", value: report.unitsTotal },
                   { label: "Available units", value: report.unitsAvailable },
+                  { label: "Collected", value: report.unitsCollected },
+                  { label: "In testing", value: report.unitsTesting },
                   { label: "Expiring in 7 days", value: report.unitsExpiredSoon },
                   { label: "Open requests nearby", value: report.requestsOpenNearby },
                   { label: "Claimed requests", value: report.requestsClaimed },
@@ -2605,6 +3049,14 @@ export default function BloodBankPanelPage() {
                 ))}
               </div>
             )}
+            {activeBank?.id ? (
+              <GovernmentReceiptExport
+                bloodBankId={activeBank.id}
+                bankName={activeBank.organization || "Blood Bank"}
+                defaultLang={normalizeReceiptLang(activeBank.receiptLanguage)}
+                defaultPrintLayout={normalizeReceiptPrintLayout(activeBank.receiptPrintLayout)}
+              />
+            ) : null}
           </div>
         )}
 
@@ -2651,6 +3103,49 @@ export default function BloodBankPanelPage() {
                       Open public page
                     </Link>
                   </p>
+                </>
+              )}
+            </section>
+
+            <section className="space-y-4 border-t border-gray-100 pt-10">
+              <h3 className="text-lg font-black text-gray-900">Issue receipt defaults</h3>
+              {!activeBank ? (
+                <p className="text-sm text-gray-600">Select a branch above.</p>
+              ) : (
+                <>
+                  <p className="text-sm text-gray-600">
+                    Default language and print layout for blood issue receipts. You can override both when printing each
+                    receipt.
+                  </p>
+                  <div className="flex flex-wrap gap-3 items-end">
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="settings-receipt-lang" className="text-[11px] font-black text-gray-600">
+                        Receipt language
+                      </label>
+                      <ReceiptLangSelect
+                        id="settings-receipt-lang"
+                        value={settingsReceiptLang}
+                        onChange={setSettingsReceiptLang}
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="settings-receipt-layout" className="text-[11px] font-black text-gray-600">
+                        Print layout
+                      </label>
+                      <ReceiptLayoutSelect
+                        id="settings-receipt-layout"
+                        value={settingsReceiptPrintLayout}
+                        onChange={setSettingsReceiptPrintLayout}
+                      />
+                    </div>
+                    <Button
+                      className="rounded-xl h-10"
+                      onClick={saveReceiptSettings}
+                      disabled={settingsReceiptLangSaving}
+                    >
+                      {settingsReceiptLangSaving ? "Saving…" : "Save defaults"}
+                    </Button>
+                  </div>
                 </>
               )}
             </section>
@@ -2804,6 +3299,274 @@ export default function BloodBankPanelPage() {
           </div>
         )}
       </div>
+
+      <Dialog
+        open={issueDialogOpen}
+        onOpenChange={(o) => {
+          if (!o) closeIssueDialog();
+          else setIssueDialogOpen(true);
+        }}
+      >
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto sm:rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-black pr-6">Issue blood — receipt</DialogTitle>
+            <DialogDescription className="text-left space-y-2">
+              <span className="block">
+                Select one or more AVAILABLE units (each checkbox = one full bag). A numbered receipt is created (patient, doctor,
+                collector, print).
+              </span>
+              <span className="block text-blue-900 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 text-xs font-medium">
+                Example: patient needs ~600 ml → select <strong>2 units</strong> of the same group. This app does not issue partial ml
+                from one bag.
+              </span>
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label className="text-sm font-bold text-gray-800">Units to issue</Label>
+              {availableUnitsForIssue.length === 0 ? (
+                <p className="text-sm text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
+                  No AVAILABLE units. Move units to Available first.
+                </p>
+              ) : (
+                <div className="max-h-40 overflow-y-auto rounded-xl border border-gray-200 divide-y divide-gray-100">
+                  {availableUnitsForIssue.map((u: any) => (
+                    <label
+                      key={u.id}
+                      className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-gray-50 text-sm"
+                    >
+                      <input
+                        type="checkbox"
+                        className="rounded border-gray-300"
+                        checked={issueSelectedUnitIds.includes(u.id)}
+                        onChange={() => toggleIssueUnit(u.id)}
+                      />
+                      <span className="font-bold text-gray-900">{u.bloodGroup}</span>
+                      <span className="text-gray-600">{u.barcode || "no barcode"}</span>
+                      {u.donorName ? <span className="text-gray-500 truncate">• {u.donorName}</span> : null}
+                    </label>
+                  ))}
+                </div>
+              )}
+              {issueSelectedUnitIds.length > 0 ? (
+                <p className="text-xs font-bold text-gray-600">{issueSelectedUnitIds.length} unit(s) selected</p>
+              ) : null}
+              {issueMode === "request" && issueExpectedUnits != null ? (
+                <p className="text-xs text-gray-600">
+                  Request needs: <span className="font-bold text-gray-900">{issueExpectedUnits} unit(s)</span>
+                  {issueSelectedRequest?.bloodQuantity ? ` (${issueSelectedRequest.bloodQuantity})` : ""}
+                </p>
+              ) : null}
+              {issueUnitCountMismatch ? (
+                <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 font-medium">
+                  You selected {issueSelectedUnitIds.length} unit(s) but the request asks for {issueExpectedUnits}. Adjust
+                  selection or confirm you intend to issue a different count.
+                </p>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant={issueMode === "request" ? "default" : "outline"}
+                className="rounded-xl"
+                onClick={() => setIssueMode("request")}
+                disabled={issueableRequests.length === 0}
+              >
+                From request
+              </Button>
+              <Button
+                type="button"
+                variant={issueMode === "manual" ? "default" : "outline"}
+                className="rounded-xl"
+                onClick={() => setIssueMode("manual")}
+              >
+                Manual entry
+              </Button>
+            </div>
+
+            {issueMode === "request" ? (
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  <Label htmlFor="issue-request-select" className="text-sm font-bold text-gray-800">
+                    Blood request
+                  </Label>
+                  {requestsLoading ? (
+                    <p className="text-sm text-gray-600">Loading requests…</p>
+                  ) : issueableRequests.length === 0 ? (
+                    <p className="text-sm text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
+                      No open or claimed requests. Use manual entry, or claim a request under the Requests tab first.
+                    </p>
+                  ) : (
+                    <select
+                      id="issue-request-select"
+                      aria-label="Blood request for issue"
+                      className="w-full h-11 rounded-xl border border-gray-200 px-3 text-sm font-bold text-gray-900"
+                      value={issueRequestId}
+                      onChange={(e) => setIssueRequestId(e.target.value)}
+                    >
+                      <option value="">Select patient request…</option>
+                      {issueableRequests.map((r: any) => (
+                        <option key={r.id} value={r.id}>
+                          {r.patientName} — {r.bloodGroup} — needs {r.bloodQuantity || "?"} — {r.city}
+                          {r.stage === "OPEN" ? " (open)" : " (claimed)"}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+                {issueRequestId ? (
+                  <div className="rounded-xl bg-gray-50 border border-gray-100 px-4 py-3 text-sm space-y-1">
+                    <p>
+                      <span className="font-bold text-gray-700">Patient:</span> {issuePatientName || "—"}
+                    </p>
+                    <p>
+                      <span className="font-bold text-gray-700">Doctor:</span> {issueDoctorName || "—"}
+                    </p>
+                    <p>
+                      <span className="font-bold text-gray-700">Hospital:</span> {issueHospitalName || "—"}
+                    </p>
+                    <p>
+                      <span className="font-bold text-gray-700">Units needed:</span>{" "}
+                      {issueSelectedRequest?.bloodQuantity || "—"}
+                      {issueExpectedUnits != null ? (
+                        <span className="text-gray-600"> → issue {issueExpectedUnits} bag(s)</span>
+                      ) : null}
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="issue-patient" className="text-sm font-bold text-gray-800">
+                    Patient name *
+                  </Label>
+                  <input
+                    id="issue-patient"
+                    className="w-full h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold text-gray-900"
+                    placeholder="e.g. Ramesh Patel"
+                    value={issuePatientName}
+                    onChange={(e) => setIssuePatientName(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="issue-doctor" className="text-sm font-bold text-gray-800">
+                    Doctor
+                  </Label>
+                  <input
+                    id="issue-doctor"
+                    className="w-full h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold text-gray-900"
+                    placeholder="Dr. name"
+                    value={issueDoctorName}
+                    onChange={(e) => setIssueDoctorName(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="issue-hospital" className="text-sm font-bold text-gray-800">
+                    Hospital
+                  </Label>
+                  <input
+                    id="issue-hospital"
+                    className="w-full h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold text-gray-900"
+                    placeholder="Hospital / address"
+                    value={issueHospitalName}
+                    onChange={(e) => setIssueHospitalName(e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="grid gap-3 sm:grid-cols-2 border-t border-gray-100 pt-4">
+              <div className="space-y-2">
+                <Label htmlFor="issue-collector" className="text-sm font-bold text-gray-800">
+                  Collector name
+                </Label>
+                <input
+                  id="issue-collector"
+                  className="w-full h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold text-gray-900"
+                  placeholder="Who collected from bank"
+                  value={issueCollectorName}
+                  onChange={(e) => setIssueCollectorName(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="issue-collector-mobile" className="text-sm font-bold text-gray-800">
+                  Collector mobile
+                </Label>
+                <input
+                  id="issue-collector-mobile"
+                  className="w-full h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold text-gray-900"
+                  placeholder="Mobile"
+                  value={issueCollectorMobile}
+                  onChange={(e) => setIssueCollectorMobile(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="issue-testing" className="text-sm font-bold text-gray-800">
+                  Testing charges (optional)
+                </Label>
+                <input
+                  id="issue-testing"
+                  className="w-full h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold text-gray-900"
+                  placeholder="e.g. ₹500 or as per policy"
+                  value={issueTestingCharges}
+                  onChange={(e) => setIssueTestingCharges(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button type="button" variant="outline" className="rounded-xl" onClick={closeIssueDialog}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              className="rounded-xl"
+              onClick={confirmIssueUnit}
+              disabled={issueSaving || availableUnitsForIssue.length === 0}
+            >
+              {issueSaving ? "Saving…" : "Create receipt & issue"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {issuePrintOpen && issueReceiptData ? (
+        <div className="fixed inset-0 z-[100] flex items-start justify-center p-4 sm:p-8">
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/80"
+            aria-label="Close receipt preview"
+            onClick={() => {
+              setIssuePrintOpen(false);
+              setIssueReceiptData(null);
+            }}
+          />
+          <div className="relative z-10 w-full max-w-3xl max-h-[95vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="mb-4 pr-8">
+              <h2 className="text-xl font-black text-gray-900">Issue receipt</h2>
+              <p className="text-sm text-gray-600 mt-1">
+                Receipt {issueReceiptData.receiptNumber} — choose print layout below (one page per bag, or all bags on one
+                page). Use <strong>Download PDF</strong> or <strong>Print</strong>.
+              </p>
+            </div>
+            <BloodIssueReceiptPrint
+              receipt={issueReceiptData}
+              lang={issueReceiptLang}
+              layout={issueReceiptPrintLayout}
+              onLangChange={setIssueReceiptLang}
+              onLayoutChange={setIssueReceiptPrintLayout}
+              onClose={() => {
+                setIssuePrintOpen(false);
+                setIssueReceiptData(null);
+              }}
+            />
+          </div>
+        </div>
+      ) : null}
 
       <Dialog open={donorDetailOpen} onOpenChange={(o) => (!o ? closeDonorDetail() : setDonorDetailOpen(true))}>
         <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto sm:rounded-2xl">
