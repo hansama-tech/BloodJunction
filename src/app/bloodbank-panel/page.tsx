@@ -17,8 +17,12 @@ import {
   Building2,
   CalendarHeart,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeftSquare,
+  ChevronRight,
   ClipboardList,
   Droplets,
+  ExternalLink,
   LayoutDashboard,
   MapPin,
   Plus,
@@ -40,10 +44,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import CustomLoader from "@/components/custom/loader";
 import { CampBannerUploadButton } from "@/components/custom/CampBannerUploadButton";
 import LocationSelector from "@/components/custom/LocationSelector";
 import ProBloodBank from "@/components/custom/ProBloodBank";
+import PanelStepSection from "@/components/custom/bloodbank-panel/PanelStepSection";
+import PanelMobileFilters from "@/components/custom/bloodbank-panel/PanelMobileFilters";
 import { normalizeCampBannerVariant, sanitizeBannerImageUrl } from "@/lib/camp-banner";
 import { bloodBankPublicPath } from "@/lib/bloodbank-slug";
 import BloodIssueReceiptPrint from "@/components/custom/BloodIssueReceiptPrint";
@@ -168,6 +187,7 @@ function unitCardTheme(status: string) {
 export default function BloodBankPanelPage() {
   const router = useRouter();
   const [tab, setTab] = useState<PanelTab>("dashboard");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [userId, setUserId] = useState<string>("");
   const [userData, setUserData] = useState<any>(null);
@@ -216,6 +236,9 @@ export default function BloodBankPanelPage() {
   } | null>(null);
   const [campDeskPool, setCampDeskPool] = useState<"all" | "ready" | "soon">("all");
   const [campDeskKm, setCampDeskKm] = useState<string>("");
+  const [unitFiltersExpanded, setUnitFiltersExpanded] = useState(false);
+  const [requestsFiltersExpanded, setRequestsFiltersExpanded] = useState(false);
+  const [donorsFiltersExpanded, setDonorsFiltersExpanded] = useState(false);
   const [unitDonorQuery, setUnitDonorQuery] = useState("");
   const [unitDonorQueryDebounced, setUnitDonorQueryDebounced] = useState("");
   const [unitDonorSuggestions, setUnitDonorSuggestions] = useState<any[]>([]);
@@ -380,6 +403,34 @@ export default function BloodBankPanelPage() {
     if (accessibleBanks.length === 0) return null;
     return accessibleBanks.find((b) => b.id === selectedBankId) ?? accessibleBanks[0] ?? null;
   }, [accessibleBanks, selectedBankId]);
+
+  const navItems = useMemo<
+    { id: PanelTab; label: string; icon: typeof LayoutDashboard; disabled?: boolean }[]
+  >(
+    () => [
+      { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { id: "inventory", label: "Inventory", icon: Droplets, disabled: !activeBank },
+      { id: "requests", label: "Requests", icon: ClipboardList },
+      { id: "donors", label: "Donors", icon: Users },
+      { id: "units", label: "Blood Units", icon: TestTubeIcon, disabled: !activeBank },
+      { id: "camps", label: "Camps", icon: CalendarHeart, disabled: !activeBank },
+      { id: "reports", label: "Reports", icon: BarChart3, disabled: !activeBank },
+      { id: "settings", label: "Settings", icon: Settings },
+    ],
+    [activeBank]
+  );
+
+  const activeNavLabel = useMemo(
+    () => navItems.find((item) => item.id === tab)?.label ?? "Blood Bank Panel",
+    [navItems, tab]
+  );
+
+  const selectPanelTab = (id: PanelTab) => {
+    const item = navItems.find((n) => n.id === id);
+    if (item?.disabled) return;
+    setTab(id);
+    setMobileNavOpen(false);
+  };
 
   const inventoryUserData = useMemo(() => {
     if (!activeBank) return null;
@@ -556,6 +607,15 @@ export default function BloodBankPanelPage() {
     if (!activeBank?.id) return;
     const headers = bearerAuthHeaders();
     if (!headers) return;
+    if (!unitDonorPick?.id) {
+      toast({
+        variant: "destructive",
+        title: "Donor required",
+        description:
+          "Search and select a registry donor, or tap Walk-in donor to save a profile — then Add unit.",
+      });
+      return;
+    }
     if (unitDonorPick?.bloodGroup && unitBloodGroup !== unitDonorPick.bloodGroup) {
       toast({
         variant: "destructive",
@@ -647,6 +707,15 @@ export default function BloodBankPanelPage() {
     const headers = bearerAuthHeaders();
     if (!headers) return;
     if (campDriveCamp.status === "CANCELLED") return;
+
+    if (!campDeskDonorPick?.id) {
+      toast({
+        variant: "destructive",
+        title: "Donor required",
+        description: "Link a registry donor or save a walk-in profile before adding a collected bag.",
+      });
+      return;
+    }
 
     if (campDeskDonorPick?.bloodGroup && campDeskBloodGroup !== campDeskDonorPick.bloodGroup) {
       toast({
@@ -1620,131 +1689,234 @@ export default function BloodBankPanelPage() {
   return (
     <div className="min-h-screen bg-gray-50/50 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-[1400px] mx-auto">
-        <div className="flex items-start justify-between gap-4 flex-wrap mb-8">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-white border border-gray-200 px-4 py-2 shadow-sm">
-              <Building2 className="h-4 w-4 text-primary" />
-              <span className="text-sm font-bold text-gray-800">Blood Bank Panel</span>
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-gray-900 mt-4">
-              Manage your <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-600 to-rose-400">Blood Bank</span>
-            </h1>
-            <p className="text-gray-600 mt-2">
+
+        {/* Mobile Sidebar Trigger */}
+        <div className="w-fit mb-6 lg:hidden">
+          <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+            <SheetTrigger asChild>
+              <Button variant="outline" className="bg-white hover:bg-red-50 text-gray-700 border-gray-200 shadow-sm rounded-xl">
+                <ChevronLeftSquare className="mr-2 h-5 w-5" /> Menu
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="glass-panel w-[85vw] sm:w-[350px]">
+              <SheetHeader className="text-left pb-6 border-b border-gray-100">
+                <SheetTitle className="text-2xl font-bold text-gray-900 mt-4">Panel Menu</SheetTitle>
+              </SheetHeader>
+
+              {activeBank ? (
+                <div className="mt-6 rounded-2xl border border-gray-100 bg-gray-50/80 p-4">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Active branch</p>
+                  <p className="font-bold text-gray-900 mt-1">{activeBank.organization}</p>
+                  <p className="text-sm text-gray-600">
+                    {activeBank.city}, {activeBank.district}
+                  </p>
+                </div>
+              ) : null}
+
+              {accessibleBanks.length > 1 && activeBank ? (
+                <div className="mt-4">
+                  <label htmlFor="branch-select-mobile-sheet" className="text-xs font-bold text-gray-500 mb-2 block">
+                    Switch branch
+                  </label>
+                  <select
+                    id="branch-select-mobile-sheet"
+                    aria-label="Switch branch"
+                    className="w-full h-11 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
+                    value={selectedBankId}
+                    onChange={(e) => setSelectedBankId(e.target.value)}
+                  >
+                    {accessibleBanks.map((b: any) => (
+                      <option key={b.id} value={b.id}>
+                        {b.organization} — {b.city}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+
+              <div className="mt-8 flex flex-col gap-2">
+                {navItems.map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => selectPanelTab(item.id)}
+                    disabled={item.disabled}
+                    className={`text-left px-4 py-3.5 rounded-xl transition-all font-medium text-sm flex items-center gap-3 ${
+                      tab === item.id
+                        ? "bg-red-50 text-primary shadow-sm"
+                        : item.disabled
+                          ? "opacity-50 cursor-not-allowed text-gray-400"
+                          : "text-gray-600 hover:bg-gray-100/50"
+                    }`}
+                  >
+                    <item.icon className="h-5 w-5" />
+                    {item.label}
+                  </button>
+                ))}
+
+                <div className="mt-6 pt-6 border-t border-gray-100">
+                  <Button variant="outline" className="w-full justify-start rounded-xl border-gray-200 text-gray-700 font-bold" asChild>
+                    <Link href="/add-bloodbank">
+                      <Plus className="mr-3 h-5 w-5" /> Add branch
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            </SheetContent>
+          </Sheet>
+        </div>
+
+        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 h-full">
+          {/* Desktop Sidebar */}
+          <div className="hidden lg:flex w-full lg:w-72 xl:w-80 flex-col gap-6 shrink-0">
+            {/* Blood Bank Info Card */}
+            <div className="bg-white rounded-[2rem] p-6 soft-shadow border border-gray-100 flex flex-col gap-4 group relative overflow-hidden">
+              <div className="inline-flex items-center gap-2 rounded-full bg-red-50 text-primary border border-red-100 px-4 py-2 w-fit">
+                <Building2 className="h-4 w-4" />
+                <span className="text-[10px] font-black uppercase tracking-widest">Blood Bank</span>
+              </div>
+
               {activeBank ? (
                 <>
-                  Active branch:{" "}
-                  <span className="font-semibold text-gray-900">{activeBank.organization}</span> ({activeBank.city},{" "}
-                  {activeBank.district})
+                  <div className="flex flex-col w-full mt-2">
+                    <h3 className="text-xl font-bold text-gray-900 leading-tight">{activeBank.organization}</h3>
+                    <span className="text-sm font-medium text-gray-500 mt-1">{activeBank.city}, {activeBank.district}</span>
+                    
+                    <div className="mt-4 flex flex-col sm:flex-row items-start gap-2">
+                      <span className="px-3 py-1 bg-emerald-50 text-emerald-700 text-[10px] font-black uppercase tracking-tighter rounded-full border border-emerald-100/50 flex items-center gap-1">
+                        <CheckCircle2 className="h-3 w-3" /> Approved
+                      </span>
+                      {accessibleBanks.length > 1 && (
+                        <span className="px-3 py-1 bg-gray-50 text-gray-600 text-[10px] font-black uppercase tracking-tighter rounded-full border border-gray-200">
+                          {accessibleBanks.length} Branches
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {activeBank.slug && (
+                    <a 
+                      href={bloodBankPublicPath(activeBank.slug)} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="mt-2 text-sm text-blue-600 font-bold hover:text-blue-700 flex items-center gap-1 w-fit transition-colors"
+                    >
+                      View Public Page <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+
+                  {accessibleBanks.length > 1 && (
+                    <div className="mt-4 pt-4 border-t border-gray-100 w-full">
+                      <label htmlFor="branch-select" className="text-xs font-bold text-gray-500 mb-2 block">Switch Branch</label>
+                      <select
+                        id="branch-select"
+                        className="w-full h-11 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm font-bold text-gray-800 focus:ring-2 focus:ring-primary focus:border-primary"
+                        value={selectedBankId}
+                        onChange={(e) => setSelectedBankId(e.target.value)}
+                      >
+                        {accessibleBanks.map((b: any) => (
+                          <option key={b.id} value={b.id}>
+                            {b.organization} — {b.city}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 </>
               ) : (
-                <>No branches available. Register a blood bank or ask your organization admin to invite you.</>
+                <div className="py-4 text-center">
+                  <p className="text-sm text-gray-500">No branch selected</p>
+                </div>
               )}
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <Button variant="default" className="rounded-xl gap-2" asChild>
-                <Link href="/add-bloodbank">
-                  <Plus className="h-4 w-4" />
-                  Add branch
-                </Link>
-              </Button>
-              <span className="text-xs text-gray-500 max-w-sm">
-                Opens registration for a new location (another city/address). After approval, link it under Settings → Organization.
-              </span>
             </div>
 
-            {accessibleBanks.length > 1 && activeBank ? (
-              <div className="mt-4">
-                <label htmlFor="branch-select" className="sr-only">
-                  Switch branch
-                </label>
-                <select
-                  id="branch-select"
-                  aria-label="Switch branch"
-                  className="h-11 rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-800 max-w-md"
-                  value={selectedBankId}
-                  onChange={(e) => setSelectedBankId(e.target.value)}
+            {/* Navigation Menu */}
+            <div className="bg-white rounded-[2rem] p-3 soft-shadow border border-gray-100 flex flex-col gap-1">
+              {navItems.map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => selectPanelTab(item.id)}
+                  disabled={item.disabled}
+                  className={`text-left px-5 py-3.5 rounded-2xl transition-all font-bold text-[14px] flex items-center justify-between group ${
+                    tab === item.id
+                      ? "bg-red-50 text-primary shadow-sm"
+                      : item.disabled
+                        ? "opacity-50 cursor-not-allowed text-gray-400"
+                        : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
+                  }`}
                 >
-                  {accessibleBanks.map((b: any) => (
-                    <option key={b.id} value={b.id}>
-                      {b.organization} — {b.city}, {b.district}
-                    </option>
-                  ))}
-                </select>
+                  <div className="flex items-center gap-4">
+                    <div className={`p-2 rounded-xl transition-colors ${tab === item.id ? "bg-white shadow-sm" : "bg-gray-50 group-hover:bg-white"}`}>
+                      <item.icon className="h-4 w-4" />
+                    </div>
+                    {item.label}
+                  </div>
+                  {tab === item.id && <ChevronRight size={16} className="animate-in fade-in slide-in-from-left-2" />}
+                </button>
+              ))}
+
+              <div className="mt-4 pt-4 border-t border-gray-50 px-2 flex flex-col gap-2">
+                <Button variant="ghost" className="w-full justify-start px-5 py-6 text-gray-700 hover:bg-gray-50 hover:text-gray-900 rounded-2xl font-bold" asChild>
+                  <Link href="/add-bloodbank">
+                    <Plus className="mr-3 h-5 w-5" /> Add branch
+                  </Link>
+                </Button>
               </div>
-            ) : null}
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button
-              variant={tab === "dashboard" ? "default" : "outline"}
-              onClick={() => setTab("dashboard")}
-              className="rounded-xl gap-2"
-            >
-              <LayoutDashboard className="h-4 w-4" />
-              Dashboard
-            </Button>
-            <Button
-              variant={tab === "inventory" ? "default" : "outline"}
-              onClick={() => setTab("inventory")}
-              className="rounded-xl gap-2"
-              disabled={!activeBank}
-            >
-              <Droplets className="h-4 w-4" />
-              Inventory
-            </Button>
-            <Button
-              variant={tab === "requests" ? "default" : "outline"}
-              onClick={() => setTab("requests")}
-              className="rounded-xl gap-2"
-            >
-              <ClipboardList className="h-4 w-4" />
-              Requests
-            </Button>
-            <Button
-              variant={tab === "donors" ? "default" : "outline"}
-              onClick={() => setTab("donors")}
-              className="rounded-xl gap-2"
-            >
-              <Users className="h-4 w-4" />
-              Donors
-            </Button>
-            <Button
-              variant={tab === "units" ? "default" : "outline"}
-              onClick={() => setTab("units")}
-              className="rounded-xl gap-2"
-              disabled={!activeBank}
-            >
-              <TestTubeIcon className="h-4 w-4" />
-              Units
-            </Button>
-            <Button
-              variant={tab === "camps" ? "default" : "outline"}
-              onClick={() => setTab("camps")}
-              className="rounded-xl gap-2"
-              disabled={!activeBank}
-            >
-              <CalendarHeart className="h-4 w-4" />
-              Camps
-            </Button>
-            <Button
-              variant={tab === "reports" ? "default" : "outline"}
-              onClick={() => setTab("reports")}
-              className="rounded-xl gap-2"
-              disabled={!activeBank}
-            >
-              <BarChart3 className="h-4 w-4" />
-              Reports
-            </Button>
-            <Button
-              variant={tab === "settings" ? "default" : "outline"}
-              onClick={() => setTab("settings")}
-              className="rounded-xl gap-2"
-            >
-              <Settings className="h-4 w-4" />
-              Settings
-            </Button>
-          </div>
-        </div>
+          {/* Main Content Area */}
+          <div className="flex-1 flex flex-col gap-4 sm:gap-6 min-w-0">
+            <div className="lg:hidden bg-white rounded-3xl border border-gray-100 soft-shadow p-4 sm:p-5 space-y-3">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Blood Bank Panel</p>
+                <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900 mt-1">{activeNavLabel}</h1>
+                {activeBank ? (
+                  <p className="text-sm text-gray-600 mt-1 truncate">
+                    {activeBank.organization} · {activeBank.city}
+                  </p>
+                ) : (
+                  <p className="text-sm text-gray-600 mt-1">No active branch</p>
+                )}
+              </div>
+              {accessibleBanks.length > 1 && activeBank ? (
+                <div>
+                  <label htmlFor="branch-select-mobile" className="text-xs font-bold text-gray-500 mb-2 block">
+                    Switch branch
+                  </label>
+                  <select
+                    id="branch-select-mobile"
+                    aria-label="Switch branch"
+                    className="w-full h-11 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm font-bold text-gray-800"
+                    value={selectedBankId}
+                    onChange={(e) => setSelectedBankId(e.target.value)}
+                  >
+                    {accessibleBanks.map((b: any) => (
+                      <option key={b.id} value={b.id}>
+                        {b.organization} — {b.city}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="flex-1 bg-white rounded-[2rem] sm:rounded-[2.5rem] soft-shadow border border-gray-100 p-4 sm:p-6 md:p-8 lg:p-10 min-h-[min(60vh,520px)] relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-red-50/30 rounded-full blur-3xl -z-0 pointer-events-none -mr-32 -mt-32" />
+              <div className="relative z-10 w-full min-w-0">
+                <div
+                  className={`hidden lg:flex items-center justify-between gap-4 border-b border-gray-100 ${
+                    tab === "units" ? "mb-4 pb-3" : "mb-8 pb-4"
+                  }`}
+                >
+                  <div>
+                    <h2 className="text-2xl font-bold text-gray-900 tracking-tight">{activeNavLabel}</h2>
+                    {activeBank && tab !== "units" ? (
+                      <p className="text-sm text-gray-500 mt-1">
+                        {activeBank.organization} — {activeBank.city}, {activeBank.district}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
 
         {tab === "dashboard" && (
           <div className="space-y-6">
@@ -1759,16 +1931,11 @@ export default function BloodBankPanelPage() {
               <p className="text-gray-600">Loading dashboard…</p>
             ) : (
               <>
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <p className="text-xs font-black uppercase tracking-wide text-gray-400">Active branch</p>
-                    <h2 className="text-2xl font-black text-gray-900 mt-1">{activeBank.organization}</h2>
-                    <p className="text-sm text-gray-600 mt-1">
-                      {activeBank.city}, {activeBank.district} · {accessibleBanks.length} branch
-                      {accessibleBanks.length === 1 ? "" : "es"} accessible
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-gray-600">
+                    Quick links for <span className="font-semibold text-gray-900">{activeBank.organization}</span>
+                  </p>
+                  <div className="flex flex-wrap gap-2 w-full sm:w-auto">
                     <Button className="rounded-xl gap-2" size="sm" onClick={() => setTab("units")}>
                       <TestTubeIcon className="h-4 w-4" />
                       Units
@@ -1803,7 +1970,7 @@ export default function BloodBankPanelPage() {
                   ))}
                 </div>
 
-                <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
+                <div className="w-full animate-in fade-in duration-500">
                   <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                     <div>
                       <h3 className="text-lg font-black text-gray-900">Stock by blood group</h3>
@@ -1878,48 +2045,61 @@ export default function BloodBankPanelPage() {
           ))}
 
         {tab === "requests" && (
-          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
+          <div className="w-full animate-in fade-in duration-500">
             {!activeBank ? (
               <p className="text-gray-600">Please register a blood bank first.</p>
             ) : requestsLoading ? (
               <p className="text-gray-600">Loading requests...</p>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="lg:col-span-2 flex flex-wrap items-end justify-between gap-3 mb-1">
-                  <div>
-                    <p className="text-xs font-black uppercase tracking-wide text-gray-400">Distance filter · open list only</p>
-                    <p className="text-sm text-gray-600 mt-1 max-w-xl">
-                      Claimed orders stay untouched. Open requests filter by nearest km using this branch latitude/longitude and each
-                      request map pin when present.
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="req-radius-km" className="text-[11px] font-black text-gray-600">
-                      Max distance from branch
-                    </label>
-                    <select
-                      id="req-radius-km"
-                      className="h-10 min-w-[200px] rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
-                      value={openRequestsRadiusKm}
-                      onChange={(e) => setOpenRequestsRadiusKm(e.target.value)}
-                    >
-                      {RADIUS_OPTIONS.map((o) => (
-                        <option key={o.value || "district"} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                {openRequestsGeoHint ? (
-                  <p
-                    className={`lg:col-span-2 text-sm mb-4 ${
-                      openRequestsGeoHint.includes("skipped") ? "text-amber-800" : "text-slate-600"
-                    }`}
+                <div className="lg:col-span-2 space-y-3 mb-1">
+                  <PanelMobileFilters
+                    label="Distance filter"
+                    expanded={requestsFiltersExpanded}
+                    onExpandedChange={setRequestsFiltersExpanded}
+                    active={!!openRequestsRadiusKm}
+                    className="mb-0"
                   >
-                    {openRequestsGeoHint}
-                  </p>
-                ) : null}
+                    <div className="flex flex-col gap-1 min-w-0 col-span-2 sm:col-span-4 lg:col-span-1">
+                      <label htmlFor="req-radius-km" className="text-[11px] font-black text-gray-600">
+                        Max distance from branch
+                      </label>
+                      <select
+                        id="req-radius-km"
+                        className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
+                        value={openRequestsRadiusKm}
+                        onChange={(e) => setOpenRequestsRadiusKm(e.target.value)}
+                      >
+                        {RADIUS_OPTIONS.map((o) => (
+                          <option key={o.value || "district"} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </PanelMobileFilters>
+
+                  <Accordion type="single" collapsible>
+                    <AccordionItem value="req-help" className="border border-gray-100 rounded-xl px-3 bg-gray-50/80">
+                      <AccordionTrigger className="py-2.5 text-xs font-bold text-gray-600 hover:no-underline [&>svg]:h-4 [&>svg]:w-4">
+                        How distance filter works
+                      </AccordionTrigger>
+                      <AccordionContent className="text-xs text-gray-600 pb-3">
+                        Claimed orders stay untouched. Open requests sort by nearest km from this branch when GPS is available.
+                      </AccordionContent>
+                    </AccordionItem>
+                  </Accordion>
+
+                  {openRequestsGeoHint ? (
+                    <p
+                      className={`text-sm ${
+                        openRequestsGeoHint.includes("skipped") ? "text-amber-800" : "text-slate-600"
+                      }`}
+                    >
+                      {openRequestsGeoHint}
+                    </p>
+                  ) : null}
+                </div>
 
                 <div className="rounded-2xl border border-gray-100 p-5">
                   <h3 className="text-lg font-black text-gray-900 mb-3">
@@ -1931,7 +2111,7 @@ export default function BloodBankPanelPage() {
                     <div className="flex flex-col gap-3">
                       {openRequests.map((r: any) => (
                         <div key={r.id} className="rounded-2xl border border-gray-100 p-4">
-                          <div className="flex items-start justify-between gap-3">
+                          <div className="flex flex-col sm:flex-row items-start justify-between gap-3">
                             <div>
                               <p className="font-bold text-gray-900">{r.patientName}</p>
                               <p className="text-sm text-gray-600">
@@ -1962,7 +2142,7 @@ export default function BloodBankPanelPage() {
                     <div className="flex flex-col gap-3">
                       {claimedRequests.map((r: any) => (
                         <div key={r.id} className="rounded-2xl border border-gray-100 p-4">
-                          <div className="flex items-start justify-between gap-3">
+                          <div className="flex flex-col sm:flex-row items-start justify-between gap-3">
                             <div>
                               <p className="font-bold text-gray-900">{r.patientName}</p>
                               <p className="text-sm text-gray-600">
@@ -1993,33 +2173,26 @@ export default function BloodBankPanelPage() {
         )}
 
         {tab === "donors" && (
-          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
+          <div className="w-full animate-in fade-in duration-500">
             {!activeBank ? (
               <p className="text-gray-600">Please register a blood bank first.</p>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-                  <div>
-                    <h3 className="text-lg font-black text-gray-900">
-                      {donorRadiusKm ? "Donors by distance from branch" : "Donors in your area"}
-                    </h3>
-                    <p className="text-sm text-gray-600">
-                      {donorRadiusKm ? (
-                        <>Sorted by shortest drive distance when donor coordinates exist (same district window).</>
-                      ) : (
-                        <>
-                          Showing all donors in <span className="font-semibold text-gray-800">{activeBank.district}</span>,{" "}
-                          <span className="font-semibold text-gray-800">{activeBank.state}</span> (district-wide; no exact city
-                          match required).
-                        </>
-                      )}
-                    </p>
-                  </div>
+                <h3 className="text-lg font-black text-gray-900 mb-3">
+                  {donorRadiusKm ? "Donors by distance" : "Donors in your area"}
+                </h3>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                <PanelMobileFilters
+                  expanded={donorsFiltersExpanded}
+                  onExpandedChange={setDonorsFiltersExpanded}
+                  active={!!(donorRadiusKm || donorBloodGroup || !onlyReadyToContactDonors)}
+                  className="mb-3"
+                >
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-[11px] font-black text-gray-600">Distance</label>
                     <select
                       aria-label="Max distance km from blood bank branch"
-                      className="h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800 max-w-[200px]"
+                      className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                       value={donorRadiusKm}
                       onChange={(e) => setDonorRadiusKm(e.target.value)}
                     >
@@ -2029,10 +2202,13 @@ export default function BloodBankPanelPage() {
                         </option>
                       ))}
                     </select>
+                  </div>
 
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-[11px] font-black text-gray-600">Blood group</label>
                     <select
                       aria-label="Filter donors by blood group"
-                      className="h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
+                      className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                       value={donorBloodGroup}
                       onChange={(e) => setDonorBloodGroup(e.target.value)}
                     >
@@ -2043,25 +2219,55 @@ export default function BloodBankPanelPage() {
                         </option>
                       ))}
                     </select>
+                  </div>
 
+                  <div className="flex flex-col gap-1 col-span-2 sm:col-span-1">
+                    <label className="text-[11px] font-black text-gray-600">Availability</label>
                     <Button
                       variant={onlyReadyToContactDonors ? "default" : "outline"}
-                      className="rounded-xl h-10"
+                      className="rounded-xl h-10 w-full"
                       onClick={() => setOnlyReadyToContactDonors((v) => !v)}
                     >
                       {onlyReadyToContactDonors ? "Ready to contact" : "Show all"}
                     </Button>
+                  </div>
 
+                  <div className="flex flex-col gap-1 col-span-2 sm:col-span-1">
+                    <label className="text-[11px] font-black text-gray-600">&nbsp;</label>
                     <Button
                       variant="outline"
-                      className="rounded-xl h-10"
+                      className="rounded-xl h-10 w-full"
                       onClick={() => fetchDonors(activeBank.id)}
                       disabled={donorsLoading}
                     >
                       Refresh
                     </Button>
                   </div>
-                </div>
+                </PanelMobileFilters>
+
+                <Accordion type="single" collapsible className="mb-3">
+                  <AccordionItem value="donor-rules" className="border border-gray-100 rounded-xl px-3 bg-gray-50/80">
+                    <AccordionTrigger className="py-2.5 text-xs font-bold text-gray-600 hover:no-underline [&>svg]:h-4 [&>svg]:w-4">
+                      Donor spacing rules
+                    </AccordionTrigger>
+                    <AccordionContent className="text-xs text-gray-600 pb-3 space-y-2">
+                      <p>
+                        {donorRadiusKm ? (
+                          <>Sorted by distance when donor coordinates exist.</>
+                        ) : (
+                          <>
+                            District-wide list for <span className="font-semibold">{activeBank.district}</span>,{" "}
+                            <span className="font-semibold">{activeBank.state}</span>.
+                          </>
+                        )}
+                      </p>
+                      <p>
+                        Whole-blood spacing: <span className="font-semibold">{donorRestDays} days</span> after last donation.
+                        “Ready to contact” needs spacing + availability flag.
+                      </p>
+                    </AccordionContent>
+                  </AccordionItem>
+                </Accordion>
 
                 {donorGeoHint ? (
                   <p
@@ -2074,12 +2280,6 @@ export default function BloodBankPanelPage() {
                     {donorGeoHint}
                   </p>
                 ) : null}
-
-                <p className="text-xs text-gray-500 mb-4">
-                  Whole-blood spacing rule: <span className="font-semibold text-gray-700">{donorRestDays} days</span> after last
-                  donation before interval clears (override with <code className="text-[11px]">DONOR_REST_DAYS</code> env on
-                  server). “Ready to contact” needs both this and the availability flag.
-                </p>
 
                 {donorsLoading ? (
                   <p className="text-gray-600">Loading donors...</p>
@@ -2104,7 +2304,7 @@ export default function BloodBankPanelPage() {
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     {donors.map((d: any) => (
                       <div key={d.id} className="rounded-2xl border border-gray-100 p-4">
-                        <div className="flex items-start justify-between gap-3">
+                        <div className="flex flex-col sm:flex-row items-start justify-between gap-3">
                           <div>
                             <p className="font-black text-gray-900 inline-flex flex-wrap items-center gap-x-1 gap-y-1">
                               <button
@@ -2170,104 +2370,32 @@ export default function BloodBankPanelPage() {
         )}
 
         {tab === "units" && (
-          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
+          <div className="w-full animate-in fade-in duration-500">
             {!activeBank ? (
               <p className="text-gray-600">Please register a blood bank first.</p>
             ) : (
               <>
-                <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
-                  <div>
-                    <h3 className="text-lg font-black text-gray-900">Blood Units (collection & testing)</h3>
-                    <p className="text-sm text-gray-600">
-                      Add branch units here — status flow{" "}
-                      <span className="font-semibold">
-                        Collected → Testing → Available → Issued
-                      </span>{" "}
-                      (Discard before Issued if needed).
-                      <span className="font-semibold text-gray-900"> Branch stock increments only when a unit reaches Available</span>
-                      — not immediately when collected. Linking a donor updates last donation fields as before.
-                      <span className="font-semibold"> Camp / field-drive bags:</span> use{" "}
-                      <span className="font-semibold">Drive workspace</span> on the Camps tab (opens this camp&apos;s pickup screen with
-                      the same lifecycle).
-                    </p>
-                    <p className="text-xs text-blue-900 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2 mt-2 max-w-3xl">
-                      <span className="font-bold">1 unit = 1 whole blood bag</span> (~350 ml typical). No ml split in software — need
-                      ~600 ml? Issue <span className="font-semibold">2 units</span> (two bags). Partial volume from one bag is handled
-                      in the lab, not here.
-                    </p>
-                  </div>
+                <div className="rounded-2xl border border-gray-100 p-3 sm:p-4 bg-gray-50/90 mb-3 space-y-4">
+                  <p className="text-sm font-black text-gray-900">Record new unit</p>
 
-                  <div className="rounded-2xl border border-gray-100 p-4 bg-gray-50 flex flex-wrap items-end gap-2">
-                    <div className="flex flex-col gap-1">
-                      <label className="text-[11px] font-black text-gray-600">Blood group</label>
-                      <select
-                        aria-label="Select unit blood group"
-                        className="h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
-                        value={unitBloodGroup}
-                        onChange={(e) => setUnitBloodGroup(e.target.value)}
-                      >
-                        {["A-", "A+", "AB-", "AB+", "B-", "B+", "O-", "O+"].map((bg) => (
-                          <option key={bg} value={bg}>
-                            {bg}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="flex flex-col gap-1">
-                      <label className="text-[11px] font-black text-gray-600">Barcode (optional)</label>
-                      <input
-                        aria-label="Barcode"
-                        className="h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
-                        value={unitBarcode}
-                        onChange={(e) => setUnitBarcode(e.target.value)}
-                        placeholder="e.g. BJ-000123"
-                      />
-                    </div>
-
-                    <div className="flex flex-col gap-1">
-                      <label className="text-[11px] font-black text-gray-600">Expiry (optional)</label>
-                      <input
-                        type="date"
-                        aria-label="Expiry date"
-                        className="h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
-                        value={unitExpiry}
-                        onChange={(e) => setUnitExpiry(e.target.value)}
-                      />
-                    </div>
-
-                    <Button className="rounded-xl h-10" onClick={createUnit}>
-                      Add unit
-                    </Button>
-                    {availableUnitsForIssue.length > 0 ? (
-                      <Button
+                  <PanelStepSection step={1} title="Donor" required>
+                    <p className="text-xs text-gray-600">
+                      Search 2+ characters (same district). Not listed?{" "}
+                      <button
                         type="button"
-                        variant="secondary"
-                        className="rounded-xl h-10"
-                        onClick={() => openIssueDialog()}
+                        className="font-bold text-primary hover:underline underline-offset-2"
+                        onClick={openWalkinDialog}
                       >
-                        Issue blood (receipt)
-                      </Button>
+                        Walk‑in donor
+                      </button>
+                    </p>
+                    {!unitDonorPick ? (
+                      <p className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
+                        Select or save a donor before bag details.
+                      </p>
                     ) : null}
-                  </div>
-                </div>
-
-                <div className="rounded-2xl border border-gray-100 p-4 bg-gray-50 space-y-3 mt-4">
-                  <p className="text-[11px] font-black text-gray-600 uppercase tracking-wide">Registry donor — search (optional)</p>
-                  <p className="text-xs text-gray-600">
-                    Type at least 2 characters. Same district as this branch. Search matches name, email, mobile, or linked account
-                    username. Not listed? Use{" "}
-                    <button
-                      type="button"
-                      className="font-bold text-primary hover:underline underline-offset-2"
-                      onClick={openWalkinDialog}
-                    >
-                      Walk‑in donor
-                    </button>{" "}
-                    to save a minimal profile (no app account), then Add unit — or leave both empty for anonymous donation.
-                  </p>
-                  <div className="flex flex-wrap gap-2 items-end">
-                    <div className="flex flex-col gap-1 flex-1 min-w-[220px]">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap gap-2 items-end">
+                    <div className="flex flex-col gap-1 flex-1 w-full sm:w-auto ">
                       <label htmlFor="unit-donor-search" className="text-[11px] font-black text-gray-600">
                         Find donor
                       </label>
@@ -2285,7 +2413,7 @@ export default function BloodBankPanelPage() {
                       <label className="text-[11px] font-black text-gray-600">Who to show</label>
                       <select
                         aria-label="Donor pool filter"
-                        className="h-10 min-w-[200px] rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
+                        className="h-10 w-full sm:w-auto rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                         value={unitDonorPool}
                         onChange={(e) => setUnitDonorPool(e.target.value as "all" | "ready" | "soon")}
                       >
@@ -2300,7 +2428,7 @@ export default function BloodBankPanelPage() {
                       <label className="text-[11px] font-black text-gray-600">Distance</label>
                       <select
                         aria-label="Max km from branch for donor search"
-                        className="h-10 min-w-[180px] rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
+                        className="h-10 w-full sm:w-auto rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                         value={unitDonorSearchKm}
                         onChange={(e) => setUnitDonorSearchKm(e.target.value)}
                       >
@@ -2364,7 +2492,7 @@ export default function BloodBankPanelPage() {
                     </ul>
                   ) : unitDonorQueryDebounced.length >= 2 && !unitDonorSearchLoading ? (
                     <p className="text-xs text-gray-500">
-                      No registry matches — try <span className="font-semibold">Walk‑in donor</span> or leave unselected.
+                      No registry matches — use <span className="font-semibold">Walk‑in donor</span> to add a profile.
                     </p>
                   ) : null}
 
@@ -2392,14 +2520,105 @@ export default function BloodBankPanelPage() {
                       </Button>
                     </div>
                   ) : null}
+                  </PanelStepSection>
+
+                  <PanelStepSection step={2} title="Bag details" disabled={!unitDonorPick}>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 lg:flex lg:flex-wrap lg:items-end">
+                      <div className="flex flex-col gap-1 min-w-0">
+                        <label className="text-[11px] font-black text-gray-600">Blood group</label>
+                        <select
+                          aria-label="Select unit blood group"
+                          className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
+                          value={unitBloodGroup}
+                          onChange={(e) => setUnitBloodGroup(e.target.value)}
+                          disabled={!unitDonorPick}
+                        >
+                          {["A-", "A+", "AB-", "AB+", "B-", "B+", "O-", "O+"].map((bg) => (
+                            <option key={bg} value={bg}>
+                              {bg}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="flex flex-col gap-1 min-w-0">
+                        <label className="text-[11px] font-black text-gray-600">Barcode (optional)</label>
+                        <input
+                          aria-label="Barcode"
+                          className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
+                          value={unitBarcode}
+                          onChange={(e) => setUnitBarcode(e.target.value)}
+                          placeholder="e.g. BJ-000123"
+                          disabled={!unitDonorPick}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1 min-w-0">
+                        <label className="text-[11px] font-black text-gray-600">Expiry (optional)</label>
+                        <input
+                          type="date"
+                          aria-label="Expiry date"
+                          className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
+                          value={unitExpiry}
+                          onChange={(e) => setUnitExpiry(e.target.value)}
+                          disabled={!unitDonorPick}
+                        />
+                      </div>
+                    </div>
+                  </PanelStepSection>
+
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 pt-1">
+                    <Button
+                      className="rounded-xl h-11 w-full sm:w-auto sm:min-w-[9rem] font-semibold order-1 sm:order-2"
+                      disabled={!unitDonorPick}
+                      onClick={createUnit}
+                    >
+                      Add unit
+                    </Button>
+                    {availableUnitsForIssue.length > 0 ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="rounded-xl h-11 w-full sm:w-auto sm:min-w-[11rem] font-semibold order-2 sm:order-1"
+                        onClick={() => openIssueDialog()}
+                      >
+                        Issue blood (receipt)
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
 
-                <div className="rounded-2xl border border-gray-100 p-4 bg-white flex flex-wrap items-end justify-end gap-2 mt-4">
-                  <div className="flex flex-col gap-1">
+                <Accordion type="single" collapsible className="mb-3">
+                  <AccordionItem value="units-guide" className="border border-gray-100 rounded-xl px-3 bg-gray-50/80">
+                    <AccordionTrigger className="py-2.5 text-xs font-bold text-gray-600 hover:no-underline [&>svg]:h-4 [&>svg]:w-4">
+                      How units, stock & camps work
+                    </AccordionTrigger>
+                    <AccordionContent className="text-xs text-gray-600 space-y-2 pb-3">
+                      <p>
+                        Status: <span className="font-semibold text-gray-800">Collected → Testing → Available → Issued</span> (discard
+                        before issued if needed). Branch stock increases only at <span className="font-semibold">Available</span>.
+                      </p>
+                      <p>
+                        <span className="font-semibold text-gray-800">1 unit = 1 bag</span> (~350 ml). Need ~600 ml? Issue 2 units.
+                        Camp bags: use <span className="font-semibold">Drive workspace</span> on the Camps tab.
+                      </p>
+                    </AccordionContent>
+                  </AccordionItem>
+                </Accordion>
+
+                <PanelMobileFilters
+                  expanded={unitFiltersExpanded}
+                  onExpandedChange={setUnitFiltersExpanded}
+                  active={
+                    !!(unitListStatus ||
+                      unitListBloodGroup ||
+                      unitListExpiryFilter !== "all" ||
+                      unitListCampId)
+                  }
+                >
+                  <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-[11px] font-black text-gray-600">Filter status</label>
                     <select
                       aria-label="Filter units by status"
-                      className="h-10 min-w-[170px] rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
+                      className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                       value={unitListStatus}
                       onChange={(e) => setUnitListStatus(e.target.value)}
                     >
@@ -2412,11 +2631,11 @@ export default function BloodBankPanelPage() {
                     </select>
                   </div>
 
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-[11px] font-black text-gray-600">Filter group</label>
                     <select
                       aria-label="Filter units by blood group"
-                      className="h-10 min-w-[150px] rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
+                      className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                       value={unitListBloodGroup}
                       onChange={(e) => setUnitListBloodGroup(e.target.value)}
                     >
@@ -2429,11 +2648,11 @@ export default function BloodBankPanelPage() {
                     </select>
                   </div>
 
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-[11px] font-black text-gray-600">Expiry</label>
                     <select
                       aria-label="Filter units by expiry"
-                      className="h-10 min-w-[160px] rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
+                      className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                       value={unitListExpiryFilter}
                       onChange={(e) => setUnitListExpiryFilter(e.target.value as any)}
                     >
@@ -2443,11 +2662,11 @@ export default function BloodBankPanelPage() {
                     </select>
                   </div>
 
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1 min-w-0 col-span-2 sm:col-span-1">
                     <label className="text-[11px] font-black text-gray-600">Camp drive</label>
                     <select
                       aria-label="Filter units by camp"
-                      className="h-10 min-w-[200px] max-w-[280px] rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
+                      className="h-10 w-full lg:max-w-[280px] rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                       value={unitListCampId}
                       onChange={(e) => setUnitListCampId(e.target.value)}
                     >
@@ -2469,7 +2688,7 @@ export default function BloodBankPanelPage() {
                     <Button
                       type="button"
                       variant="outline"
-                      className="rounded-xl h-10"
+                      className="rounded-xl h-10 w-full col-span-2 sm:col-span-4 lg:col-span-1 lg:w-auto"
                       onClick={() => {
                         setUnitListStatus("");
                         setUnitListBloodGroup("");
@@ -2480,7 +2699,7 @@ export default function BloodBankPanelPage() {
                       Clear filters
                     </Button>
                   )}
-                </div>
+                </PanelMobileFilters>
 
                 {unitsLoading ? (
                   <p className="text-gray-600">Loading units...</p>
@@ -2526,7 +2745,7 @@ export default function BloodBankPanelPage() {
                             aria-hidden
                           />
                         ) : null}
-                        <div className="flex items-start justify-between gap-3 relative z-[1]">
+                        <div className="flex flex-col sm:flex-row items-start justify-between gap-4 relative z-[1]">
                           <div className={isDiscarded ? "text-slate-600" : ""}>
                             <p className={["font-black", isDiscarded ? "text-slate-800" : "text-gray-900"].join(" ")}>
                               Unit{" "}
@@ -2641,7 +2860,7 @@ export default function BloodBankPanelPage() {
                             </p>
                           </div>
 
-                          <div className="flex flex-col gap-2 items-stretch min-w-[148px]">
+                          <div className="flex flex-col gap-2 items-stretch w-full sm:w-auto ">
                             {(isKnownBloodUnitStatus(u.status)
                               ? ALLOWED_NEXT_BLOOD_UNIT_STATUSES[u.status as BloodUnitLifecycleStatus]
                               : []
@@ -2678,7 +2897,7 @@ export default function BloodBankPanelPage() {
         )}
 
         {tab === "camps" && (
-          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
+          <div className="w-full animate-in fade-in duration-500">
             {!activeBank ? (
               <p className="text-gray-600">Please register a blood bank first.</p>
             ) : (
@@ -2891,22 +3110,22 @@ export default function BloodBankPanelPage() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap justify-end gap-2 border-t border-gray-200/70 pt-4">
+                    <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 border-t border-gray-200/70 pt-4">
                       <Button
                         type="button"
                         variant="outline"
-                        className="rounded-xl h-10 px-6 font-black"
+                        className="rounded-xl h-11 w-full sm:w-auto px-6 font-black"
                         onClick={() => setCampCreateFormOpen(false)}
                       >
                         Cancel
                       </Button>
                       <Button
                         type="button"
-                        className="rounded-xl h-10 w-full sm:w-auto sm:min-w-[10rem] px-6 font-black"
+                        className="rounded-xl h-11 w-full sm:w-auto sm:min-w-[10rem] px-6 font-black"
                         onClick={createCamp}
                         disabled={!campTitle || !campStartAt}
                       >
-                        Create
+                        Create camp
                       </Button>
                     </div>
                   </div>
@@ -2928,7 +3147,7 @@ export default function BloodBankPanelPage() {
                             : "border-l-[6px] border-l-red-500"
                         }`}
                       >
-                        <div className="flex items-start justify-between gap-3">
+                        <div className="flex flex-col sm:flex-row items-start justify-between gap-3">
                           <div>
                             <p className="text-[10px] font-black uppercase text-gray-400 tracking-wide mb-1">
                               Banner:{" "}
@@ -3022,7 +3241,7 @@ export default function BloodBankPanelPage() {
         )}
 
         {tab === "reports" && (
-          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
+          <div className="w-full animate-in fade-in duration-500">
             {!activeBank ? (
               <p className="text-gray-600">Please register a blood bank first.</p>
             ) : reportLoading ? (
@@ -3061,7 +3280,7 @@ export default function BloodBankPanelPage() {
         )}
 
         {tab === "settings" && (
-          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 space-y-10">
+          <div className="w-full space-y-10 animate-in fade-in duration-500">
             {settingsBusy && <p className="text-gray-600">Loading...</p>}
             <section className="space-y-4">
               <h3 className="text-lg font-black text-gray-900">Public page URL</h3>
@@ -3073,8 +3292,8 @@ export default function BloodBankPanelPage() {
                     Share a readable link for <span className="font-bold">{activeBank.organization}</span>. Example:{" "}
                     <span className="font-mono text-xs">/blood-bank/red-cross-ahmedabad</span>
                   </p>
-                  <div className="flex flex-wrap gap-2 items-end">
-                    <div className="flex flex-col gap-1 min-w-[260px] flex-1">
+                  <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
+                    <div className="flex flex-col gap-1 w-full sm:flex-1 min-w-0">
                       <label htmlFor="branch-slug" className="text-[11px] font-black text-gray-600">
                         Friendly name
                       </label>
@@ -3089,7 +3308,7 @@ export default function BloodBankPanelPage() {
                         />
                       </div>
                     </div>
-                    <Button className="rounded-xl" onClick={savePublicSlug} disabled={settingsSlugSaving}>
+                    <Button className="rounded-xl h-11 w-full sm:w-auto shrink-0" onClick={savePublicSlug} disabled={settingsSlugSaving}>
                       {settingsSlugSaving ? "Saving…" : "Save URL"}
                     </Button>
                   </div>
@@ -3117,8 +3336,8 @@ export default function BloodBankPanelPage() {
                     Default language and print layout for blood issue receipts. You can override both when printing each
                     receipt.
                   </p>
-                  <div className="flex flex-wrap gap-3 items-end">
-                    <div className="flex flex-col gap-1">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 sm:items-end">
+                    <div className="flex flex-col gap-1 w-full sm:w-auto min-w-0">
                       <label htmlFor="settings-receipt-lang" className="text-[11px] font-black text-gray-600">
                         Receipt language
                       </label>
@@ -3128,7 +3347,7 @@ export default function BloodBankPanelPage() {
                         onChange={setSettingsReceiptLang}
                       />
                     </div>
-                    <div className="flex flex-col gap-1">
+                    <div className="flex flex-col gap-1 w-full sm:w-auto min-w-0">
                       <label htmlFor="settings-receipt-layout" className="text-[11px] font-black text-gray-600">
                         Print layout
                       </label>
@@ -3139,7 +3358,7 @@ export default function BloodBankPanelPage() {
                       />
                     </div>
                     <Button
-                      className="rounded-xl h-10"
+                      className="rounded-xl h-11 w-full sm:w-auto shrink-0"
                       onClick={saveReceiptSettings}
                       disabled={settingsReceiptLangSaving}
                     >
@@ -3157,15 +3376,15 @@ export default function BloodBankPanelPage() {
                 linked to that org. <span className="font-semibold text-gray-800">Both branches must use the same organization</span> to
                 show as &quot;Other branches&quot; on each public page.
               </p>
-              <div className="flex flex-wrap gap-2 items-end">
+              <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
                 <input
                   aria-label="New organization name"
-                  className="h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold text-gray-800 min-w-[200px]"
+                  className="h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold text-gray-800 w-full sm:flex-1 min-w-0"
                   value={newOrgName}
                   onChange={(e) => setNewOrgName(e.target.value)}
                   placeholder="e.g. City Health Blood Network"
                 />
-                <Button className="rounded-xl" onClick={createOrganization}>
+                <Button className="rounded-xl h-11 w-full sm:w-auto shrink-0" onClick={createOrganization}>
                   Create organization
                 </Button>
               </div>
@@ -3212,7 +3431,7 @@ export default function BloodBankPanelPage() {
                     <input
                       aria-label="Staff email"
                       type="email"
-                      className="h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold min-w-[200px]"
+                      className="h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold w-full sm:w-auto "
                       value={staffEmail}
                       onChange={(e) => setStaffEmail(e.target.value)}
                       placeholder="staff@example.com"
@@ -3274,7 +3493,7 @@ export default function BloodBankPanelPage() {
                     <select
                       id="link-org-select"
                       aria-label="Link branch to organization"
-                      className="h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold min-w-[220px]"
+                      className="h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold w-full sm:w-auto "
                       value={activeBank.organizationId || ""}
                       onChange={(e) => linkBranchToOrg(e.target.value === "" ? null : e.target.value)}
                     >
@@ -3298,7 +3517,10 @@ export default function BloodBankPanelPage() {
             </section>
           </div>
         )}
-      </div>
+              </div>
+            </div>
+          </div>
+        </div>
 
       <Dialog
         open={issueDialogOpen}
@@ -3928,60 +4150,12 @@ export default function BloodBankPanelPage() {
           </DialogHeader>
 
           <div className="space-y-5 mt-5">
-            <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4 space-y-3">
-              <p className="text-[11px] font-black uppercase text-gray-600">Bag from this drive</p>
-              <div className="flex flex-wrap gap-2 items-end">
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="campdesk-bg" className="text-[11px] font-black text-gray-600">
-                    Group
-                  </label>
-                  <select
-                    id="campdesk-bg"
-                    aria-label="Drive unit blood group"
-                    className="h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
-                    value={campDeskBloodGroup}
-                    onChange={(e) => setCampDeskBloodGroup(e.target.value)}
-                  >
-                    {["A-", "A+", "AB-", "AB+", "B-", "B+", "O-", "O+"].map((bg) => (
-                      <option key={bg} value={bg}>
-                        {bg}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="campdesk-barcode" className="text-[11px] font-black text-gray-600">
-                    Barcode
-                  </label>
-                  <input
-                    id="campdesk-barcode"
-                    className="h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800 min-w-[140px]"
-                    value={campDeskBarcode}
-                    onChange={(e) => setCampDeskBarcode(e.target.value)}
-                    placeholder="optional"
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="campdesk-expiry" className="text-[11px] font-black text-gray-600">
-                    Expiry
-                  </label>
-                  <input
-                    id="campdesk-expiry"
-                    type="date"
-                    className="h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
-                    value={campDeskExpiry}
-                    onChange={(e) => setCampDeskExpiry(e.target.value)}
-                  />
-                </div>
-                <Button type="button" className="rounded-xl h-10" onClick={() => addCampDeskUnit()}>
-                  Add collected bag
-                </Button>
-              </div>
+            <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4 space-y-4">
+              <p className="text-sm font-black text-gray-900">Collect bag at drive</p>
 
-              <div className="rounded-xl border border-gray-200 bg-white p-3 space-y-2">
-                <p className="text-[11px] font-black text-gray-600">Registry donor (optional)</p>
+              <PanelStepSection step={1} title="Donor" required className="bg-white">
                 <div className="flex flex-wrap gap-2 items-end">
-                  <div className="flex flex-col gap-1 flex-1 min-w-[200px]">
+                  <div className="flex flex-col gap-1 flex-1 w-full sm:w-auto ">
                     <label htmlFor="campdesk-donor-q" className="text-[10px] font-black text-gray-500">
                       Search
                     </label>
@@ -3998,7 +4172,7 @@ export default function BloodBankPanelPage() {
                     <label className="text-[10px] font-black text-gray-500">Pool</label>
                     <select
                       aria-label="Camp drive donor pool filter"
-                      className="h-10 min-w-[170px] rounded-xl border border-gray-200 px-3 text-xs font-black text-gray-800"
+                      className="h-10 w-full sm:w-auto rounded-xl border border-gray-200 px-3 text-xs font-black text-gray-800"
                       value={campDeskPool}
                       onChange={(e) => setCampDeskPool(e.target.value as "all" | "ready" | "soon")}
                     >
@@ -4013,7 +4187,7 @@ export default function BloodBankPanelPage() {
                     <label className="text-[10px] font-black text-gray-500">Radius</label>
                     <select
                       aria-label="Camp drive donor search radius"
-                      className="h-10 min-w-[150px] rounded-xl border border-gray-200 px-3 text-xs font-black text-gray-800"
+                      className="h-10 w-full sm:w-auto rounded-xl border border-gray-200 px-3 text-xs font-black text-gray-800"
                       value={campDeskKm}
                       onChange={(e) => setCampDeskKm(e.target.value)}
                     >
@@ -4074,7 +4248,65 @@ export default function BloodBankPanelPage() {
                     </Button>
                   </div>
                 ) : null}
-              </div>
+              </PanelStepSection>
+
+              <PanelStepSection step={2} title="Bag details" disabled={!campDeskDonorPick} className="bg-white">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-end">
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="campdesk-bg" className="text-[11px] font-black text-gray-600">
+                      Group
+                    </label>
+                    <select
+                      id="campdesk-bg"
+                      aria-label="Drive unit blood group"
+                      className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
+                      value={campDeskBloodGroup}
+                      onChange={(e) => setCampDeskBloodGroup(e.target.value)}
+                      disabled={!campDeskDonorPick}
+                    >
+                      {["A-", "A+", "AB-", "AB+", "B-", "B+", "O-", "O+"].map((bg) => (
+                        <option key={bg} value={bg}>
+                          {bg}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="campdesk-barcode" className="text-[11px] font-black text-gray-600">
+                      Barcode
+                    </label>
+                    <input
+                      id="campdesk-barcode"
+                      className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
+                      value={campDeskBarcode}
+                      onChange={(e) => setCampDeskBarcode(e.target.value)}
+                      placeholder="optional"
+                      disabled={!campDeskDonorPick}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="campdesk-expiry" className="text-[11px] font-black text-gray-600">
+                      Expiry
+                    </label>
+                    <input
+                      id="campdesk-expiry"
+                      type="date"
+                      className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
+                      value={campDeskExpiry}
+                      onChange={(e) => setCampDeskExpiry(e.target.value)}
+                      disabled={!campDeskDonorPick}
+                    />
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  className="rounded-xl h-11 w-full sm:w-auto font-semibold"
+                  disabled={!campDeskDonorPick}
+                  onClick={() => addCampDeskUnit()}
+                >
+                  Add collected bag
+                </Button>
+              </PanelStepSection>
             </div>
 
             <div>
@@ -4136,7 +4368,7 @@ export default function BloodBankPanelPage() {
                             {u.collectedAt ? new Date(u.collectedAt).toLocaleString() : "—"}
                           </p>
                         </div>
-                        <div className="flex flex-col gap-1.5 shrink-0 min-w-[148px]">
+                        <div className="flex flex-col gap-1.5 shrink-0 w-full sm:w-auto ">
                           {(isKnownBloodUnitStatus(u.status)
                             ? ALLOWED_NEXT_BLOOD_UNIT_STATUSES[u.status as BloodUnitLifecycleStatus]
                             : []
@@ -4387,6 +4619,7 @@ export default function BloodBankPanelPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      </div>
     </div>
   );
 }
