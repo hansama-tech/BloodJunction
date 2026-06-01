@@ -31,6 +31,49 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     if (!access.ok) return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
 
     const body = await req.json();
+
+    if (body?.linkDonorOnly === true) {
+      const fromStatus = String(existing.status ?? "");
+      if (fromStatus === "ISSUED" || fromStatus === "DISCARDED") {
+        return NextResponse.json(
+          { success: false, message: "Cannot change donor on issued or discarded units." },
+          { status: 400 }
+        );
+      }
+      const donorId = typeof body?.donorId === "string" ? body.donorId.trim() : "";
+      if (!donorId) {
+        return NextResponse.json({ success: false, message: "Donor is required." }, { status: 400 });
+      }
+      const donor = await db.bloodDonors.findFirst({
+        where: { id: donorId as any },
+        select: { id: true, fullName: true, state: true },
+      });
+      if (!donor) {
+        return NextResponse.json({ success: false, message: "Donor not found." }, { status: 400 });
+      }
+      const bank = await db.bloodBank.findFirst({
+        where: { id: existing.bloodBankId as any },
+        select: { state: true },
+      });
+      const bankState = (bank?.state || "").trim().toLowerCase();
+      const donorState = (donor.state || "").trim().toLowerCase();
+      if (bankState && donorState && bankState !== donorState) {
+        return NextResponse.json(
+          { success: false, message: "Donor must be in the same state as this blood bank branch." },
+          { status: 400 }
+        );
+      }
+      const donorName =
+        typeof body?.donorName === "string" && body.donorName.trim()
+          ? body.donorName.trim()
+          : donor.fullName;
+      const linked = await db.bloodUnit.update({
+        where: { id },
+        data: { donorId: donor.id as any, donorName },
+      });
+      return NextResponse.json({ success: true, data: linked });
+    }
+
     const nextStatus = (body?.status ?? existing.status) as string;
     const nextTestStatus = (body?.testStatus ?? existing.testStatus) as string;
     const fromStatus = String(existing.status ?? "");
