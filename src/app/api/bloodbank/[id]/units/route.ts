@@ -85,6 +85,43 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       return NextResponse.json({ success: false, message: "Invalid bloodGroup" }, { status: 400 });
     }
 
+    const donorId = typeof body?.donorId === "string" ? body.donorId.trim() : "";
+    if (!donorId) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Donor is required. Search the registry or save a walk-in profile, then add the unit.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const donor = await db.bloodDonors.findFirst({
+      where: { id: donorId as any },
+      select: { id: true, fullName: true, state: true },
+    });
+    if (!donor) {
+      return NextResponse.json({ success: false, message: "Donor not found." }, { status: 400 });
+    }
+
+    const bankGeo = await db.bloodBank.findFirst({
+      where: { id: id as any },
+      select: { state: true },
+    });
+    const bankState = (bankGeo?.state || "").trim().toLowerCase();
+    const donorState = (donor.state || "").trim().toLowerCase();
+    if (bankState && donorState && bankState !== donorState) {
+      return NextResponse.json(
+        { success: false, message: "Donor must be in the same state as this blood bank branch." },
+        { status: 400 }
+      );
+    }
+
+    const donorName =
+      typeof body?.donorName === "string" && body.donorName.trim()
+        ? body.donorName.trim()
+        : donor.fullName;
+
     const barcodeRaw = typeof body?.barcode === "string" ? body.barcode.trim() : null;
     const barcode = barcodeRaw ? barcodeRaw : null;
     if (barcode) {
@@ -114,8 +151,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const created = await db.bloodUnit.create({
       data: {
         bloodBankId: id as any,
-        donorId: body?.donorId ?? null,
-        donorName: body?.donorName ?? null,
+        donorId: donor.id as any,
+        donorName,
         bloodGroup,
         barcode,
         qrPayload: body?.qrPayload ?? null,
