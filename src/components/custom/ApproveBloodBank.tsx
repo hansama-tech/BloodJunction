@@ -148,6 +148,19 @@ const ApproveBloodBank = () => {
                                       <span>{e.serviceTime}</span>
                                     </h2>
                                   )}
+                                  
+                                  {e.licenseDocUrl && (
+                                    <div className="mt-4 p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                                      <h3 className="text-md font-bold mb-2">Registration License Document</h3>
+                                      <Link
+                                        href={e.licenseDocUrl}
+                                        target="_blank"
+                                        className="inline-block bg-primary text-white px-4 py-2 rounded-md hover:bg-red-700 font-semibold"
+                                      >
+                                        View License Document
+                                      </Link>
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                               <div className="py-5 flex justify-evenly">
@@ -261,6 +274,19 @@ const ApproveBloodBank = () => {
                                       ⌛️Service Time:{" "}
                                       <span>{e.serviceTime}</span>
                                     </h2>
+                                  )}
+                                  
+                                  {e.licenseDocUrl && (
+                                    <div className="mt-4 p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                                      <h3 className="text-md font-bold mb-2">Registration License Document</h3>
+                                      <Link
+                                        href={e.licenseDocUrl}
+                                        target="_blank"
+                                        className="inline-block bg-primary text-white px-4 py-2 rounded-md hover:bg-red-700 font-semibold"
+                                      >
+                                        View License Document
+                                      </Link>
+                                    </div>
                                   )}
                                 </div>
                               </div>

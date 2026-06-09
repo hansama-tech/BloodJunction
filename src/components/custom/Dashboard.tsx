@@ -1,6 +1,7 @@
 import React from "react";
 import { Users, Building2, HeartPulse, Activity, CalendarHeart, BookOpen, Newspaper, ShieldCheck } from "lucide-react";
 import { useStats } from "@/lib/useStats";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 
 const Dashboard = () => {
   const { data: count } = useStats();
@@ -97,6 +98,37 @@ const Dashboard = () => {
             <div className="px-3 py-1 bg-yellow-50 rounded-lg font-bold text-yellow-600 border border-yellow-100" title="Pending">{count?.totalPendingNews || 0}</div>
             <div className="px-3 py-1 bg-red-50 rounded-lg font-bold text-red-600 border border-red-100" title="Rejected">{count?.totalRejectedNews || 0}</div>
           </div>
+        </div>
+      </div>
+
+      {/* Analytics Chart */}
+      <div className="bg-white p-6 rounded-[2rem] soft-shadow border border-gray-100">
+        <h3 className="text-lg font-black text-gray-900 mb-6">Platform Activity Analysis</h3>
+        <div className="h-[300px] w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={[
+              { name: 'Donors', value: count?.totalBloodDonors || 0, color: '#ef4444' },
+              { name: 'Requests', value: count?.totalBloodRequest || 0, color: '#f43f5e' },
+              { name: 'Banks', value: count?.totalApproveBloodBank || 0, color: '#3b82f6' },
+              { name: 'Events', value: count?.totalApproveEvent || 0, color: '#10b981' },
+            ]}>
+              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#9ca3af', fontSize: 12, fontWeight: 700}} />
+              <YAxis axisLine={false} tickLine={false} tick={{fill: '#9ca3af', fontSize: 12, fontWeight: 700}} />
+              <Tooltip cursor={{fill: '#f3f4f6'}} contentStyle={{borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}} />
+              <Bar dataKey="value" radius={[6, 6, 0, 0]}>
+                {
+                  [
+                    { name: 'Donors', value: count?.totalBloodDonors || 0, color: '#ef4444' },
+                    { name: 'Requests', value: count?.totalBloodRequest || 0, color: '#f43f5e' },
+                    { name: 'Banks', value: count?.totalApproveBloodBank || 0, color: '#3b82f6' },
+                    { name: 'Events', value: count?.totalApproveEvent || 0, color: '#10b981' },
+                  ].map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.color} />
+                  ))
+                }
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
         </div>
       </div>
     </div>

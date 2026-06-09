@@ -37,6 +37,7 @@ const AddBloodBank = () => {
   const [website, setWebsite] = useState("");
   const [serviceTime, setServiceTime] = useState("");
   const [image, setImage] = useState("");
+  const [licenseDocUrl, setLicenseDocUrl] = useState("");
   const [tokanId, setTokanId] = useState<any>("");
 
   const router = useRouter();
@@ -78,7 +79,7 @@ const AddBloodBank = () => {
         return;
       }
 
-      await axios.post(
+      const res = await axios.post(
         "/api/bloodbank",
         {
           organization,
@@ -97,11 +98,18 @@ const AddBloodBank = () => {
           website,
           serviceTime,
           image,
+          licenseDocUrl,
         },
         { headers }
       );
+      const isAutoApproved = res.data?.data?.status === "APPROVED";
       toast({
-        title: "BloodBank Submit Successfully ✅",
+        title: isAutoApproved
+          ? "Branch Added & Auto-Approved! ✅"
+          : "BloodBank Submitted Successfully ✅",
+        description: isAutoApproved
+          ? "Your new branch is live immediately since you already have a verified blood bank."
+          : "Your registration is under review. Admin will verify and approve it shortly.",
         variant: "default",
       });
       window.location.reload();
@@ -344,6 +352,17 @@ const AddBloodBank = () => {
                     buttonLabel="Upload facility image"
                     heightClass="min-h-[120px]"
                   />
+                  <div className="col-span-1 md:col-span-2 mt-4 pt-4 border-t border-gray-100">
+                    <ContentImageUploadField
+                      id="licenseDoc"
+                      label="License / Certification Document (Required)"
+                      hint="Upload a photo or screenshot of your official blood bank license or registration certificate. This is required for admin approval."
+                      imageUrl={licenseDocUrl}
+                      onImageUrlChange={setLicenseDocUrl}
+                      buttonLabel="Upload License Document"
+                      heightClass="min-h-[150px]"
+                    />
+                  </div>
                 </div>
 
               </div>

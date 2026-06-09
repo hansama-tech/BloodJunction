@@ -142,6 +142,7 @@ model BloodBank {
   website      String?
   serviceTime  String?
   image        String?
+  licenseDocUrl String?
   fullAddress  String?
   latitude     Float?
   longitude    Float?
@@ -385,6 +386,14 @@ model Notification {
   message   String
   isRead    Boolean  @default(false)
   link      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model SystemSetting {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  key       String   @unique
+  value     String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }

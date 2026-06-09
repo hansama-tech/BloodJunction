@@ -11,17 +11,69 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   variable: '--font-sans',
 });
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.bloodjunction.com";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
-    default: "Blood Junction | Save Lives",
-    template: "Blood Junction | %s",
+    default: "Blood Junction — Find Blood Donors & Banks Near You",
+    template: "%s | Blood Junction",
   },
-  description: "A premium blood donation platform. Donate, find, and request blood across multiple blood banks.",
+  description:
+    "Blood Junction is India's trusted blood donation platform. Find blood donors, locate nearby blood banks, request emergency blood, and register as a donor — all in one place.",
+  keywords: [
+    "blood donation",
+    "blood bank",
+    "find blood donor",
+    "blood request",
+    "emergency blood",
+    "donate blood india",
+    "blood junction",
+    "blood bank near me",
+    "A+ blood donor",
+    "O- blood donor",
+  ],
+  authors: [{ name: "Blood Junction" }],
+  creator: "Blood Junction",
+  publisher: "Blood Junction",
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true },
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    url: siteUrl,
+    siteName: "Blood Junction",
+    title: "Blood Junction — Find Blood Donors & Banks Near You",
+    description:
+      "India's trusted blood donation platform. Find donors, locate blood banks, and request emergency blood — all in one place.",
+    images: [
+      {
+        url: "/og-banner.png",
+        width: 1200,
+        height: 630,
+        alt: "Blood Junction — Connecting Donors, Saving Lives",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Blood Junction — Find Blood Donors & Banks Near You",
+    description:
+      "India's trusted blood donation platform. Find donors, locate blood banks, and request emergency blood.",
+    images: ["/og-banner.png"],
+    creator: "@bloodjunction",
+  },
   icons: {
     icon: "/favicon.png",
     apple: "/icon.png",
   },
   manifest: "/manifest.json",
+};
+
+export const viewport = {
   themeColor: "#ef4444",
 };
 

@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import Script from "next/script";
 import {
   Dialog,
   DialogContent,
@@ -21,8 +22,36 @@ export default function Home() {
   const { t } = useLanguage();
   const { data: count } = useStats();
 
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "name": "Blood Junction",
+        "url": "https://www.bloodjunction.com",
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": "https://www.bloodjunction.com/find-blood?bloodGroup={search_term_string}",
+          "query-input": "required name=search_term_string"
+        }
+      },
+      {
+        "@type": "Organization",
+        "name": "Blood Junction",
+        "url": "https://www.bloodjunction.com",
+        "logo": "https://www.bloodjunction.com/icon.png",
+        "description": "India's trusted blood donation platform. Find donors, locate blood banks, and request emergency blood."
+      }
+    ]
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col relative overflow-hidden">
+      <Script
+        id="schema-jsonld"
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       {/* Dynamic Background */}
       <div className="absolute inset-0 bg-grid-pattern z-0 pointer-events-none opacity-50"></div>
       <div className="absolute top-0 right-0 -mr-40 -mt-40 w-96 h-96 rounded-full bg-red-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob"></div>

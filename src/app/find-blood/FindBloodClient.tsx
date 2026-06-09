@@ -11,10 +11,15 @@ import { Button } from "@/components/ui/button";
 import BloodDoner from "@/components/custom/BloodDoner";
 import axios from "axios";
 import LocationSelector from "@/components/custom/LocationSelector";
-import { Droplets, Search } from "lucide-react";
+import { Droplets, Search, Map as MapIcon, List as ListIcon } from "lucide-react";
+import dynamic from "next/dynamic";
+
+const MapComponent = dynamic(() => import("@/components/custom/MapComponent"), { ssr: false });
 
 const FindBlood = () => {
   const bloodcat = ["A-", "A+", "AB-", "AB+", "B-", "B+", "O-", "O+"];
+  
+  const [viewMode, setViewMode] = useState<"LIST" | "MAP">("LIST");
 
   const [selectedStateName, setSelectedStateName] = useState("");
   const [selectedDistrictName, setSelectedDistrictName] = useState("");
@@ -134,9 +139,45 @@ const FindBlood = () => {
           </div>
         </div>
 
+        {/* View Toggle */}
+        <div className="flex justify-end mb-4">
+          <div className="bg-white p-1 rounded-lg shadow-sm border border-gray-100 flex items-center">
+            <button
+              onClick={() => setViewMode("LIST")}
+              className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-bold transition-all ${viewMode === "LIST" ? "bg-red-50 text-red-600" : "text-gray-500 hover:text-gray-900"}`}
+            >
+              <ListIcon size={16} /> List
+            </button>
+            <button
+              onClick={() => setViewMode("MAP")}
+              className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-bold transition-all ${viewMode === "MAP" ? "bg-red-50 text-red-600" : "text-gray-500 hover:text-gray-900"}`}
+            >
+              <MapIcon size={16} /> Map
+            </button>
+          </div>
+        </div>
+
         {/* Results Data */}
         <div className="w-full min-h-[400px]">
-          <BloodDoner filterData={donarData} bloodGroup={bloodGroup} />
+          {viewMode === "LIST" ? (
+            <BloodDoner filterData={donarData} bloodGroup={bloodGroup} />
+          ) : (
+            <div className="h-[600px]">
+              <MapComponent
+                items={(donarData || []).filter((d: any) => d.latitude && d.longitude).map((d: any) => ({
+                  id: d.id,
+                  type: "DONOR",
+                  name: d.fullName,
+                  bloodGroup: d.bloodGroup,
+                  latitude: d.latitude,
+                  longitude: d.longitude,
+                  address: `${d.city}, ${d.district}`,
+                }))}
+                center={searchLat && searchLng ? [searchLat, searchLng] : [22.2587, 71.1924]}
+                zoom={searchLat && searchLng ? 11 : 7}
+              />
+            </div>
+          )}
         </div>
 
       </main>
