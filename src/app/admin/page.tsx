@@ -3,6 +3,7 @@ import ApproveBlog from "@/components/custom/ApproveBlog";
 import ApproveBloodBank from "@/components/custom/ApproveBloodBank";
 import ApproveEvent from "@/components/custom/ApproveEvent";
 import ApproveNews from "@/components/custom/ApproveNews";
+import AdminSettings from "@/components/custom/AdminSettings";
 import Dashboard from "@/components/custom/Dashboard";
 import ManageBloodDonar from "@/components/custom/ManageBloodDonar";
 import ManageBloodRequest from "@/components/custom/ManageBloodRequest";
@@ -50,6 +51,7 @@ const AdminPage = () => {
       component: <ManageBloodRequest />,
     },
     { title: "Support Messages", component: <ManageContact /> },
+    { title: "Global Settings", component: <AdminSettings /> },
   ];
 
   return (

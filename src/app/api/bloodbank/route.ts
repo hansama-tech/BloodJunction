@@ -52,6 +52,15 @@ export async function POST(req: Request) {
       }
     }
 
+    // If the owner already has at least one APPROVED blood bank,
+    // auto-approve this new branch — no need to re-verify the same trusted owner.
+    const existingApproved = await db.bloodBank.findFirst({
+      where: { userId: user.id, status: "APPROVED" },
+      select: { id: true },
+    });
+    const autoApprove = existingApproved !== null;
+    const initialStatus = autoApprove ? "APPROVED" : "PENDING";
+
     const bloodBankData = await db.bloodBank.create({
       data: {
         organization,
@@ -67,15 +76,19 @@ export async function POST(req: Request) {
         website: data.website ? String(data.website).trim() : null,
         serviceTime: data.serviceTime ? String(data.serviceTime).trim() : null,
         image: data.image ? String(data.image).trim() : null,
+        licenseDocUrl: data.licenseDocUrl ? String(data.licenseDocUrl).trim() : null,
         fullAddress: data.fullAddress ? String(data.fullAddress).trim() : null,
         latitude: typeof data.latitude === "number" ? data.latitude : null,
         longitude: typeof data.longitude === "number" ? data.longitude : null,
         userId: user.id,
-        status: "PENDING",
+        status: initialStatus,
       },
     });
 
-    notifyBloodBankSubmitted(bloodBankData, user.id).catch(console.error);
+    // Only notify admin for new (pending) registrations, not auto-approved branches
+    if (!autoApprove) {
+      notifyBloodBankSubmitted(bloodBankData, user.id).catch(console.error);
+    }
 
     return NextResponse.json({ success: true, data: bloodBankData });
   } catch (err) {

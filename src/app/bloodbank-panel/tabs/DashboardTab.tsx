@@ -5,6 +5,7 @@ import axios from "axios";
 import Cookies from "js-cookie";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 
 import { toast } from "@/components/ui/use-toast";
 import { bearerAuthHeaders, getJwtFromCookie, hasClientAuthSession } from "@/lib/client-auth";
@@ -102,6 +103,22 @@ export function DashboardTab() {
                   <p className="text-gray-600">Loading dashboard…</p>
                 ) : (
                   <>
+                    {activeBank.status === "PENDING" && (
+                      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 flex gap-4 items-start shadow-sm">
+                        <div className="text-2xl mt-0.5">⏳</div>
+                        <div className="flex-1">
+                          <p className="font-bold text-amber-900 text-base">Pending Admin Approval</p>
+                          <p className="text-amber-800 text-sm mt-1">
+                            Your Blood Bank is currently under review and is <strong>not publicly visible</strong> yet.
+                            You cannot add stock, accept requests, or manage inventory until an admin verifies and approves your registration.
+                          </p>
+                          <p className="text-amber-700 text-xs mt-2">
+                            You will be notified by email once your blood bank is approved. This usually takes 1–2 business days.
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <p className="text-sm text-gray-600">
                         Quick links for <span className="font-semibold text-gray-900">{activeBank.organization}</span>
@@ -209,6 +226,30 @@ export function DashboardTab() {
                         <Button className="rounded-xl mt-3" size="sm" variant="outline" onClick={() => setTab("settings")}>
                           Organization & staff
                         </Button>
+                      </div>
+                    </div>
+
+                    {/* Chart Section */}
+                    <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm mt-6">
+                      <h3 className="text-lg font-black text-gray-900 mb-6">Inventory by Blood Group</h3>
+                      <div className="h-[300px] w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const).map(bg => ({
+                            name: bg,
+                            value: report?.stockByGroup?.[bg] ?? 0,
+                            color: (report?.stockByGroup?.[bg] ?? 0) <= 2 ? '#fbbf24' : '#ef4444'
+                          }))}>
+                            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#9ca3af', fontSize: 12, fontWeight: 700}} />
+                            <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{fill: '#9ca3af', fontSize: 12, fontWeight: 700}} />
+                            <Tooltip cursor={{fill: '#f3f4f6'}} contentStyle={{borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}} />
+                            <Bar dataKey="value" radius={[6, 6, 0, 0]}>
+                              {(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const).map((bg, index) => {
+                                const val = report?.stockByGroup?.[bg] ?? 0;
+                                return <Cell key={`cell-${index}`} fill={val <= 2 ? '#fbbf24' : '#ef4444'} />;
+                              })}
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
                       </div>
                     </div>
                   </>

@@ -123,7 +123,7 @@ const ShareRequestDialog = ({ request, trigger }: ShareRequestDialogProps) => {
 
           <div className="px-6 pb-8 pt-2">
             <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3 px-1">Share To Platforms</h4>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               <Button 
                 onClick={shareToWhatsApp}
                 className="bg-green-500 hover:bg-green-600 text-white rounded-2xl h-auto py-5 flex-col gap-2 font-black text-[10px] uppercase tracking-wider shadow-lg shadow-green-100 transition-all hover:-translate-y-1 block sm:flex"
@@ -152,6 +152,16 @@ const ShareRequestDialog = ({ request, trigger }: ShareRequestDialogProps) => {
                   <Twitter size={20} className="text-blue-400" />
                 </div>
                 Twitter
+              </Button>
+              <Button 
+                variant="outline"
+                className="border-blue-100 bg-blue-50/50 hover:bg-blue-50 text-blue-700 rounded-2xl h-auto py-5 flex-col gap-2 font-black text-[10px] uppercase tracking-wider transition-all hover:-translate-y-1 block sm:flex"
+                onClick={() => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.href)}&quote=${encodeURIComponent(`Urgent blood needed! Group: ${request.bloodGroup} in ${request.city}.`)}`, '_blank')}
+              >
+                <div className="p-2 bg-white rounded-xl shadow-sm border border-blue-50">
+                  <Share2 size={20} className="text-blue-600" />
+                </div>
+                Facebook
               </Button>
               <Button 
                 disabled={isGenerating}

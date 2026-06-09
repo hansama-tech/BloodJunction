@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { db } from "../../db/connect";
 
 export interface EmailDonor {
   email: string;
@@ -79,7 +80,6 @@ export const sendUrgentBloodRequestEmail = async (
     };
 
     await transporter.sendMail(mailOptions);
-    console.log(`Successfully sent urgent blood request email to ${donors.length} donors.`);
   } catch (err) {
     console.error("Failed to send broadcast email:", err);
   }
@@ -183,8 +183,9 @@ export type BloodBankEmailInfo = {
   slug?: string | null;
 };
 
-function adminNotifyRecipients(): string[] {
-  const raw = process.env.ADMIN_NOTIFY_EMAIL || process.env.EMAIL_USER || "";
+async function adminNotifyRecipients(): Promise<string[]> {
+  const setting = await db.systemSetting.findUnique({ where: { key: "ADMIN_NOTIFY_EMAIL" } });
+  const raw = setting?.value || process.env.ADMIN_NOTIFY_EMAIL || process.env.EMAIL_USER || "";
   return raw
     .split(",")
     .map((e) => e.trim())
@@ -196,7 +197,7 @@ export async function sendBloodBankPendingAdminEmail(
   bank: BloodBankEmailInfo,
   adminUrl: string
 ): Promise<boolean> {
-  const toList = adminNotifyRecipients();
+  const toList = await adminNotifyRecipients();
   if (!toList.length || !process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
     console.warn("sendBloodBankPendingAdminEmail: no admin email or SMTP config");
     return false;
@@ -415,5 +416,44 @@ export async function sendCampStaffEmails(opts: {
     } catch (e) {
       console.error("sendCampStaffEmails:", r.email, e);
     }
+  }
+}
+
+/** Automated Cron: Donor is eligible to donate again (90 days) */
+export async function sendDonationReminderEmail(params: {
+  to: string;
+  fullName: string;
+}): Promise<boolean> {
+  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS || !params.to.includes("@")) return false;
+
+  const html = `
+    <div style="font-family:system-ui,sans-serif;background:#f4f4f5;padding:32px;">
+      <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;padding:28px;">
+        <h1 style="color:#dc2626;font-size:22px;margin:0 0 12px;">You are eligible to save a life again!</h1>
+        <p style="color:#374151;line-height:1.6">Hi ${escapeHtml(params.fullName)},</p>
+        <p style="color:#374151;line-height:1.6">
+          It has been 3 months since your last blood donation. You are now eligible to donate blood again!
+          Your continued support is vital for patients in need.
+        </p>
+        <div style="margin:24px 0;text-align:center;">
+          <a href="${appLoginBaseUrl()}" style="display:inline-block;background:#dc2626;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold;">Find a Blood Bank or Camp</a>
+        </div>
+        <p style="font-size:12px;color:#6b7280;margin-top:24px;border-top:1px solid #e5e7eb;padding-top:16px;">
+          Thank you for being a hero. — BloodJunction Team
+        </p>
+      </div>
+    </div>`;
+
+  try {
+    await transporter.sendMail({
+      from: '"BloodJunction" <' + process.env.EMAIL_USER + ">",
+      to: params.to,
+      subject: "You are eligible to donate blood again! ❤️",
+      html,
+    });
+    return true;
+  } catch (e) {
+    console.error("sendDonationReminderEmail:", e);
+    return false;
   }
 }
