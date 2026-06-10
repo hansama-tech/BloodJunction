@@ -99,8 +99,8 @@ const Contact = () => {
                   </div>
                   <div>
                     <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Call Us</p>
-                    <Link href="tel:+919876543210" className="text-gray-900 font-bold hover:text-blue-600 transition-colors">
-                      +91 9023632585
+                    <Link href={`tel:${process.env.NEXT_PUBLIC_SUPPORT_PHONE?.replace(/\s+/g, '') || "+919023632585"}`} className="text-gray-900 font-bold hover:text-blue-600 transition-colors">
+                      {process.env.NEXT_PUBLIC_SUPPORT_PHONE || "+91 9023632585"}
                     </Link>
                   </div>
                 </div>

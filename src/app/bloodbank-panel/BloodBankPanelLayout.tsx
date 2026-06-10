@@ -63,6 +63,7 @@ import {
 import { RADIUS_OPTIONS, UNIT_DONOR_POOL } from "./panel-constants";
 import { useBloodBankPanel, type BloodBankPanelContextValue } from "./BloodBankPanelContext";
 import { DashboardTab } from "./tabs/DashboardTab";
+import { ExpensesTab } from "./tabs/ExpensesTab";
 import { InventoryTab } from "./tabs/InventoryTab";
 import { RequestsTab } from "./tabs/RequestsTab";
 import { DonorsTab } from "./tabs/DonorsTab";
@@ -73,7 +74,13 @@ import { SettingsTab } from "./tabs/SettingsTab";
 
 export function BloodBankPanelLayout() {
   const panel = useBloodBankPanel();
-  if (panel.loading) return <CustomLoader />;
+  if (panel.loading) {
+    return (
+      <div className="min-h-[calc(100vh-80px)] flex items-center justify-center">
+        <CustomLoader />
+      </div>
+    );
+  }
   return <BloodBankPanelLayoutBody panel={panel} />;
 }
 
@@ -639,6 +646,7 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
         <UnitsTab />
         <CampsTab />
         <ReportsTab />
+        <ExpensesTab />
         <SettingsTab />
               </div>
             </div>

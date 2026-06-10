@@ -31,6 +31,7 @@ import {
   Trash2,
   TestTubeIcon,
   Users,
+  Wallet,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -329,6 +330,7 @@ export function useBloodBankPanelState() {
       { id: "units", label: "Blood Units", icon: TestTubeIcon, disabled: !activeBank },
       { id: "camps", label: "Camps", icon: CalendarHeart, disabled: !activeBank },
       { id: "reports", label: "Reports", icon: BarChart3, disabled: !activeBank },
+      { id: "expenses", label: "Expenses", icon: Wallet, disabled: !activeBank },
       { id: "settings", label: "Settings", icon: Settings },
     ],
     [activeBank]

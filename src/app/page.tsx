@@ -60,15 +60,15 @@ export default function Home() {
       <main className="flex-1 flex flex-col items-center w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-10 z-10">
 
         {/* Modern Hero Section */}
-        <div className="w-full text-center max-w-4xl mx-auto pt-4 pb-12 md:pt-10 md:pb-20">
-          <div className="inline-flex items-center rounded-full px-4 py-1.5 text-sm font-medium bg-red-50 text-primary mb-8 border border-red-100 shadow-sm">
+        <div className="w-full text-center max-w-4xl mx-auto pt-2 pb-6 md:pt-6 md:pb-10">
+          <div className="inline-flex items-center rounded-full px-4 py-1.5 text-sm font-medium bg-red-50 text-primary mb-4 border border-red-100 shadow-sm">
             <Activity className="w-4 h-4 mr-2" />
             {t('hero.donation_badge')}
           </div>
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-gray-900 mb-6 leading-tight">
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-gray-900 mb-4 leading-tight">
             {t('hero.title_start')} <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-600 to-rose-400">{t('hero.title_highlight')}</span>{t('hero.title_end')}
           </h1>
-          <p className="text-base sm:text-lg md:text-xl text-gray-600 mb-8 md:mb-10 max-w-2xl mx-auto px-2">
+          <p className="text-base sm:text-lg md:text-xl text-gray-600 mb-6 md:mb-8 max-w-2xl mx-auto px-2">
             {t('hero.subtitle')}
           </p>
 
@@ -85,7 +85,7 @@ export default function Home() {
             </Link>
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
             <Link href="/find-blood">
               <div className="flex items-center px-5 py-2.5 bg-white border border-gray-200 rounded-full shadow-sm text-gray-700 font-medium hover:text-primary hover:border-red-200 hover:bg-red-50 hover:-translate-y-0.5 hover:shadow-md transition-all duration-300 group">
                 <Search className="w-4 h-4 mr-2 text-gray-400 group-hover:text-primary transition-colors" /> 

@@ -42,6 +42,9 @@ const DonateBlood = () => {
   const [isChecked, setIsChecked] = useState(false);
   const [tokanId, setTokanId] = useState<any>("");
 
+  const [donorType, setDonorType] = useState<"myself" | "family">("myself");
+  const [userData, setUserData] = useState<any>(null);
+
   const router = useRouter();
 
   // Submit
@@ -107,14 +110,50 @@ const DonateBlood = () => {
     }
   };
 
-  // Token check
+  // Token check and User fetch
   useEffect(() => {
     const tokanid = Cookies.get("userID");
     setTokanId(tokanid);
     if (!tokanid) {
       router.push("/login");
+    } else {
+      const fetchUserData = async () => {
+        try {
+          const headers = bearerAuthHeaders();
+          if (!headers) return;
+          const res = await axios.get(`/api/user/register?id=${tokanid}`, { headers });
+          if (res.data?.success && res.data?.userData) {
+            setUserData(res.data.userData);
+            if (donorType === "myself") {
+              setFullName(res.data.userData.fullName || "");
+              setEmail(res.data.userData.email || "");
+              if (res.data.userData.bloodType && bloodcat.includes(res.data.userData.bloodType)) {
+                setBoodGroup(res.data.userData.bloodType);
+              }
+            }
+          }
+        } catch (err) {
+          console.error("Failed to fetch user data", err);
+        }
+      };
+      fetchUserData();
     }
   }, []);
+
+  const handleDonorTypeChange = (type: "myself" | "family") => {
+    setDonorType(type);
+    if (type === "myself" && userData) {
+      setFullName(userData.fullName || "");
+      setEmail(userData.email || "");
+      if (userData.bloodType && bloodcat.includes(userData.bloodType)) {
+        setBoodGroup(userData.bloodType);
+      }
+    } else if (type === "family") {
+      setFullName("");
+      setEmail("");
+      setBoodGroup("");
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col relative overflow-hidden pb-12">
@@ -144,6 +183,34 @@ const DonateBlood = () => {
 
           <form onSubmit={SubmitDoner} className="p-4 sm:p-8 md:p-12">
 
+            {/* 0. Donor Selection Type */}
+            <div className="mb-10 p-6 bg-red-50/50 rounded-2xl border border-red-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">Who is donating blood?</h3>
+                <p className="text-sm text-gray-500">Register yourself or a family member using your account.</p>
+              </div>
+              <div className="flex w-full sm:w-auto bg-white p-1 rounded-xl shadow-sm border border-gray-200">
+                <button
+                  type="button"
+                  onClick={() => handleDonorTypeChange("myself")}
+                  className={`flex-1 sm:flex-none px-3 sm:px-6 py-2.5 rounded-lg text-[13px] sm:text-sm font-bold transition-all ${
+                    donorType === "myself" ? "bg-red-600 text-white shadow-md" : "text-gray-600 hover:bg-gray-50"
+                  }`}
+                >
+                  🙋‍♂️ Myself
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDonorTypeChange("family")}
+                  className={`flex-1 sm:flex-none px-3 sm:px-6 py-2.5 rounded-lg text-[13px] sm:text-sm font-bold transition-all ${
+                    donorType === "family" ? "bg-red-600 text-white shadow-md" : "text-gray-600 hover:bg-gray-50"
+                  }`}
+                >
+                  👨‍👩‍👧 Family
+                </button>
+              </div>
+            </div>
+
             {/* 1. Donor Information */}
             <div className="mb-12">
               <div className="flex items-center gap-3 mb-8">
@@ -165,14 +232,16 @@ const DonateBlood = () => {
                       type="text"
                       placeholder="Enter legal name"
                       required
+                      value={fullName}
                       className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm"
                       onChange={(e) => setFullName(e.target.value)}
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-gray-700 font-semibold">Email Address</Label>
+                    <Label className="text-gray-700 font-semibold">Email Address (Optional)</Label>
                     <Input
                       type="email"
+                      value={email}
                       placeholder="your.email@example.com"
                       className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm"
                       onChange={(e) => setEmail(e.target.value)}
@@ -186,7 +255,7 @@ const DonateBlood = () => {
                     <Label className="text-gray-700 font-semibold">
                       Blood Group <span className="text-red-500">*</span>
                     </Label>
-                    <Select onValueChange={(value) => setBoodGroup(value)} required>
+                    <Select value={bloodGroup} onValueChange={(value) => setBoodGroup(value)} required>
                       <SelectTrigger className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm font-medium">
                         <SelectValue placeholder="Select Blood Group" />
                       </SelectTrigger>
@@ -231,9 +300,12 @@ const DonateBlood = () => {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-gray-700 font-semibold">
-                      Weight (kg) <span className="text-red-500">*</span>
-                    </Label>
+                    <div className="flex justify-between items-center">
+                      <Label className="text-gray-700 font-semibold">
+                        Weight (kg) <span className="text-red-500">*</span>
+                      </Label>
+                      <span className="text-[10px] font-bold text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">Min 50kg</span>
+                    </div>
                     <Input
                       type="number"
                       placeholder="e.g. 65"
