@@ -408,12 +408,15 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                 <ChevronLeftSquare className="mr-2 h-5 w-5" /> Menu
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="glass-panel w-[85vw] sm:w-[350px]">
-              <SheetHeader className="text-left pb-6 border-b border-gray-100">
-                <SheetTitle className="text-2xl font-bold text-gray-900 mt-4">Panel Menu</SheetTitle>
-              </SheetHeader>
+            <SheetContent side="left" className="glass-panel w-[85vw] sm:w-[350px] p-0 flex flex-col h-full">
+              <div className="p-6 pb-4 border-b border-gray-100 flex-shrink-0">
+                <SheetHeader className="text-left">
+                  <SheetTitle className="text-2xl font-bold text-gray-900 mt-2">Panel Menu</SheetTitle>
+                </SheetHeader>
+              </div>
 
-              {activeBank ? (
+              <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+                {activeBank ? (
                 <div className="mt-6 rounded-2xl border border-gray-100 bg-gray-50/80 p-4">
                   <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Active branch</p>
                   <p className="font-bold text-gray-900 mt-1">{activeBank.organization}</p>
@@ -463,12 +466,13 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                   </button>
                 ))}
 
-                <div className="mt-6 pt-6 border-t border-gray-100">
-                  <Button variant="outline" className="w-full justify-start rounded-xl border-gray-200 text-gray-700 font-bold" asChild>
-                    <Link href="/add-bloodbank">
-                      <Plus className="mr-3 h-5 w-5" /> Add branch
-                    </Link>
-                  </Button>
+                  <div className="mt-6 pt-6 border-t border-gray-100">
+                    <Button variant="outline" className="w-full justify-start rounded-xl border-gray-200 text-gray-700 font-bold" asChild>
+                      <Link href="/add-bloodbank">
+                        <Plus className="mr-3 h-5 w-5" /> Add branch
+                      </Link>
+                    </Button>
+                  </div>
                 </div>
               </div>
             </SheetContent>

@@ -264,74 +264,78 @@ const Navbar = () => {
                   <Menu className="h-6 w-6" />
                 </Button>
               </SheetTrigger>
-              <SheetContent className="glass-panel w-[80vw] sm:w-[350px]">
-                <SheetHeader className="text-left pb-6 border-b border-gray-100">
-                  <SheetTitle className="flex justify-between items-center mt-4">
-                    <span className="font-extrabold text-primary text-xl">bloodJunction.</span>
-                    <div>
-                      {tokanId ? (
-                        <Link href="/profile" className="items-center h-fit inline-block">
-                          <Avatar className="h-10 w-10 border-2 border-primary/20">
-                            {userName ? (
-                              <AvatarFallback className="bg-red-50 text-primary font-bold">
-                                {getInitials(userName)}
-                              </AvatarFallback>
-                            ) : (
-                              <AvatarFallback className="bg-red-50 text-primary font-bold">BJ</AvatarFallback>
-                            )}
-                          </Avatar>
-                        </Link>
-                      ) : (
-                        <Link href="/login">
-                          <Button className="rounded-full px-5 h-9 font-semibold">Login</Button>
-                        </Link>
-                      )}
-                    </div>
-                  </SheetTitle>
-                </SheetHeader>
-
-                <div className="mt-6 flex justify-between items-center px-4">
-                  <LanguageSwitcher />
+              <SheetContent className="glass-panel w-[85vw] sm:w-[350px] p-0 flex flex-col h-full">
+                <div className="p-6 pb-4 border-b border-gray-100 flex-shrink-0">
+                  <SheetHeader className="text-left">
+                    <SheetTitle className="flex justify-between items-center">
+                      <span className="font-extrabold text-primary text-xl tracking-tight">blood<span className="text-gray-900">Junction.</span></span>
+                      <div>
+                        {tokanId ? (
+                          <Link href="/profile" className="items-center h-fit inline-block">
+                            <Avatar className="h-10 w-10 border-2 border-primary/20 shadow-sm">
+                              {userName ? (
+                                <AvatarFallback className="bg-red-50 text-primary font-bold">
+                                  {getInitials(userName)}
+                                </AvatarFallback>
+                              ) : (
+                                <AvatarFallback className="bg-red-50 text-primary font-bold">BJ</AvatarFallback>
+                              )}
+                            </Avatar>
+                          </Link>
+                        ) : (
+                          <Link href="/login">
+                            <Button className="rounded-full px-5 h-9 font-semibold shadow-sm hover:shadow-md transition-all">Login</Button>
+                          </Link>
+                        )}
+                      </div>
+                    </SheetTitle>
+                  </SheetHeader>
+                  <div className="mt-6 flex justify-between items-center">
+                    <LanguageSwitcher />
+                  </div>
                 </div>
 
-                <ul className="flex flex-col gap-2 mt-4 text-gray-800 font-medium text-lg">
-                  <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors" href="/">
+                <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
+                  <ul className="flex flex-col gap-1 text-gray-700 font-medium text-[16px]">
+                  <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 hover:text-primary rounded-xl transition-all" href="/">
                     {t('nav.home')}
                   </Link>
-                  <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors" href="/blood-bank">
+                  <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 hover:text-primary rounded-xl transition-all" href="/blood-bank">
                     {t('nav.blood_banks')}
                   </Link>
                   {canManageBloodBank && (
                     <Link
                       onClick={closeSheet}
-                      className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors text-primary font-bold"
+                      className="py-3 px-4 bg-red-50/50 hover:bg-red-100 text-primary font-bold rounded-xl transition-all"
                       href="/bloodbank-panel"
                     >
                       {t('nav.bloodbank_panel')}
                     </Link>
                   )}
-                  <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors" href="/event">
+                  <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 hover:text-primary rounded-xl transition-all" href="/event">
                     {t('nav.events')}
                   </Link>
-                  <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors" href="/news">
+                  <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 hover:text-primary rounded-xl transition-all" href="/news">
                     {t('nav.news')}
                   </Link>
-                  <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors" href="/blogs">
+                  <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 hover:text-primary rounded-xl transition-all" href="/blogs">
                     {t('nav.blogs')}
                   </Link>
-                  <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors" href="/about">
+                  <div className="h-[1px] bg-gray-100 my-2 mx-4"></div>
+                  <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 hover:text-primary rounded-xl transition-all" href="/about">
                     {t('nav.about')}
                   </Link>
-                  <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors" href="/contact">
+                  <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 hover:text-primary rounded-xl transition-all" href="/contact">
                     {t('nav.contact')}
                   </Link>
-                  <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 rounded-xl transition-colors text-primary font-bold mt-2" href="/profile">
+                  <Link onClick={closeSheet} className="py-3 px-4 bg-gray-50 hover:bg-red-50 hover:text-primary rounded-xl transition-all font-semibold mt-2" href="/profile">
                     {t('nav.profile')}
                   </Link>
-                  <a onClick={closeSheet} className="py-3 px-4 hover:bg-blue-50 rounded-xl transition-colors text-blue-600 font-bold mt-2 flex items-center gap-2" href="https://t.me/bloodjunctionalerts" target="_blank" rel="noopener noreferrer">
+                  <a onClick={closeSheet} className="py-4 px-4 bg-blue-50/50 hover:bg-blue-100 rounded-xl transition-all text-blue-600 font-bold mt-4 flex items-center justify-center gap-2 border border-blue-100/50" href="https://t.me/bloodjunctionalerts" target="_blank" rel="noopener noreferrer">
                     <Send className="w-5 h-5" /> Join Telegram Alerts
                   </a>
                 </ul>
+                </div>
               </SheetContent>
             </Sheet>
           </div>
