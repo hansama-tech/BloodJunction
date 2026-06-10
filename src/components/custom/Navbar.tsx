@@ -136,6 +136,9 @@ const Navbar = () => {
           <li>
             <Link href="/blood-bank" className="hover:text-primary transition-colors">{t('nav.blood_banks')}</Link>
           </li>
+          <li>
+            <Link href="/camps" className="hover:text-primary transition-colors">Blood Camps</Link>
+          </li>
           {canManageBloodBank && (
             <li>
               <Link href="/bloodbank-panel" className="hover:text-primary transition-colors text-primary font-semibold">
@@ -302,6 +305,9 @@ const Navbar = () => {
                   </Link>
                   <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 hover:text-primary rounded-xl transition-all" href="/blood-bank">
                     {t('nav.blood_banks')}
+                  </Link>
+                  <Link onClick={closeSheet} className="py-3 px-4 hover:bg-red-50 hover:text-primary rounded-xl transition-all" href="/camps">
+                    Blood Camps
                   </Link>
                   {canManageBloodBank && (
                     <Link

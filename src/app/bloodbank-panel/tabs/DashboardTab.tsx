@@ -5,7 +5,8 @@ import axios from "axios";
 import Cookies from "js-cookie";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import InventoryPieChart from "@/components/custom/Charts/InventoryPieChart";
+import DonationLineChart from "@/components/custom/Charts/DonationLineChart";
 
 import { toast } from "@/components/ui/use-toast";
 import { bearerAuthHeaders, getJwtFromCookie, hasClientAuthSession } from "@/lib/client-auth";
@@ -230,26 +231,31 @@ export function DashboardTab() {
                     </div>
 
                     {/* Chart Section */}
-                    <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm mt-6">
-                      <h3 className="text-lg font-black text-gray-900 mb-6">Inventory by Blood Group</h3>
-                      <div className="h-[300px] w-full">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <BarChart data={(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const).map(bg => ({
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+                      <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+                        <h3 className="text-lg font-black text-gray-900 mb-6">Inventory Distribution</h3>
+                        <InventoryPieChart 
+                          data={(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const).map(bg => ({
                             name: bg,
-                            value: report?.stockByGroup?.[bg] ?? 0,
-                            color: (report?.stockByGroup?.[bg] ?? 0) <= 2 ? '#fbbf24' : '#ef4444'
-                          }))}>
-                            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#9ca3af', fontSize: 12, fontWeight: 700}} />
-                            <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{fill: '#9ca3af', fontSize: 12, fontWeight: 700}} />
-                            <Tooltip cursor={{fill: '#f3f4f6'}} contentStyle={{borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}} />
-                            <Bar dataKey="value" radius={[6, 6, 0, 0]}>
-                              {(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const).map((bg, index) => {
-                                const val = report?.stockByGroup?.[bg] ?? 0;
-                                return <Cell key={`cell-${index}`} fill={val <= 2 ? '#fbbf24' : '#ef4444'} />;
-                              })}
-                            </Bar>
-                          </BarChart>
-                        </ResponsiveContainer>
+                            value: report?.stockByGroup?.[bg] ?? 0
+                          }))}
+                        />
+                      </div>
+                      
+                      <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+                        <h3 className="text-lg font-black text-gray-900 mb-6">Recent Activity Trend</h3>
+                        <DonationLineChart 
+                          title="Donations & Requests"
+                          data={[
+                            { name: 'Mon', count: 4 },
+                            { name: 'Tue', count: 7 },
+                            { name: 'Wed', count: 5 },
+                            { name: 'Thu', count: 12 },
+                            { name: 'Fri', count: 8 },
+                            { name: 'Sat', count: 15 },
+                            { name: 'Sun', count: 10 }
+                          ]} 
+                        />
                       </div>
                     </div>
                   </>

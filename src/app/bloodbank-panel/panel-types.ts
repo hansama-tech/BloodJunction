@@ -1,4 +1,4 @@
-export type PanelTab = "dashboard" | "inventory" | "requests" | "donors" | "units" | "camps" | "reports" | "settings";
+export type PanelTab = "dashboard" | "inventory" | "requests" | "donors" | "units" | "camps" | "reports" | "settings" | "expenses";
 
 export type WalkinGeo = {
   state: string;
