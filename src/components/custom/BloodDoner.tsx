@@ -124,7 +124,8 @@ const BloodDoner = ({ filterData, bloodGroup }: any) => {
                 </div>
 
                 <Link
-                  href={`whatsapp://send?text=Check out this donor on Blood Junction: https://bloodjunction.vercel.app/find-blood/${e.id}`}
+                  target="_blank"
+                  href={`whatsapp://send?text=Check out this donor on Blood Junction: ${typeof window !== 'undefined' ? window.location.origin : 'https://bloodjunction.com'}/find-blood/${e.id}`}
                   className="inline-flex items-center gap-2 px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-xl text-sm font-bold shadow-md shadow-green-200 transition-all hover:-translate-y-0.5"
                 >
                   <Share2 className="w-4 h-4" />

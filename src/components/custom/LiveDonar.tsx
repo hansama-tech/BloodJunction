@@ -96,13 +96,14 @@ const LiveDonar = () => {
                   </div>
                   Joined {format(new Date(e.createdAt), "dd-MM-yyyy")}
                 </div>
+                <Link
+                  target="_blank"
+                  href={`whatsapp://send?text=Helpful Donor Contact: ${typeof window !== 'undefined' ? window.location.origin : 'https://bloodjunction.com'}/find-blood/${e.id}`}
+                  className="flex items-center justify-center w-full gap-2 py-4 bg-[#25D366] text-white rounded-2xl font-black text-sm shadow-xl shadow-green-500/20 hover:-translate-y-1 transition-all"
+                >
+                  <Share2 size={18} /> SHARE ON WHATSAPP
+                </Link>
               </div>
-              <Link
-                href={`whatsapp://send?text=Helpful Donor Contact: https://bloodjunction.vercel.app/find-blood/${e.id}`}
-                className="flex items-center justify-center w-full gap-2 py-4 bg-[#25D366] text-white rounded-2xl font-black text-sm shadow-xl shadow-green-500/20 hover:-translate-y-1 transition-all"
-              >
-                <Share2 size={18} /> SHARE ON WHATSAPP
-              </Link>
             </div>
           </DialogContent>
         </Dialog>

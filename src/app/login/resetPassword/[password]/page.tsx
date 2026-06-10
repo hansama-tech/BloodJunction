@@ -104,7 +104,7 @@ const ResetPass = () => {
                   The link you followed may be broken, or the page may have been
                   removed. <br />{" "}
                   <Link
-                    href={"http://bloodjunction.vercel.app/login/resetPassword"}
+                    href={"/login/resetPassword"}
                     className="text-blue-600"
                   >
                     Resend reset token.
