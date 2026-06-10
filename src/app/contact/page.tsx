@@ -87,8 +87,8 @@ const Contact = () => {
                   </div>
                   <div>
                     <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Email Us</p>
-                    <Link href="mailto:support@bloodjunction.com" className="text-gray-900 font-bold hover:text-primary transition-colors">
-                      support@bloodjunction.com
+                    <Link href={`mailto:${process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@bloodjunction.com"}`} className="text-gray-900 font-bold hover:text-primary transition-colors">
+                      {process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@bloodjunction.com"}
                     </Link>
                   </div>
                 </div>
@@ -105,17 +105,7 @@ const Contact = () => {
                   </div>
                 </div>
 
-                <div className="flex gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-orange-50 flex items-center justify-center text-orange-600 shrink-0">
-                    <MapPin className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Our Location</p>
-                    <p className="text-gray-900 font-bold">
-                      vav-tharad, Gujarat, India
-                    </p>
-                  </div>
-                </div>
+
               </div>
 
               <div className="mt-12 pt-8 border-t border-gray-50">

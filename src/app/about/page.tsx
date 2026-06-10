@@ -25,8 +25,8 @@ const AboutPage = () => {
 
         <div className="space-y-8 md:space-y-12 text-gray-600 text-lg leading-relaxed">
           <div className="bg-white/70 backdrop-blur-md rounded-3xl p-6 md:p-12 shadow-xl border border-white/50 relative overflow-hidden group">
-            <div className="absolute top-0 right-0 p-8 text-red-50 opacity-20 group-hover:scale-110 transition-transform duration-500">
-              <Globe2 size={120} />
+            <div className="absolute top-0 right-0 p-8 text-red-50 opacity-20 group-hover:scale-110 transition-transform duration-700">
+              <Globe2 size={160} />
             </div>
 
             <p className="relative z-10 mb-6 font-medium text-gray-900">
@@ -84,7 +84,7 @@ const AboutPage = () => {
         </div>
 
         <div className="mt-10 md:mt-20">
-          <TeamPage />
+          {/* <TeamPage /> */}
         </div>
       </main>
     </div>

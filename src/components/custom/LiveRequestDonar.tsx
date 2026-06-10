@@ -7,7 +7,34 @@ import { useSearchParams } from "next/navigation";
 
 const LiveRequestDonarContent = () => {
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState("Donar");
+  const [activeTab, setActiveTab] = useState("Request");
+  const [touchStart, setTouchStart] = useState<number | null>(null);
+  const [touchEnd, setTouchEnd] = useState<number | null>(null);
+
+  const minSwipeDistance = 50;
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    setTouchEnd(null);
+    setTouchStart(e.targetTouches[0].clientX);
+  };
+
+  const onTouchMove = (e: React.TouchEvent) => {
+    setTouchEnd(e.targetTouches[0].clientX);
+  };
+
+  const onTouchEndHandler = () => {
+    if (!touchStart || !touchEnd) return;
+    const distance = touchStart - touchEnd;
+    const isLeftSwipe = distance > minSwipeDistance;
+    const isRightSwipe = distance < -minSwipeDistance;
+
+    if (isLeftSwipe && activeTab === "Request") {
+      setActiveTab("Donar");
+    }
+    if (isRightSwipe && activeTab === "Donar") {
+      setActiveTab("Request");
+    }
+  };
 
   useEffect(() => {
     if (searchParams.get("requestId")) {
@@ -16,50 +43,57 @@ const LiveRequestDonarContent = () => {
   }, [searchParams]);
 
   return (
-    <>
+    <div
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEndHandler}
+      className="w-full h-full"
+    >
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="w-full p-0 rounded-none m-0 h-fit">
+        <TabsList className="w-full p-0 rounded-none m-0 h-fit flex">
           <TabsTrigger
-            className="w-full py-2 bg-white text-red-600 data-[state=active]:bg-red-600 rounded-none data-[state=active]:text-white "
-            value="Donar"
-          >
-            Donar
-          </TabsTrigger>
-          <TabsTrigger
-            className="w-full rounded-none py-2 bg-white text-red-600 data-[state=active]:bg-red-600  data-[state=active]:text-white "
+            className="flex-1 py-3 bg-gray-100 text-gray-600 data-[state=active]:bg-primary rounded-tl-xl data-[state=active]:text-white font-semibold transition-all"
             value="Request"
           >
             Request
           </TabsTrigger>
+          <TabsTrigger
+            className="flex-1 py-3 bg-gray-100 text-gray-600 data-[state=active]:bg-primary rounded-tr-xl data-[state=active]:text-white font-semibold transition-all"
+            value="Donar"
+          >
+            Donor
+          </TabsTrigger>
         </TabsList>
-        <TabsContent value="Request" className="mt-1">
-          <div>
-            <h1 className="bg-red-600 text-white font-bold px-4 py-2 mb-2 rounded-md">
-              Required Blood Patient
-            </h1>
+        <div className="bg-white rounded-b-xl border border-t-0 border-gray-100 overflow-hidden shadow-sm">
+          <TabsContent value="Request" className="mt-0 focus-visible:outline-none">
+            <div className="p-4 bg-primary/5 border-b border-primary/10">
+              <h2 className="text-primary font-bold text-lg flex items-center gap-2">
+                Required Blood Patient
+              </h2>
+            </div>
             <div className="flex">
-              <ScrollArea className="max-h-[80vh] w-full rounded-md border p-2 md:p-4">
+              <ScrollArea className="max-h-[60vh] lg:max-h-[80vh] w-full p-2 md:p-4">
                 <Suspense fallback={<div className="p-4 text-center text-gray-500">Loading requests...</div>}>
                   <LiveBloodRequired />
                 </Suspense>
               </ScrollArea>
             </div>
-          </div>
-        </TabsContent>
-        <TabsContent value="Donar" className="mt-1">
-          <div>
-            <h1 className="bg-red-600 text-white font-bold px-4 py-2 mb-2 rounded-md">
-              Recently joined Donors
-            </h1>
+          </TabsContent>
+          <TabsContent value="Donar" className="mt-0 focus-visible:outline-none">
+            <div className="p-4 bg-primary/5 border-b border-primary/10">
+              <h2 className="text-primary font-bold text-lg flex items-center gap-2">
+                Recently joined Donors
+              </h2>
+            </div>
             <div className="flex">
-              <ScrollArea className="max-h-[80vh] w-full rounded-md border p-2 md:p-4">
+              <ScrollArea className="max-h-[60vh] lg:max-h-[80vh] w-full p-2 md:p-4">
                 <LiveDonar />
               </ScrollArea>
             </div>
-          </div>
-        </TabsContent>
+          </TabsContent>
+        </div>
       </Tabs>
-    </>
+    </div>
   );
 };
 
