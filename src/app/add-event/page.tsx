@@ -1,31 +1,24 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import TranslatedText from "@/components/custom/TranslatedText";
+import { usePublicText, usePublicFormMessages } from "@/lib/public-page-text";
+import { useContentSubmission } from "@/lib/use-content-submission";
+import React, { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/use-toast";
-import axios from "axios";
-import Cookies from 'js-cookie';
-import { bearerAuthHeaders } from "@/lib/client-auth";
-import ReactQuill from "react-quill";
 import "react-quill/dist/quill.snow.css";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
 import LocationSelector from "@/components/custom/LocationSelector";
-import { CalendarHeart, MapPin, CheckCircle2, Contact } from "lucide-react";
+import { CalendarHeart, MapPin, Contact } from "lucide-react";
 import { ContentImageUploadField } from "@/components/custom/ContentImageUploadField";
 
 const DynamicReactQuill = dynamic(() => import('react-quill'), { ssr: false });
 
 const AddEvent = () => {
+  const uiText = usePublicText();
+  const validation = usePublicFormMessages();
   const [title, setTitle] = useState("");
   const [name, setName] = useState("")
   const [address, setAddress] = useState("");
@@ -38,163 +31,107 @@ const AddEvent = () => {
   const [time, setTime] = useState("");
   const [image, setImage] = useState("");
   const [desc, setDesc] = useState("");
-  const [tokanId, setTokanId] = useState<any>("")
-  const router = useRouter();
+  const { submit, submitting } = useContentSubmission(true);
 
-  useEffect(() => {
-    const tokanid = Cookies.get('userID');
-    setTokanId(tokanid);
-    if (!tokanid) {
-      router.push('/login');
+  const addEvent = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!title.trim() || !address.trim() || !name.trim() || !email.trim() || !date || !desc.replace(/<[^>]*>/g, "").trim()) {
+      toast({ title: uiText("Complete all required fields"), variant: "destructive" });
+      return;
     }
-  }, [])
 
-  const addEvent = async (e: any) => {
-    e.preventDefault();
-    if (!title || !address || !name || !email || !date || !desc || !tokanId) {
-      toast({
-        title: "Please fill all required fields",
-        variant: "destructive",
-      });
-    } else {
-      try {
-        const headers = bearerAuthHeaders();
-        if (!headers) {
-          router.push("/login");
-          return;
-        }
-        axios.post(
-          "/api/event",
-          {
-            title: title,
-            address: address,
-            author: name,
-            mobileNo: mobileNo,
-            email: email,
-            date: date,
-            time: time,
-            description: desc,
-            image: image,
-            fullAddress,
-            latitude,
-            longitude,
-          },
-          { headers }
-        );
-        toast({
-          title: "Event Add Successfully  ✅",
-          variant: "default",
-        });
-        window.location.reload();
-      } catch (err) {
-        toast({
-          title: "Something Wrong",
-          variant: "destructive",
-        });
-      }
-    }
+    await submit("/api/event", {
+      title: title.trim(), address: address.trim(), author: name.trim(), mobileNo, email: email.trim(),
+      date, time, description: desc, image, fullAddress, latitude, longitude,
+    }, "events", ({ status }) => toast({ title: uiText(status === "APPROVED" ? "Event published" : "Event submitted for review") }));
   };
 
-
-
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col relative overflow-hidden pb-12">
-      {/* Background patterns */}
-      <div className="absolute inset-0 bg-grid-pattern z-0 pointer-events-none opacity-50"></div>
-      <div className="absolute top-0 right-0 -mr-40 -mt-40 w-96 h-96 rounded-full bg-red-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob"></div>
-      <div className="absolute bottom-0 left-0 -ml-40 -mb-40 w-96 h-96 rounded-full bg-rose-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob animation-delay-2000"></div>
-
-      <main className="flex-1 w-full max-w-[900px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 md:pt-12 z-10">
+    <div className="bj-page-compact">
+      <main className="bj-container-narrow">
 
         {/* Page Header */}
-        <div className="text-center mb-8 md:mb-10">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-100 text-primary mb-4 md:mb-6 shadow-inner">
-            <CalendarHeart className="w-8 h-8 fill-current" />
-          </div>
-          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-gray-900 mb-4">
-            Host a <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-600 to-rose-400">Donation Camp</span>
-          </h1>
-          <p className="text-gray-600 text-lg max-w-2xl mx-auto">
-            Organize a blood donation drive and make a massive impact. Register your camp or event details below so donors can find you!
+        <div className="mb-3">
+          <h1 className="bj-title">{uiText("Host a Donation Camp")}</h1>
+          <p className="bj-description">
+            {uiText("Organize a blood donation drive and make a massive impact. Register your camp or event details below so donors can find you!")}
           </p>
         </div>
 
         {/* Main Form Container */}
-        <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden mb-12">
-          <div className="h-2 w-full bg-gradient-to-r from-red-600 via-rose-500 to-orange-400"></div>
-
-          <form onSubmit={addEvent} className="p-6 md:p-12">
+        <div className="bj-surface">
+          <form {...validation} onSubmit={addEvent} className="bj-form bj-submission-form">
 
             {/* Section: Basic Details */}
-            <div className="mb-8 md:mb-12">
-              <div className="flex items-center gap-3 mb-8">
-                <div className="bg-red-50 p-2 rounded-lg text-primary">
-                  <CalendarHeart className="w-6 h-6" />
+            <div className="bj-form-section">
+              <div className="bj-form-heading">
+                <div className="rounded-md bg-slate-100 p-1.5 text-primary">
+                  <CalendarHeart className="h-4 w-4" aria-hidden="true" />
                 </div>
-                <h2 className="text-2xl font-bold text-gray-900">Event Overview</h2>
+                <h2 className="bj-section-title">{uiText("Event Overview")}</h2>
               </div>
 
-              <div className="grid gap-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <Label className="text-gray-700 font-semibold">
-                      Event Title / Camp Name <span className="text-red-500">*</span>
+              <div className="grid gap-2.5">
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="event-title" className="text-gray-700 font-semibold">
+                      {uiText("Event Title / Camp Name")} <span className="text-red-500">*</span>
                     </Label>
-                    <Input
+                    <Input id="event-title"
                       type="text"
-                      placeholder="e.g. Mega Blood Donation Drive"
+                      placeholder={uiText("e.g. Mega Blood Donation Drive")}
                       required
-                      className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm"
+                      className="bg-white"
                       onChange={(e) => setTitle(e.target.value)}
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label className="text-gray-700 font-semibold">
-                      Organizer Name <span className="text-red-500">*</span>
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="event-organizer" className="text-gray-700 font-semibold">
+                      {uiText("Organizer Name")} <span className="text-red-500">*</span>
                     </Label>
-                    <Input
+                    <Input id="event-organizer"
                       type="text"
-                      placeholder="Organization or lead organizer"
+                      placeholder={uiText("Organization or lead organizer")}
                       required
-                      className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm"
+                      className="bg-white"
                       onChange={(e) => setName(e.target.value)}
                     />
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <Label className="text-gray-700 font-semibold">Event Description</Label>
-                  <div className="bg-gray-50 rounded-xl overflow-hidden shadow-sm border border-gray-200 focus-within:ring-2 focus-within:ring-primary/20 transition-all">
+                <div className="min-w-0 space-y-1.5">
+                  <p id="event-description-label" className="text-sm font-semibold text-slate-700">{uiText("Event Description")} <span className="text-red-500">*</span></p>
+                  <div role="group" aria-labelledby="event-description-label" className="min-w-0 overflow-hidden rounded-md border border-slate-200 bg-white focus-within:ring-2 focus-within:ring-primary/30">
                     <DynamicReactQuill
                       theme="snow"
                       value={desc}
                       onChange={setDesc}
-                      placeholder="Add description and special instructions for the donors..."
-                      className="border-0 prose-editor"
+                      placeholder={uiText("Add description and special instructions for the donors...")}
+                      className="prose-editor [&_.ql-editor]:min-h-24"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
-                  <div className="space-y-2">
-                    <Label className="text-gray-700 font-semibold">
-                      Event Date <span className="text-red-500">*</span>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="event-date" className="text-gray-700 font-semibold">
+                      {uiText("Event Date")} <span className="text-red-500">*</span>
                     </Label>
-                    <Input
+                    <Input id="event-date"
                       type="date"
                       required
-                      className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm"
+                      className="bg-white"
                       onChange={(e) => setDate(e.target.value)}
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label className="text-gray-700 font-semibold">
-                      Event Timing (Optional)
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="event-time" className="text-gray-700 font-semibold">
+                      {uiText("Event Timing (Optional)")}
                     </Label>
-                    <Input
+                    <Input id="event-time"
                       type="text"
-                      placeholder="e.g. 10:00 AM to 5:00 PM"
-                      className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm text-gray-500"
+                      placeholder={uiText("e.g. 10:00 AM to 5:00 PM")}
+                      className="bg-white"
                       onChange={(e) => setTime(e.target.value)}
                     />
                   </div>
@@ -202,114 +139,106 @@ const AddEvent = () => {
               </div>
             </div>
 
-            <hr className="border-gray-100 my-8 md:my-10" />
+            <hr className="border-slate-200" />
 
             {/* Section: Location & Schedule */}
-            <div className="mb-8 md:mb-12">
-              <div className="flex items-center gap-3 mb-8">
-                <div className="bg-blue-50 p-2 rounded-lg text-blue-600">
-                  <MapPin className="w-6 h-6" />
+            <div className="bj-form-section">
+              <div className="bj-form-heading">
+                <div className="rounded-md bg-slate-100 p-1.5 text-primary">
+                  <MapPin className="h-4 w-4" aria-hidden="true" />
                 </div>
-                <h2 className="text-2xl font-bold text-gray-900">Venue / Location Details</h2>
+                <h2 className="bj-section-title">{uiText("Venue / Location Details")}</h2>
               </div>
 
-              <div className="grid gap-8">
+              <div className="grid gap-2.5">
 
                 {/* Automatic Location Selector */}
-                <div className="w-full bg-blue-50/50 p-6 rounded-2xl border border-blue-100 shadow-sm relative overflow-visible z-20">
-                  <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
-                    <MapPin className="w-24 h-24 text-blue-800" />
-                  </div>
-                  <Label className="text-gray-900 font-bold text-lg block mb-4 relative z-10">
-                    Search Venue Area <span className="text-red-500">*</span>
-                  </Label>
-                  <div className="relative z-20">
-                    <LocationSelector
-                      onLocationSelect={(data) => {
-                        setAddress(data.fullAddress || "");
-                        setFullAddress(data.fullAddress || "");
-                        setLatitude(data.coordinates?.[1] || null);
-                        setLongitude(data.coordinates?.[0] || null);
-                      }}
-                    />
-                  </div>
-                  <p className="text-sm text-blue-800 mt-3 font-medium relative z-10 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4" /> Please search to set precise coordinates for donors.
-                  </p>
+                <div className="min-w-0 space-y-1">
+                  <Label htmlFor="event-place-search" className="text-slate-700">{uiText("Search Venue Area")}</Label>
+                  <LocationSelector compact inputId="event-place-search" inputDescriptionId="event-place-search-help"
+                    onLocationSelect={(data) => {
+                      setAddress(data.fullAddress || "");
+                      setFullAddress(data.fullAddress || "");
+                      setLatitude(data.coordinates?.[1] ?? null);
+                      setLongitude(data.coordinates?.[0] ?? null);
+                    }}
+                  />
+                  <p id="event-place-search-help" className="text-xs text-slate-600">{uiText("Please search to set precise coordinates for donors.")}</p>
                 </div>
 
                 {/* Event Full Address */}
-                <div className="space-y-2">
-                  <Label className="text-gray-700 font-semibold">
-                    Full Venue Address <span className="text-red-500">*</span>
+                <div className="min-w-0 space-y-1.5">
+                  <Label htmlFor="event-address" className="text-gray-700 font-semibold">
+                    {uiText("Full Venue Address")} <span className="text-red-500">*</span>
                   </Label>
-                  <Textarea
-                    placeholder="Enter precise venue name, hall number, building, society, street..."
+                  <Textarea id="event-address"
+                    placeholder={uiText("Enter precise venue name, hall number, building, society, street...")}
                     required
                     value={address}
-                    className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl min-h-[100px] p-4 shadow-sm"
+                    className="bg-white"
                     onChange={(e) => setAddress(e.target.value)}
                   />
                 </div>
               </div>
             </div>
 
-            <hr className="border-gray-100 my-10" />
+            <hr className="border-slate-200" />
 
             {/* 3. Media & Contact */}
-            <div className="mb-12">
-              <div className="flex items-center gap-3 mb-8">
-                <div className="bg-green-50 p-2 rounded-lg text-green-600">
-                  <Contact className="w-6 h-6" />
+            <div className="bj-form-section">
+              <div className="bj-form-heading">
+                <div className="rounded-md bg-slate-100 p-1.5 text-primary">
+                  <Contact className="h-4 w-4" aria-hidden="true" />
                 </div>
-                <h2 className="text-2xl font-bold text-gray-900">Contact</h2>
+                <h2 className="bj-section-title">{uiText("Contact")}</h2>
               </div>
 
-              <div className="grid md:grid-cols-2 gap-8">
+              <div className="grid gap-2.5 sm:grid-cols-2">
 
                 {/* Contact Controls */}
-                <div className="space-y-6">
-                  <div className="space-y-2">
-                    <Label className="text-gray-700 font-semibold">
-                      Organizer Mobile <span className="text-red-500">*</span>
+                <div className="space-y-3">
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="event-phone" className="text-gray-700 font-semibold">
+                      {uiText("Organizer Mobile")} <span className="text-red-500">*</span>
                     </Label>
-                    <Input
+                    <Input id="event-phone"
                       type="tel"
-                      placeholder="Contact number for queries"
+                      placeholder={uiText("Contact number for queries")}
                       required
-                      className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm font-medium"
+                      className="bg-white"
                       onChange={(e) => setMobileNo(e.target.value)}
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label className="text-gray-700 font-semibold">Contact Email (Optional)</Label>
-                    <Input
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="event-email" className="text-gray-700 font-semibold">{uiText("Email Address")} <span className="text-red-500">*</span></Label>
+                    <Input id="event-email"
                       type="email"
-                      placeholder="organizer@email.com"
-                      className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm"
+                      required placeholder="organizer@email.com"
+                      className="bg-white"
                       onChange={(e) => setEmail(e.target.value)}
                     />
                   </div>
                 </div>
 
                 <ContentImageUploadField
-                  label="Event Cover Image"
-                  hint="Upload an image for the event banner"
+                  label={uiText("Event Cover Image")}
+                  hint={uiText("Upload an image for the event banner")}
                   imageUrl={image}
                   onImageUrlChange={setImage}
-                  buttonLabel="Upload cover image"
+                  buttonLabel={uiText("Upload cover image")} heightClass="min-h-24"
                 />
 
               </div>
             </div>
 
             {/* Submit */}
-            <div className="flex justify-end pt-6 border-t border-gray-100">
+            <div className="flex justify-end border-t border-slate-200 pt-3">
               <Button
                 type="submit"
-                className="w-full md:w-auto h-14 px-12 rounded-xl bg-primary hover:bg-red-700 text-white font-bold text-lg shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all"
+                disabled={submitting}
+                className="w-full sm:w-auto"
               >
-                Publish Event
+                {uiText(submitting ? "Submitting…" : "Publish Event")}
               </Button>
             </div>
 

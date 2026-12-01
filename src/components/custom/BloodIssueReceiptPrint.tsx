@@ -1,5 +1,7 @@
 "use client";
 
+import { usePanelText } from "@/lib/bloodbank-panel-text";
+
 import React, { useRef, useState } from "react";
 import { toPng } from "html-to-image";
 import { jsPDF } from "jspdf";
@@ -32,6 +34,7 @@ export default function BloodIssueReceiptPrint({
   onLayoutChange: (layout: ReceiptPrintLayout) => void;
   onClose?: () => void;
 }) {
+  const tr = usePanelText();
   const containerRef = useRef<HTMLDivElement>(null);
   const [pdfLoading, setPdfLoading] = useState(false);
   const pageCount = getReceiptPrintPages(receipt, layout).length;
@@ -40,7 +43,7 @@ export default function BloodIssueReceiptPrint({
   const handlePrint = () => {
     const ok = openBloodIssueReceiptPrintWindow(receipt, lang, layout);
     if (!ok) {
-      alert("Allow pop-ups to print, or use Download PDF below.");
+      alert(tr("Allow pop-ups to print, or use Download PDF below."));
     }
   };
 
@@ -92,7 +95,7 @@ export default function BloodIssueReceiptPrint({
       pdf.save(`${safeName}_${lang}${suffix}_blood_issue_receipt.pdf`);
     } catch (e) {
       console.error(e);
-      alert("PDF download failed. Try Print → Save as PDF.");
+      alert(tr("PDF download failed. Try Print → Save as PDF."));
     } finally {
       setPdfLoading(false);
     }
@@ -100,32 +103,32 @@ export default function BloodIssueReceiptPrint({
 
   return (
     <div>
-      <div className="flex flex-wrap gap-4 mb-4 items-end justify-between">
+      <div className="flex flex-wrap items-end gap-2.5">
         <div className="flex flex-col gap-1">
           <label htmlFor="receipt-lang-print" className="text-[11px] font-black text-gray-600">
-            Receipt language / પહોંચ ભાષા
+            {tr("Receipt language / પહોંચ ભાષા")}
           </label>
           <ReceiptLangSelect id="receipt-lang-print" value={lang} onChange={onLangChange} />
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor="receipt-layout-print" className="text-[11px] font-black text-gray-600">
-            Print layout
+            {tr("Print layout")}
           </label>
           <ReceiptLayoutSelect id="receipt-layout-print" value={layout} onChange={onLayoutChange} />
         </div>
         <p className="text-xs text-gray-600 max-w-xs">
-          <strong>{pageCount}</strong> print page{pageCount > 1 ? "s" : ""}
-          {layoutHint ? ` — ${layoutHint}` : ""}
+          {tr("{0} print page(s)", [pageCount])}
+          {layoutHint ? ` · ${tr(layoutHint)}` : ""}
         </p>
       </div>
 
       {onClose && (
-        <div className="flex flex-wrap gap-2 mb-4 justify-end">
+        <div className="my-2.5 flex flex-wrap gap-1.5">
           <Button type="button" variant="outline" className="rounded-xl" onClick={onClose}>
-            Close
+            {tr("Close")}
           </Button>
           <Button type="button" variant="outline" className="rounded-xl" onClick={handlePrint}>
-            Print / Save as PDF
+            {tr("Print / Save as PDF")}
           </Button>
           <Button
             type="button"
@@ -133,13 +136,15 @@ export default function BloodIssueReceiptPrint({
             onClick={handleDownloadPdf}
             disabled={pdfLoading}
           >
-            {pdfLoading ? "Creating PDF…" : "Download PDF"}
+            {pdfLoading ? tr("Creating PDF…") : tr("Download PDF")}
           </Button>
         </div>
       )}
 
-      <div ref={containerRef} className="flex flex-col items-center gap-4 bg-slate-100 p-2 print:p-0 print:bg-white">
-        <BloodIssueReceiptDocument receipt={receipt} lang={lang} layout={layout} />
+      <div tabIndex={0} role="region" aria-label={tr("Receipt document")} className="w-full min-w-0 max-w-full overflow-x-auto rounded-md bg-slate-100 p-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+        <div ref={containerRef} className="mx-auto w-max min-w-full">
+          <BloodIssueReceiptDocument receipt={receipt} lang={lang} layout={layout} />
+        </div>
       </div>
     </div>
   );

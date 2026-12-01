@@ -1,5 +1,7 @@
 "use client";
 
+import { usePanelText } from "@/lib/bloodbank-panel-text";
+
 import {
   RECEIPT_LAYOUT_OPTIONS,
   normalizeReceiptPrintLayout,
@@ -17,17 +19,18 @@ export default function ReceiptLayoutSelect({
   onChange: (layout: ReceiptPrintLayout) => void;
   className?: string;
 }) {
+  const tr = usePanelText();
   return (
     <select
       id={id}
-      aria-label="Receipt print layout"
-      className={`h-10 min-w-[220px] rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800 ${className}`}
+      aria-label={tr("Receipt print layout")}
+      className={`h-10 w-full min-w-0 rounded-md border border-gray-200 bg-white px-2 text-sm text-gray-800 ${className}`}
       value={normalizeReceiptPrintLayout(value)}
       onChange={(e) => onChange(normalizeReceiptPrintLayout(e.target.value))}
     >
       {RECEIPT_LAYOUT_OPTIONS.map((o) => (
         <option key={o.id} value={o.id}>
-          {o.label}
+          {tr(o.label)}
         </option>
       ))}
     </select>

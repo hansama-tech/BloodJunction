@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { db } from "../../../../../db/connect";
 import { getAuthUserFromRequest } from "@/lib/server-auth";
 import { canOperateBloodBank } from "@/lib/bloodbank-access";
+import { applyBloodRequestIssue, ISSUE_ERROR_MESSAGES } from "@/lib/blood-issue";
 import { bloodRequestIssuedToLabel } from "@/lib/blood-request-label";
-import { allowedBloodUnitTransition, bloodUnitTransitionBlockReason } from "@/lib/blood-unit-status";
+import { allowedBloodUnitTransition, bloodUnitTransitionBlockReason, bloodUnitReleaseError } from "@/lib/blood-unit-status";
 import { shouldSyncStockCounters, STOCK_KEY_BY_GROUP as stockKeyByGroup } from "@/lib/bloodbank-inventory";
 
 function getDelta(prevStatus: string, nextStatus: string) {
@@ -11,10 +12,6 @@ function getDelta(prevStatus: string, nextStatus: string) {
   const isAvailable = nextStatus === "AVAILABLE";
   if (wasAvailable === isAvailable) return 0;
   return isAvailable ? 1 : -1;
-}
-
-function normTerritory(s: string) {
-  return (s || "").trim().toLowerCase().replace(/\s+/g, " ");
 }
 
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
@@ -68,14 +65,21 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
           ? body.donorName.trim()
           : donor.fullName;
       const linked = await db.bloodUnit.update({
-        where: { id },
-        data: { donorId: donor.id as any, donorName },
+        where: { id, updatedAt: existing.updatedAt },
+        data: { donorId: donor.id as any, donorName, updatedByUserId: user.id },
       });
       return NextResponse.json({ success: true, data: linked });
     }
 
     const nextStatus = (body?.status ?? existing.status) as string;
-    const nextTestStatus = (body?.testStatus ?? existing.testStatus) as string;
+    const nextTestStatus = body?.testStatus ?? existing.testStatus;
+    if (!["PENDING", "PASSED", "FAILED"].includes(nextTestStatus)) {
+      return NextResponse.json({ success: false, message: "Invalid test result." }, { status: 400 });
+    }
+    const expiryDate = body?.expiryDate ? new Date(body.expiryDate) : existing.expiryDate;
+    if (expiryDate && !Number.isFinite(expiryDate.getTime())) {
+      return NextResponse.json({ success: false, message: "Invalid expiry date." }, { status: 400 });
+    }
     const fromStatus = String(existing.status ?? "");
 
     if (fromStatus !== nextStatus && !allowedBloodUnitTransition(fromStatus, nextStatus)) {
@@ -85,6 +89,9 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     }
 
     const becomingIssued = nextStatus === "ISSUED" && fromStatus !== "ISSUED";
+    if (becomingIssued && (body?.testStatus != null || body?.expiryDate != null)) {
+      return NextResponse.json({ success: false, message: "Save test results and expiry before issuing the unit." }, { status: 400 });
+    }
     let issuedTo: string | null =
       body?.issuedTo != null ? String(body.issuedTo).trim() || null : (existing.issuedTo as string | null);
     let bloodRequestId: string | null =
@@ -118,61 +125,25 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     const stockKey = stockKeyByGroup[existing.bloodGroup];
 
     const updated = await db.$transaction(async (tx) => {
+      if ((nextStatus === "AVAILABLE" && fromStatus !== nextStatus) || becomingIssued) {
+        const error = bloodUnitReleaseError({ testStatus: nextTestStatus, expiryDate });
+        if (error) throw new Error(error);
+      }
       const bank = await tx.bloodBank.findFirst({
         where: { id: existing.bloodBankId as any },
-        select: { state: true, district: true, inventoryMode: true },
+        select: { id: true, state: true, district: true, inventoryMode: true },
       });
       if (!bank) throw new Error("BANK_NOT_FOUND");
       const syncStock = shouldSyncStockCounters(bank.inventoryMode);
 
+      const issuedAt = new Date();
       if (becomingIssued && bloodRequestId) {
-        const bloodReq = await tx.bloodRequest.findFirst({ where: { id: bloodRequestId as any } });
-        if (!bloodReq) {
-          throw new Error("REQUEST_NOT_FOUND");
-        }
-
-        const stage = String(bloodReq.stage ?? "");
-        const bankId = String(existing.bloodBankId);
-
-        if (stage === "CLAIMED") {
-          if (String(bloodReq.assignedBloodBankId ?? "") !== bankId) {
-            throw new Error("REQUEST_NOT_YOURS");
-          }
-        } else if (stage === "OPEN") {
-          const sameState = normTerritory(bloodReq.state) === normTerritory(bank.state);
-          const sameDistrict = normTerritory(bloodReq.district) === normTerritory(bank.district);
-          if (!sameState || !sameDistrict) {
-            throw new Error("REQUEST_OUT_OF_AREA");
-          }
-          await tx.bloodRequest.update({
-            where: { id: bloodRequestId as any },
-            data: {
-              stage: "CLAIMED",
-              assignedBloodBankId: bankId as any,
-              assignedAt: new Date(),
-            },
-          });
-        } else if (stage === "FULFILLED") {
-          throw new Error("REQUEST_ALREADY_FULFILLED");
-        } else {
-          throw new Error("REQUEST_NOT_OPEN");
-        }
-
-        issuedTo = bloodRequestIssuedToLabel(bloodReq);
-
-        await tx.bloodRequest.update({
-          where: { id: bloodRequestId as any },
-          data: {
-            stage: "FULFILLED",
-            fulfilledAt: new Date(),
-            status: "APPROVED",
-            assignedBloodBankId: bankId as any,
-          },
-        });
+        const request = await applyBloodRequestIssue(tx, bloodRequestId, bank, [existing], issuedAt);
+        issuedTo = bloodRequestIssuedToLabel(request);
       }
 
       const unit = await tx.bloodUnit.update({
-        where: { id },
+        where: { id, updatedAt: existing.updatedAt },
         data: {
           status: nextStatus as any,
           testStatus: nextTestStatus as any,
@@ -180,10 +151,11 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
           testedAt: body?.testedAt
             ? new Date(body.testedAt)
             : existing.testedAt ?? (nextTestStatus !== "PENDING" ? new Date() : null),
-          expiryDate: body?.expiryDate ? new Date(body.expiryDate) : existing.expiryDate ?? null,
+          expiryDate,
           issuedTo,
           bloodRequestId: becomingIssued ? bloodRequestId : existing.bloodRequestId,
-          issuedAt: becomingIssued ? new Date() : existing.issuedAt ?? null,
+          issuedAt: becomingIssued ? issuedAt : existing.issuedAt ?? null,
+          updatedByUserId: user.id,
         },
         include: {
           bloodRequest: {
@@ -215,16 +187,12 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     return NextResponse.json({ success: true, data: updated });
   } catch (err: any) {
     const msg = String(err?.message ?? "");
-    const map: Record<string, string> = {
-      REQUEST_NOT_FOUND: "Blood request not found.",
-      REQUEST_NOT_YOURS: "This request is claimed by another blood bank.",
-      REQUEST_OUT_OF_AREA: "This open request is outside your branch area.",
-      REQUEST_ALREADY_FULFILLED: "This request is already fulfilled.",
-      REQUEST_NOT_OPEN: "This request cannot be linked (not open or claimed).",
-      BANK_NOT_FOUND: "Blood bank not found.",
-    };
+    const map = ISSUE_ERROR_MESSAGES;
     if (map[msg]) {
       return NextResponse.json({ success: false, message: map[msg] }, { status: 400 });
+    }
+    if (err?.code === "P2025" || err?.code === "P2034") {
+      return NextResponse.json({ success: false, message: "The unit changed. Refresh it and try again." }, { status: 409 });
     }
     return NextResponse.json({ success: false, message: "Failed to update unit" }, { status: 500 });
   }

@@ -69,6 +69,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     if (ISSUE_ERROR_MESSAGES[msg]) {
       return NextResponse.json({ success: false, message: ISSUE_ERROR_MESSAGES[msg] }, { status: 400 });
     }
+    if (["P2002", "P2025", "P2034"].includes(err?.code)) {
+      return NextResponse.json({ success: false, message: "Stock or request changed. Refresh and try again." }, { status: 409 });
+    }
     return NextResponse.json({ success: false, message: "Failed to create issue receipt" }, { status: 500 });
   }
 }

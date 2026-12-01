@@ -6,7 +6,7 @@ import {
 } from "@/lib/admin-auth";
 
 function requiresAdminAuth(pathname: string): boolean {
-  return pathname.startsWith("/admin") || isAdminProtectedApiPath(pathname);
+  return pathname === "/admin" || pathname.startsWith("/admin/") || isAdminProtectedApiPath(pathname);
 }
 
 export function middleware(request: NextRequest) {
@@ -17,7 +17,10 @@ export function middleware(request: NextRequest) {
   }
 
   if (verifyAdminBasicAuth(request)) {
-    return NextResponse.next();
+    const response = NextResponse.next();
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return response;
   }
 
   return adminUnauthorizedResponse();

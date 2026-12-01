@@ -25,6 +25,7 @@ model User {
   bloodBankStaff BloodBankStaff[]
   ownedBloodBankOrganizations BloodBankOrganization[] @relation("BloodBankOrgOwner")
   notifications Notification[]
+  bloodUnitsUpdated BloodUnit[] @relation("BloodUnitUpdatedBy")
 
   donationCount Int      @default(0)
   badges        String[]
@@ -294,6 +295,8 @@ model BloodUnit {
   bloodRequest   BloodRequest? @relation(fields: [bloodRequestId], references: [id])
   bloodIssueReceiptId String? @db.ObjectId
   bloodIssueReceipt   BloodIssueReceipt? @relation(fields: [bloodIssueReceiptId], references: [id])
+  updatedByUserId String? @db.ObjectId
+  updatedByUser User? @relation("BloodUnitUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -389,6 +392,20 @@ model Notification {
   link      String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model AdminActivity {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  category     String
+  action       String
+  source       String
+  actor        String?
+  targetId     String?
+  targetLabel  String?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt, id])
+  @@index([category, createdAt, id])
 }
 
 model SystemSetting {

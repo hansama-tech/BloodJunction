@@ -3,6 +3,10 @@ import { db } from "../../../../../../db/connect";
 import { getAuthUserFromRequest } from "@/lib/server-auth";
 import { canOperateBloodBank } from "@/lib/bloodbank-access";
 import { haversineKm, parseRadiusKmQuery, roundKm } from "@/lib/geo";
+import { getBloodRequestUnitProgress } from "@/lib/blood-request-quantity";
+import type { Prisma } from "@prisma/client";
+
+const requestInclude = { _count: { select: { issuedUnits: { where: { status: "ISSUED" } } } } } satisfies Prisma.BloodRequestInclude;
 
 function normTerritory(s: string) {
   return (s || "").trim().toLowerCase().replace(/\s+/g, " ");
@@ -28,6 +32,9 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
 
     const url = new URL(req.url);
     const scope = url.searchParams.get("scope") || "open"; // open | claimed | all
+    if (scope !== "open" && scope !== "claimed" && scope !== "all") {
+      return NextResponse.json({ success: false, message: "Invalid request scope" }, { status: 400 });
+    }
     const radiusKm = parseRadiusKmQuery(url.searchParams.get("radiusKm"));
 
     const coordsOk =
@@ -36,35 +43,42 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
       Number.isFinite(bank.latitude) &&
       Number.isFinite(bank.longitude);
 
-    const where: any = {};
+    const where: Prisma.BloodRequestWhereInput = {};
     if (scope === "open") {
       where.stage = "OPEN";
-      where.state = bankState;
-      where.district = bankDistrict;
+      where.status = "PENDING";
+      where.state = { equals: bankState, mode: "insensitive" };
+      where.district = { equals: bankDistrict, mode: "insensitive" };
     } else if (scope === "claimed") {
       where.assignedBloodBankId = id;
-      where.stage = { in: ["CLAIMED", "FULFILLED"] };
+      where.OR = [{ stage: "CLAIMED", status: "PENDING" }, { stage: "FULFILLED" }];
     } else if (scope === "all") {
       where.state = bankState;
       where.district = bankDistrict;
     }
 
-    let requests = await db.bloodRequest.findMany({
+    let records = await db.bloodRequest.findMany({
       where,
+      include: requestInclude,
       orderBy: { createdAt: "desc" },
       ...(scope === "claimed" ? {} : radiusKm ? { take: 600 } : {}),
     });
 
     const ns = normTerritory(bankState);
     const nd = normTerritory(bankDistrict);
-    if (requests.length === 0 && scope === "open" && nd !== "") {
+    if (records.length === 0 && scope === "open" && nd !== "") {
       const broad = await db.bloodRequest.findMany({
-        where: { stage: "OPEN" },
+        where: { stage: "OPEN", status: "PENDING" },
+        include: requestInclude,
         orderBy: { createdAt: "desc" },
         take: radiusKm ? 800 : 400,
       });
-      requests = broad.filter((r) => normTerritory(r.state) === ns && normTerritory(r.district) === nd);
+      records = broad.filter((r) => normTerritory(r.state) === ns && normTerritory(r.district) === nd);
     }
+    const requests = records.map(({ _count, ...record }) => ({
+      ...record,
+      unitProgress: getBloodRequestUnitProgress(record.bloodQuantity, _count.issuedUnits),
+    }));
 
     if (radiusKm && coordsOk && (scope === "open" || scope === "all")) {
       const withinRadius: Array<(typeof requests)[number] & { distanceKm: number }> = [];

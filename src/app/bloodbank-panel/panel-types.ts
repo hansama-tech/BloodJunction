@@ -12,3 +12,5 @@ export type WalkinGeo = {
 };
 
 export type BloodUnitUiStatus = "COLLECTED" | "TESTING" | "AVAILABLE" | "ISSUED" | "DISCARDED";
+export type UnitExpiryFilter = "all" | "expired" | "notExpired" | "soon";
+export type RequestView = "open" | "claimed" | "partial" | "fulfilled";

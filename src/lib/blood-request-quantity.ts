@@ -21,3 +21,12 @@ export function parseUnitsFromBloodQuantity(raw: string | null | undefined): num
   if (/\b1\s*unit\b/.test(s)) return 1;
   return null;
 }
+
+export function getBloodRequestUnitProgress(quantity: string | null | undefined, issuedUnits: number) {
+  const requestedUnits = parseUnitsFromBloodQuantity(quantity);
+  return {
+    requestedUnits,
+    issuedUnits,
+    remainingUnits: requestedUnits === null ? null : Math.max(0, requestedUnits - issuedUnits),
+  };
+}

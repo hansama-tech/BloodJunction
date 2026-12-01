@@ -1,7 +1,9 @@
 "use client";
+import { usePublicText, usePublicFormMessages } from "@/lib/public-page-text";
+import { useContentSubmission } from "@/lib/use-content-submission";
+import RegionFields from "@/components/custom/RegionFields";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   Select,
   SelectContent,
@@ -13,14 +15,14 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/use-toast";
-import axios from "axios";
-import Cookies from "js-cookie";
-import { useRouter } from "next/navigation";
 import LocationSelector from "@/components/custom/LocationSelector";
-import { Stethoscope, Droplets, MapPin, Contact, CheckCircle2 } from "lucide-react";
+import { Stethoscope, Droplets, MapPin, Contact } from "lucide-react";
 import { formatBloodQuantityUnits } from "@/lib/blood-request-quantity";
+import { indiaToday } from "@/lib/public-directory";
 
 const RequestBlood = () => {
+  const tr = usePublicText();
+  const validation = usePublicFormMessages();
   const bloodcat = ["A-", "A+", "AB-", "AB+", "B-", "B+", "O-", "O+"];
 
   const [patientName, setPatientName] = useState("");
@@ -41,155 +43,100 @@ const RequestBlood = () => {
   const [priorityType, setPriorityType] = useState("Urgent");
   const [email, setEmail] = useState("");
   const [message, setMassage] = useState("");
-  const [tokanId, setTokanId] = useState<any>("");
+  const { submit, submitting } = useContentSubmission(true);
 
-  const router = useRouter();
-
-  // Auth check
-  useEffect(() => {
-    const tokanid = Cookies.get("userID");
-    setTokanId(tokanid);
-    if (!tokanid) {
-      router.push("/login");
-    }
-
-    setPriorityType("Urgent")
-  }, []);
-
-  // Auth check
-  const SubmitBloodRequest = async (e: any) => {
-    e.preventDefault();
-    if (
-      !patientName ||
-      !doctorName ||
-      !bloodGroup ||
-      !state ||
-      !district ||
-      !city ||
-      !pincode ||
-      !hospitalAdd ||
-      !unitsRequired ||
-      !mobileNo ||
-      !priorityType ||
-      !needDate ||
-      !tokanId
-    ) {
-      toast({
-        title: "Please fill all required fields",
-        variant: "destructive",
-      });
+  const SubmitBloodRequest = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const units = Number(unitsRequired);
+    if (!Number.isInteger(units) || units < 1 || units > 100) {
+      toast({ title: tr("Enter the required number of units"), variant: "destructive" });
       return;
     }
-    try {
-      await axios.post("/api/requestblood", {
-        patientName,
-        DoctorName: doctorName,
-        bloodGroup,
-        state,
-        district,
-        city,
-        pincode,
-        fullAddress,
-        latitude,
-        longitude,
-        hospitalAddress: hospitalAdd,
-        bloodQuantity: formatBloodQuantityUnits(Number(unitsRequired)),
-        mobileNo,
-        priorityType,
-        email,
-        needDate,
-        message: [message, quantityNote.trim() ? `Doctor note: ${quantityNote.trim()}` : ""].filter(Boolean).join("\n"),
-        userId: tokanId,
-      });
-      toast({
-        title: "Blood Request Successfully ✅",
-        variant: "default",
-      });
-      window.location.reload();
-    } catch (err) {
-      toast({
-        title: "Something went wrong",
-        variant: "destructive",
-      });
+    if (!patientName.trim() || !bloodGroup || !state.trim() || !district.trim() || !city.trim() ||
+        !pincode.trim() || !hospitalAdd.trim() || !mobileNo.trim() || !needDate) {
+      toast({ title: tr("Complete all required fields"), variant: "destructive" });
+      return;
     }
+
+    await submit("/api/requestblood", {
+      patientName, DoctorName: doctorName, bloodGroup, state, district, city, pincode,
+      fullAddress, latitude, longitude, hospitalAddress: hospitalAdd,
+      bloodQuantity: formatBloodQuantityUnits(units), mobileNo, priorityType, email, needDate,
+      message: [message, quantityNote.trim() ? "Doctor note: " + quantityNote.trim() : ""].filter(Boolean).join("\n"),
+    }, "requests", () => toast({ title: tr("Blood request published") }));
   };
+  function updateRegion(setValue: (value: string) => void, value: string) {
+    setValue(value);
+    setFullAddress("");
+    setLatitude(null);
+    setLongitude(null);
+  }
+
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col relative overflow-hidden pb-12">
-      {/* Background patterns */}
-      <div className="absolute inset-0 bg-grid-pattern z-0 pointer-events-none opacity-50"></div>
-      <div className="absolute top-0 right-0 -mr-40 -mt-40 w-96 h-96 rounded-full bg-red-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob"></div>
-      <div className="absolute bottom-0 left-0 -ml-40 -mb-40 w-96 h-96 rounded-full bg-rose-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob animation-delay-2000"></div>
-
-      <main className="flex-1 w-full max-w-[900px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 md:pt-12 z-10">
+    <div className="bj-page-compact">
+      <main className="bj-container-narrow">
 
         {/* Page Header */}
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-100 text-primary mb-6 shadow-inner">
-            <Droplets className="w-8 h-8 fill-current" />
-          </div>
-          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-gray-900 mb-4">
-            Request <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-600 to-rose-400">Blood</span>
-          </h1>
-          <p className="text-gray-600 text-lg max-w-2xl mx-auto">
-            In need of blood? Fill out the form below with the patient&apos;s details and we will help connect you with donors in your area.
+        <div className="mb-3">
+          <h1 className="bj-title">{tr("Request Blood")}</h1>
+          <p className="bj-description">
+            {tr("In need of blood? Fill out the form below with the patient's details and we will help connect you with donors in your area.")}
           </p>
         </div>
 
         {/* Main Form Container */}
-        <div className="bg-white rounded-3xl shadow-xl border border-gray-100">
-          <div className="h-2 w-full bg-gradient-to-r from-red-600 via-rose-500 to-orange-400 rounded-t-3xl"></div>
-
-          <form onSubmit={SubmitBloodRequest} className="p-4 sm:p-8 md:p-12">
+        <div className="bj-surface">
+          <form {...validation} onSubmit={SubmitBloodRequest} className="bj-form bj-submission-form">
 
             {/* 1. Patient & Medical Details */}
-            <div className="mb-12">
-              <div className="flex items-center gap-3 mb-8">
-                <div className="bg-red-50 p-2 rounded-lg text-primary">
-                  <Stethoscope className="w-6 h-6" />
+            <div className="bj-form-section">
+              <div className="bj-form-heading">
+                <div className="rounded-md bg-slate-100 p-1.5 text-primary">
+                  <Stethoscope className="h-4 w-4" aria-hidden="true" />
                 </div>
-                <h2 className="text-2xl font-bold text-gray-900">Patient & Medical Details</h2>
+                <h2 className="bj-section-title">{tr("Patient & Medical Details")}</h2>
               </div>
 
-              <div className="grid gap-6">
+              <div className="grid gap-2.5">
 
                 {/* Patient & Doctor Name */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <Label className="text-gray-700 font-semibold">
-                      Patient Name <span className="text-red-500">*</span>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="request-patient" className="text-gray-700 font-semibold">
+                      {tr("Patient Name")} <span className="text-red-500">*</span>
                     </Label>
-                    <Input
+                    <Input id="request-patient"
                       type="text"
-                      placeholder="Enter patient name"
+                      placeholder={tr("Enter patient name")}
                       required
-                      className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm"
+                      className="bg-white"
                       onChange={(e) => setPatientName(e.target.value)}
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label className="text-gray-700 font-semibold">
-                      Doctor Name <span className="text-red-500">*</span>
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="request-doctor" className="text-gray-700 font-semibold">
+                      {tr("Doctor Name")} <span className="text-red-500">*</span>
                     </Label>
-                    <Input
+                    <Input id="request-doctor"
                       type="text"
-                      placeholder="Enter doctor's name"
+                      placeholder={tr("Enter doctor's name")}
                       required
-                      className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm"
+                      className="bg-white"
                       onChange={(e) => setDoctorName(e.target.value)}
                     />
                   </div>
                 </div>
 
                 {/* Blood Group & Quantity */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <Label className="text-gray-700 font-semibold">
-                      Required Blood Group <span className="text-red-500">*</span>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="request-group" className="text-gray-700 font-semibold">
+                      {tr("Required Blood Group")} <span className="text-red-500">*</span>
                     </Label>
                     <Select onValueChange={(value) => setBoodGroup(value)} required>
-                      <SelectTrigger className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm font-medium">
-                        <SelectValue placeholder="Select Blood Group" />
+                      <SelectTrigger id="request-group" className="bg-white">
+                        <SelectValue placeholder={tr("Select Blood Group")} />
                       </SelectTrigger>
                       <SelectContent className="rounded-xl border-gray-100 shadow-lg">
                         {bloodcat.map((x) => (
@@ -200,30 +147,19 @@ const RequestBlood = () => {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-2">
-                    <Label className="text-gray-700 font-semibold">
-                      Units required (bags) <span className="text-red-500">*</span>
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="request-units" className="text-gray-700 font-semibold">
+                      {tr("Units required (bags)")} <span className="text-red-500">*</span>
                     </Label>
-                    <Select value={unitsRequired} onValueChange={setUnitsRequired} required>
-                      <SelectTrigger className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm font-medium">
-                        <SelectValue placeholder="How many bags?" />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-xl border-gray-100 shadow-lg">
-                        {["1", "2", "3", "4", "5"].map((n) => (
-                          <SelectItem key={n} value={n} className="font-semibold">
-                            {n === "5" ? "5+ units" : `${n} unit${n === "1" ? "" : "s"}`}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <p className="text-xs text-gray-500">1 unit = one whole blood bag (~350 ml). Banks issue full bags only.</p>
+                    <Input id="request-units" aria-label={tr("Units required")} type="number" inputMode="numeric" min={1} max={100} step={1} required value={unitsRequired} onChange={(event) => setUnitsRequired(event.target.value)} />
+                    <p className="text-xs text-gray-500">{tr("Enter the number of units advised by your hospital.")}</p>
                   </div>
-                  <div className="space-y-2 md:col-span-2">
-                    <Label className="text-gray-700 font-semibold">Doctor note (optional)</Label>
-                    <Input
+                  <div className="min-w-0 space-y-1.5 sm:col-span-2">
+                    <Label htmlFor="request-note" className="text-gray-700 font-semibold">{tr("Doctor note (optional)")}</Label>
+                    <Input id="request-note"
                       type="text"
-                      placeholder="e.g. ~600 ml advised — bank will issue 2 units"
-                      className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm"
+                      placeholder={tr("Optional details from the hospital")}
+                      className="bg-white"
                       value={quantityNote}
                       onChange={(e) => setQuantityNote(e.target.value)}
                     />
@@ -231,29 +167,30 @@ const RequestBlood = () => {
                 </div>
 
                 {/* Date Need & Priority */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <Label className="text-gray-700 font-semibold">
-                      When is it needed? <span className="text-red-500">*</span>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="request-date" className="text-gray-700 font-semibold">
+                      {tr("When is it needed?")} <span className="text-red-500">*</span>
                     </Label>
-                    <Input
+                    <Input id="request-date"
                       type="date"
+                      min={indiaToday()}
                       required
-                      className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm"
+                      className="bg-white"
                       onChange={(e) => setNeedDate(e.target.value)}
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label className="text-gray-700 font-semibold">
-                      Priority Level <span className="text-red-500">*</span>
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="request-priority" className="text-gray-700 font-semibold">
+                      {tr("Priority Level")} <span className="text-red-500">*</span>
                     </Label>
                     <Select defaultValue="Urgent" onValueChange={(value) => setPriorityType(value)} required>
-                      <SelectTrigger className="bg-orange-50 border-orange-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm font-bold text-orange-700">
-                        <SelectValue placeholder="Select Priority" />
+                      <SelectTrigger id="request-priority" className="bg-white">
+                        <SelectValue placeholder={tr("Select Priority")} />
                       </SelectTrigger>
                       <SelectContent className="rounded-xl border-gray-100 shadow-lg">
-                        <SelectItem value="Urgent" className="font-bold text-red-600 focus:bg-red-50 focus:text-red-700">Urgent</SelectItem>
-                        <SelectItem value="Normal" className="font-medium text-gray-700">Normal</SelectItem>
+                        <SelectItem value="Urgent" className="font-bold text-red-600 focus:bg-red-50 focus:text-red-700">{tr("Urgent")}</SelectItem>
+                        <SelectItem value="Normal" className="font-medium text-gray-700">{tr("Normal")}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -262,74 +199,52 @@ const RequestBlood = () => {
               </div>
             </div>
 
-            <hr className="border-gray-100 my-10" />
+            <hr className="border-slate-200" />
 
             {/* 2. Hospital & Location */}
-            <div className="mb-12">
-              <div className="flex items-center gap-3 mb-8">
-                <div className="bg-blue-50 p-2 rounded-lg text-blue-600">
-                  <MapPin className="w-6 h-6" />
+            <div className="bj-form-section">
+              <div className="bj-form-heading">
+                <div className="rounded-md bg-slate-100 p-1.5 text-primary">
+                  <MapPin className="h-4 w-4" aria-hidden="true" />
                 </div>
-                <h2 className="text-2xl font-bold text-gray-900">Hospital & Location</h2>
+                <h2 className="bj-section-title">{tr("Hospital & Location")}</h2>
               </div>
 
-              <div className="grid gap-8">
+              <div className="grid gap-2.5">
 
                 {/* Automatic Location Selector */}
-                <div className="w-full bg-blue-50/50 p-6 rounded-2xl border border-blue-100 shadow-sm relative overflow-visible z-20">
-                  <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
-                    <MapPin className="w-24 h-24 text-blue-800" />
-                  </div>
-                  <Label className="text-gray-900 font-bold text-lg block mb-4 relative z-10">
-                    Search Hospital City/Area <span className="text-red-500">*</span>
-                  </Label>
-                  <div className="relative z-20">
-                    <LocationSelector
-                      onLocationSelect={(data) => {
-                        setState(data.state || "");
-                        setDistrict(data.district || "");
-                        setCity(data.city || "");
-                        setPincode(data.pincode || "");
-                        setFullAddress(data.fullAddress || "");
-                        setLatitude(data.coordinates?.[1] || null);
-                        setLongitude(data.coordinates?.[0] || null);
-                      }}
-                    />
-                  </div>
-                  <p className="text-sm text-blue-800 mt-3 font-medium relative z-10 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4" /> This will automatically locate the State, District, City, and Pincode.
-                  </p>
+                <div className="min-w-0 space-y-1">
+                  <Label htmlFor="request-place-search" className="text-slate-700">{tr("Search by place")}</Label>
+                  <LocationSelector compact inputId="request-place-search" inputDescriptionId="request-place-search-help"
+                    onLocationSelect={(data) => {
+                      setState(data.state || "");
+                      setDistrict(data.district || "");
+                      setCity(data.city || "");
+                      setPincode(data.pincode || "");
+                      setFullAddress(data.fullAddress || "");
+                      setLatitude(data.coordinates?.[1] ?? null);
+                      setLongitude(data.coordinates?.[0] ?? null);
+                    }}
+                  />
+                  <p id="request-place-search-help" className="text-xs text-slate-600">{tr("Choose a search result or enter the hospital region below.")}</p>
                 </div>
 
-                {/* Auto-filled Information Preview */}
-                <div className="bg-gray-50 p-6 rounded-2xl border border-gray-200 grid grid-cols-2 md:grid-cols-4 gap-6">
-                  <div>
-                    <Label className="text-xs text-gray-500 font-bold uppercase tracking-wider">State</Label>
-                    <div className="font-semibold text-gray-900 mt-1">{state || <span className="text-gray-400 font-normal">Pending</span>}</div>
-                  </div>
-                  <div>
-                    <Label className="text-xs text-gray-500 font-bold uppercase tracking-wider">District</Label>
-                    <div className="font-semibold text-gray-900 mt-1">{district || <span className="text-gray-400 font-normal">Pending</span>}</div>
-                  </div>
-                  <div>
-                    <Label className="text-xs text-gray-500 font-bold uppercase tracking-wider">City/Taluka</Label>
-                    <div className="font-semibold text-gray-900 mt-1">{city || <span className="text-gray-400 font-normal">Pending</span>}</div>
-                  </div>
-                  <div>
-                    <Label className="text-xs text-gray-500 font-bold uppercase tracking-wider">Pincode</Label>
-                    <div className="font-semibold text-gray-900 mt-1">{pincode || <span className="text-gray-400 font-normal">Pending</span>}</div>
-                  </div>
-                </div>
+                <RegionFields fields={[
+                  { id: "request-state", label: tr("State"), value: state, onChange: (value) => updateRegion(setState, value) },
+                  { id: "request-district", label: tr("District"), value: district, onChange: (value) => updateRegion(setDistrict, value) },
+                  { id: "request-city", label: tr("City or taluka"), value: city, onChange: (value) => updateRegion(setCity, value) },
+                  { id: "request-pincode", label: tr("Pincode"), value: pincode, onChange: setPincode },
+                ]} />
 
                 {/* Hospital Full Address */}
-                <div className="space-y-2">
-                  <Label className="text-gray-700 font-semibold">
-                    Hospital Name & Precise Address <span className="text-red-500">*</span>
+                <div className="min-w-0 space-y-1.5">
+                  <Label htmlFor="request-hospital" className="text-gray-700 font-semibold">
+                    {tr("Hospital Name & Precise Address")} <span className="text-red-500">*</span>
                   </Label>
-                  <Textarea
-                    placeholder="Enter full hospital name, ward number, floor, building layout, street..."
+                  <Textarea id="request-hospital"
+                    placeholder={tr("Enter full hospital name, ward number, floor, building layout, street...")}
                     required
-                    className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl min-h-[120px] p-4 shadow-sm"
+                    className="bg-white"
                     onChange={(e) => setHospitalAdd(e.target.value)}
                   />
                 </div>
@@ -337,47 +252,47 @@ const RequestBlood = () => {
               </div>
             </div>
 
-            <hr className="border-gray-100 my-10" />
+            <hr className="border-slate-200" />
 
             {/* 3. Contact Details */}
-            <div className="mb-12">
-              <div className="flex items-center gap-3 mb-8">
-                <div className="bg-green-50 p-2 rounded-lg text-green-600">
-                  <Contact className="w-6 h-6" />
+            <div className="bj-form-section">
+              <div className="bj-form-heading">
+                <div className="rounded-md bg-slate-100 p-1.5 text-primary">
+                  <Contact className="h-4 w-4" aria-hidden="true" />
                 </div>
-                <h2 className="text-2xl font-bold text-gray-900">Contact Details</h2>
+                <h2 className="bj-section-title">{tr("Contact Details")}</h2>
               </div>
 
-              <div className="grid gap-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <Label className="text-gray-700 font-semibold">
-                      Contact Mobile Number <span className="text-red-500">*</span>
+              <div className="grid gap-2.5">
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="request-phone" className="text-gray-700 font-semibold">
+                      {tr("Contact Mobile Number")} <span className="text-red-500">*</span>
                     </Label>
-                    <Input
+                    <Input id="request-phone"
                       type="tel"
-                      placeholder="10-digit mobile number"
+                      placeholder={tr("10-digit mobile number")}
                       required
-                      className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm font-medium"
+                      className="bg-white"
                       onChange={(e) => setMobileNo(e.target.value)}
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label className="text-gray-700 font-semibold">Contact Email (Optional)</Label>
-                    <Input
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="request-email" className="text-gray-700 font-semibold">{tr("Contact Email (Optional)")}</Label>
+                    <Input id="request-email"
                       type="email"
                       placeholder="your.email@example.com"
-                      className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl h-12 px-4 shadow-sm"
+                      className="bg-white"
                       onChange={(e) => setEmail(e.target.value)}
                     />
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <Label className="text-gray-700 font-semibold">Additional Message / Note (Optional)</Label>
-                  <Textarea
-                    className="bg-gray-50 border-gray-200 focus:bg-white transition-colors rounded-xl min-h-[100px] p-4 shadow-sm"
-                    placeholder="Any specific requirements or instructions for the donor..."
+                <div className="min-w-0 space-y-1.5">
+                  <Label htmlFor="request-message" className="text-gray-700 font-semibold">{tr("Additional Message / Note (Optional)")}</Label>
+                  <Textarea id="request-message"
+                    className="bg-white"
+                    placeholder={tr("Any specific requirements or instructions for the donor...")}
                     onChange={(e) => setMassage(e.target.value)}
                   />
                 </div>
@@ -385,21 +300,22 @@ const RequestBlood = () => {
             </div>
 
             {/* Submit */}
-            <div className="flex flex-col items-end pt-6 border-t border-gray-100 gap-4">
+            <div className="grid items-start gap-2.5 border-t border-slate-200 pt-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <div className="min-w-0 space-y-1.5">
+                <p className="text-sm text-slate-600">
+                  {tr("The patient name, hospital, and contact number appear on the public request and can be included when it is shared. Use a contact number you have permission to publish.")}
+                </p>
+                <a href="https://t.me/bloodjunctionalerts" target="_blank" rel="noopener noreferrer" className="inline-block text-sm font-medium text-primary underline underline-offset-2">
+                  {tr("Join our Telegram Alerts Channel")}
+                </a>
+              </div>
               <Button
                 type="submit"
-                className="w-full md:w-auto h-14 px-12 rounded-xl bg-primary hover:bg-red-700 text-white font-bold text-lg shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all"
+                disabled={submitting}
+                className="w-full sm:w-auto"
               >
-                Submit Blood Request
+                {submitting ? tr("Submitting…") : tr("Submit Blood Request")}
               </Button>
-              <div className="w-full md:w-auto text-center md:text-right">
-                <p className="text-sm font-medium text-gray-500">
-                  Want faster responses? <br className="md:hidden" />
-                  <a href="https://t.me/bloodjunctionalerts" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-700 font-bold underline underline-offset-4 decoration-2 transition-colors">
-                    Join our Telegram Alerts Channel
-                  </a>
-                </p>
-              </div>
             </div>
 
           </form>

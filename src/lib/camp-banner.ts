@@ -5,7 +5,7 @@ export const CAMP_BANNER_IDS = ["A", "B"] as const;
 export type CampBannerId = (typeof CAMP_BANNER_IDS)[number];
 
 export const CAMP_BANNER_PRESET_IMAGE: Record<CampBannerId, string> = {
-  A: "/camp-banners/banner-a.svg",
+  A: "/camp-banners/community-registration.jpg",
   B: "/camp-banners/banner-b.svg",
 };
 

@@ -24,6 +24,7 @@ export async function GET(_req: Request, { params }: { params: { id: string; cam
       where: { bloodBankId: bankId as any, bloodBankCampId: campId as any },
       orderBy: { collectedAt: "desc" },
       take: 500,
+      include: { updatedByUser: { select: { fullName: true } } },
     });
 
     const byGroup = units.reduce<Record<string, number>>((acc, u) => {

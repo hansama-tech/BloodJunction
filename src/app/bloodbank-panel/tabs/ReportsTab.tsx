@@ -1,5 +1,9 @@
 "use client";
 
+import { usePanelText } from "@/lib/bloodbank-panel-text";
+
+import { PanelState } from "@/components/custom/bloodbank-panel/PanelState";
+
 import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
@@ -77,39 +81,42 @@ import { useBloodBankPanel } from "../BloodBankPanelContext";
 import { walkinGeoSeedFromBank, unitCardTheme, isoToDatetimeLocalValue, campVenueAddressLine } from "../panel-constants";
 
 export function ReportsTab() {
+  const tr = usePanelText();
   const panel = useBloodBankPanel();
   if (panel.tab !== "reports") return null;
   const {
     activeBank,
-    camps,
     report,
+    reportError,
     reportLoading,
-    units,
+    fetchReport,
   } = panel;
   return (
-    <div className="w-full animate-in fade-in duration-500">
+    <div className="w-full space-y-3">
                 {!activeBank ? (
-                  <p className="text-gray-600">Please register a blood bank first.</p>
+                  <p className="text-gray-600">{tr("Please register a blood bank first.")}</p>
                 ) : reportLoading ? (
-                  <p className="text-gray-600">Loading report...</p>
+                  <PanelState loading>{tr("Loading report…")}</PanelState>
                 ) : !report ? (
-                  <p className="text-gray-600">No report data.</p>
+                  <PanelState loading={!reportError} retry={reportError ? () => fetchReport(activeBank.id) : undefined}>
+                    {reportError ? tr("Could not load this branch’s report.") : tr("Loading report…")}
+                  </PanelState>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
                     {[
-                      { label: "Total units", value: report.unitsTotal },
-                      { label: "Available units", value: report.unitsAvailable },
-                      { label: "Collected", value: report.unitsCollected },
-                      { label: "In testing", value: report.unitsTesting },
-                      { label: "Expiring in 7 days", value: report.unitsExpiredSoon },
-                      { label: "Open requests nearby", value: report.requestsOpenNearby },
-                      { label: "Claimed requests", value: report.requestsClaimed },
-                      { label: "Fulfilled (last 30 days)", value: report.requestsFulfilledLast30Days },
-                      { label: "Upcoming camps", value: report.upcomingCamps },
+                      { label: tr("Total units"), value: report.unitsTotal },
+                      { label: tr("Available units"), value: report.unitsAvailable },
+                      { label: tr("Collected"), value: report.unitsCollected },
+                      { label: tr("In testing"), value: report.unitsTesting },
+                      { label: tr("Expiring in 7 days"), value: report.unitsExpiredSoon },
+                      { label: tr("Open requests nearby"), value: report.requestsOpenNearby },
+                      { label: tr("Claimed requests"), value: report.requestsClaimed },
+                      { label: tr("Fulfilled (last 30 days)"), value: report.requestsFulfilledLast30Days },
+                      { label: tr("Upcoming camps"), value: report.upcomingCamps },
                     ].map((k) => (
-                      <div key={k.label} className="rounded-2xl border border-gray-100 p-5 bg-gray-50">
-                        <p className="text-sm font-black text-gray-500">{k.label}</p>
-                        <p className="text-3xl font-black text-gray-900 mt-2">{k.value ?? 0}</p>
+                      <div key={k.label} className="rounded-lg border border-slate-200 bg-white p-3">
+                        <p className="text-xs font-medium text-slate-600">{k.label}</p>
+                        <p className="mt-1 text-xl font-semibold tabular-nums text-slate-950">{k.value ?? 0}</p>
                       </div>
                     ))}
                   </div>

@@ -1,6 +1,9 @@
+import type { Prisma } from "@prisma/client";
+import { getBloodRequestUnitProgress } from "@/lib/blood-request-quantity";
 import { db } from "../../db/connect";
 import { bloodRequestIssuedToLabel } from "@/lib/blood-request-label";
 import { shouldSyncStockCounters, STOCK_KEY_BY_GROUP as stockKeyByGroup } from "@/lib/bloodbank-inventory";
+import { bloodUnitReleaseError, BLOOD_UNIT_RELEASE_ERRORS } from "@/lib/blood-unit-status";
 
 function normTerritory(s: string) {
   return (s || "").trim().toLowerCase().replace(/\s+/g, " ");
@@ -20,15 +23,6 @@ export function buildIssuedToLine(parts: {
   return bits.filter(Boolean).join(" — ") || patient || "Patient";
 }
 
-export async function nextReceiptNumber(bloodBankId: string): Promise<string> {
-  const year = new Date().getFullYear();
-  const prefix = `RCP-${year}-`;
-  const count = await db.bloodIssueReceipt.count({
-    where: { bloodBankId: bloodBankId as any },
-  });
-  return `${prefix}${String(count + 1).padStart(5, "0")}`;
-}
-
 export type CreateIssueReceiptInput = {
   bloodBankId: string;
   userId: string;
@@ -43,11 +37,14 @@ export type CreateIssueReceiptInput = {
 };
 
 export const ISSUE_ERROR_MESSAGES: Record<string, string> = {
+  ...BLOOD_UNIT_RELEASE_ERRORS,
   REQUEST_NOT_FOUND: "Blood request not found.",
   REQUEST_NOT_YOURS: "This request is claimed by another blood bank.",
   REQUEST_OUT_OF_AREA: "This open request is outside your branch area.",
   REQUEST_ALREADY_FULFILLED: "This request is already fulfilled.",
   REQUEST_NOT_OPEN: "This request cannot be linked.",
+  REQUEST_TOO_MANY_UNITS: "The selected bags exceed the units remaining on this request.",
+  REQUEST_BLOOD_GROUP_MISMATCH: "Select bags that match the blood group on this request.",
   BANK_NOT_FOUND: "Blood bank not found.",
   NO_UNITS: "Select at least one available unit.",
   UNIT_NOT_FOUND: "One or more units were not found.",
@@ -55,62 +52,69 @@ export const ISSUE_ERROR_MESSAGES: Record<string, string> = {
   PATIENT_REQUIRED: "Patient name is required (or select a blood request).",
 };
 
-async function fulfillBloodRequest(
-  tx: Parameters<Parameters<typeof db.$transaction>[0]>[0],
+export async function applyBloodRequestIssue(
+  tx: Prisma.TransactionClient,
   bloodRequestId: string,
-  bankId: string
+  bank: { id: string; state: string; district: string },
+  units: ReadonlyArray<{ bloodGroup: string }>,
+  issuedAt: Date
 ) {
-  const bloodReq = await tx.bloodRequest.findFirst({ where: { id: bloodRequestId as any } });
-  if (!bloodReq) throw new Error("REQUEST_NOT_FOUND");
-
-  const stage = String(bloodReq.stage ?? "");
-
-  if (stage === "CLAIMED") {
-    if (String(bloodReq.assignedBloodBankId ?? "") !== bankId) {
-      throw new Error("REQUEST_NOT_YOURS");
+  const request = await tx.bloodRequest.findUnique({ where: { id: bloodRequestId } });
+  if (!request) throw new Error("REQUEST_NOT_FOUND");
+  if (request.stage === "FULFILLED") throw new Error("REQUEST_ALREADY_FULFILLED");
+  if (request.status !== "PENDING") throw new Error("REQUEST_NOT_OPEN");
+  if (request.stage === "CLAIMED") {
+    if (request.assignedBloodBankId !== bank.id) throw new Error("REQUEST_NOT_YOURS");
+  } else if (request.stage === "OPEN") {
+    if (normTerritory(request.state) !== normTerritory(bank.state) ||
+        normTerritory(request.district) !== normTerritory(bank.district)) {
+      throw new Error("REQUEST_OUT_OF_AREA");
     }
-  } else if (stage === "OPEN") {
-    const bank = await tx.bloodBank.findFirst({
-      where: { id: bankId as any },
-      select: { state: true, district: true },
-    });
-    if (!bank) throw new Error("BANK_NOT_FOUND");
-    const sameState = normTerritory(bloodReq.state) === normTerritory(bank.state);
-    const sameDistrict = normTerritory(bloodReq.district) === normTerritory(bank.district);
-    if (!sameState || !sameDistrict) throw new Error("REQUEST_OUT_OF_AREA");
-    await tx.bloodRequest.update({
-      where: { id: bloodRequestId as any },
-      data: {
-        stage: "CLAIMED",
-        assignedBloodBankId: bankId as any,
-        assignedAt: new Date(),
-      },
-    });
-  } else if (stage === "FULFILLED") {
-    throw new Error("REQUEST_ALREADY_FULFILLED");
   } else {
     throw new Error("REQUEST_NOT_OPEN");
   }
+  if (units.some((unit) => unit.bloodGroup !== request.bloodGroup)) {
+    throw new Error("REQUEST_BLOOD_GROUP_MISMATCH");
+  }
 
+  const unitCount = units.length;
+  const issuedUnits = await tx.bloodUnit.count({
+    where: { bloodRequestId, status: "ISSUED" },
+  });
+  const { remainingUnits } = getBloodRequestUnitProgress(request.bloodQuantity, issuedUnits);
+  if (remainingUnits !== null && unitCount > remainingUnits) throw new Error("REQUEST_TOO_MANY_UNITS");
+  const complete = remainingUnits === unitCount;
   await tx.bloodRequest.update({
-    where: { id: bloodRequestId as any },
+    where: { id: request.id, updatedAt: request.updatedAt, stage: request.stage, status: request.status },
     data: {
-      stage: "FULFILLED",
-      fulfilledAt: new Date(),
-      status: "APPROVED",
-      assignedBloodBankId: bankId as any,
+      stage: complete ? "FULFILLED" : "CLAIMED",
+      status: complete ? "APPROVED" : "PENDING",
+      fulfilledAt: complete ? issuedAt : null,
+      assignedBloodBankId: bank.id,
+      assignedAt: request.assignedAt ?? issuedAt,
     },
   });
-
-  return bloodReq;
+  return request;
 }
 
 export async function createBloodIssueReceipt(input: CreateIssueReceiptInput) {
   const unitIds = Array.from(new Set(input.unitIds.map((id) => String(id).trim()).filter(Boolean)));
   if (unitIds.length === 0) throw new Error("NO_UNITS");
 
+  // Re-read the stock and request in a fresh transaction after a concurrent write.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await createIssueReceiptTransaction(input, unitIds);
+    } catch (error) {
+      const code = (error as { code?: string } | null)?.code;
+      if (attempt >= 4 || (code !== "P2002" && code !== "P2034")) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 25 * attempt + Math.random() * 25));
+    }
+  }
+}
+
+function createIssueReceiptTransaction(input: CreateIssueReceiptInput, unitIds: string[]) {
   const bankId = input.bloodBankId;
-  const receiptNumber = await nextReceiptNumber(bankId);
   const issuedAt = new Date();
 
   return db.$transaction(async (tx) => {
@@ -135,6 +139,10 @@ export async function createBloodIssueReceipt(input: CreateIssueReceiptInput) {
     });
     if (units.length !== unitIds.length) throw new Error("UNIT_NOT_FOUND");
     if (units.some((u) => u.status !== "AVAILABLE")) throw new Error("UNIT_NOT_AVAILABLE");
+    for (const unit of units) {
+      const error = bloodUnitReleaseError(unit);
+      if (error) throw new Error(error);
+    }
 
     let bloodRequestId: string | null = input.bloodRequestId?.trim() || null;
     let patientName = String(input.patientName ?? "").trim();
@@ -142,7 +150,7 @@ export async function createBloodIssueReceipt(input: CreateIssueReceiptInput) {
     let hospitalName = String(input.hospitalName ?? "").trim() || null;
 
     if (bloodRequestId) {
-      const bloodReq = await fulfillBloodRequest(tx, bloodRequestId, bankId);
+      const bloodReq = await applyBloodRequestIssue(tx, bloodRequestId, bank, units, issuedAt);
       patientName = bloodReq.patientName;
       doctorName = bloodReq.DoctorName || null;
       hospitalName = [bloodReq.hospitalAddress, bloodReq.city, bloodReq.district].filter(Boolean).join(", ");
@@ -159,6 +167,17 @@ export async function createBloodIssueReceipt(input: CreateIssueReceiptInput) {
         })
       : buildIssuedToLine({ patientName, doctorName, hospitalName });
 
+    const receiptCount = await tx.bloodIssueReceipt.count({ where: { bloodBankId: bankId } });
+    const prefix = `RCP-${issuedAt.getFullYear()}-`;
+    let sequence = receiptCount + 1;
+    let receiptNumber = `${prefix}${String(sequence).padStart(5, "0")}`;
+    while (await tx.bloodIssueReceipt.findUnique({
+      where: { bloodBankId_receiptNumber: { bloodBankId: bankId, receiptNumber } },
+      select: { id: true },
+    })) {
+      sequence++;
+      receiptNumber = `${prefix}${String(sequence).padStart(5, "0")}`;
+    }
     const receipt = await tx.bloodIssueReceipt.create({
       data: {
         bloodBankId: bankId as any,
@@ -180,13 +199,14 @@ export async function createBloodIssueReceipt(input: CreateIssueReceiptInput) {
     for (const unit of units) {
       const stockKey = stockKeyByGroup[unit.bloodGroup];
       await tx.bloodUnit.update({
-        where: { id: unit.id },
+        where: { id: unit.id, status: "AVAILABLE" },
         data: {
           status: "ISSUED",
           issuedTo,
           bloodRequestId: bloodRequestId as any,
           bloodIssueReceiptId: receipt.id,
           issuedAt,
+          updatedByUserId: input.userId,
         },
       });
       if (stockKey && syncStock) {

@@ -1,265 +1,139 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import axios from "axios";
-import Cookies from "js-cookie";
+import { usePanelLocale, usePanelText } from "@/lib/bloodbank-panel-text";
+
+import { PanelState } from "@/components/custom/bloodbank-panel/PanelState";
+
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import InventoryPieChart from "@/components/custom/Charts/InventoryPieChart";
-import DonationLineChart from "@/components/custom/Charts/DonationLineChart";
-
-import { toast } from "@/components/ui/use-toast";
-import { bearerAuthHeaders, getJwtFromCookie, hasClientAuthSession } from "@/lib/client-auth";
-import {
-  ALLOWED_NEXT_BLOOD_UNIT_STATUSES,
-  type BloodUnitLifecycleStatus,
-  isKnownBloodUnitStatus,
-} from "@/lib/blood-unit-status";
-import {
-  Building2,
-  CalendarHeart,
-  CheckCircle2,
-  ChevronDown,
-  ChevronLeftSquare,
-  ChevronRight,
-  ClipboardList,
-  Droplets,
-  ExternalLink,
-  LayoutDashboard,
-  MapPin,
-  Plus,
-  BarChart3,
-  Settings,
-  Trash2,
-  TestTubeIcon,
-  Users,
-} from "lucide-react";
-
+import { ArrowRight, CalendarDays, ClipboardList, Clock3, Droplet, FlaskConical, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-import CustomLoader from "@/components/custom/loader";
-import { CampBannerUploadButton } from "@/components/custom/CampBannerUploadButton";
-import LocationSelector from "@/components/custom/LocationSelector";
-import ProBloodBank from "@/components/custom/ProBloodBank";
-import PanelStepSection from "@/components/custom/bloodbank-panel/PanelStepSection";
-import PanelMobileFilters from "@/components/custom/bloodbank-panel/PanelMobileFilters";
-import { normalizeCampBannerVariant, sanitizeBannerImageUrl } from "@/lib/camp-banner";
-import { bloodBankPublicPath } from "@/lib/bloodbank-slug";
-import BloodIssueReceiptPrint from "@/components/custom/BloodIssueReceiptPrint";
-import ReceiptLangSelect from "@/components/custom/ReceiptLangSelect";
-import GovernmentReceiptExport from "@/components/custom/GovernmentReceiptExport";
-import { normalizeReceiptLang, type ReceiptLang } from "@/lib/blood-issue-receipt-i18n";
-import { normalizeReceiptPrintLayout, type ReceiptPrintLayout } from "@/lib/blood-issue-receipt-layout";
-import ReceiptLayoutSelect from "@/components/custom/ReceiptLayoutSelect";
-import { parseUnitsFromBloodQuantity } from "@/lib/blood-request-quantity";
-
 import { useBloodBankPanel } from "../BloodBankPanelContext";
-import { walkinGeoSeedFromBank, unitCardTheme, isoToDatetimeLocalValue, campVenueAddressLine } from "../panel-constants";
+
+const GROUPS = ["A+", "A−", "B+", "B−", "AB+", "AB−", "O+", "O−"];
 
 export function DashboardTab() {
-  const panel = useBloodBankPanel();
-  if (panel.tab !== "dashboard") return null;
-  const {
-    activeBank,
-    camps,
-    openUnitsForBloodGroup,
-    report,
-    reportLoading,
-    setTab,
-    tab,
-    units,
-  } = panel;
+  const tr = usePanelText();
+  const locale = usePanelLocale();
+  const dayLabel = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
+  const { activeBank, report, reportLoading, reportError, fetchReport, openUnitQueue, openRequestQueue, selectPanelTab, setUpcomingCampsOnly } = useBloodBankPanel();
+
+  if (!activeBank) {
+    return (
+      <section className="rounded-lg border border-slate-200 bg-white p-4">
+        <h2 className="text-base font-semibold">{tr("No branch available")}</h2>
+        <p className="mt-1 text-sm text-slate-600">{tr("Add a blood bank branch to manage its stock and requests.")}</p>
+        <Button asChild size="sm" className="mt-3"><Link href="/add-bloodbank">{tr("Add branch")}</Link></Button>
+      </section>
+    );
+  }
+
+  if (!report) {
+    return (
+      <PanelState loading={!reportError} retry={reportError ? () => fetchReport(activeBank.id) : undefined}>
+        {reportError ? tr("Could not load this branch’s dashboard.") : tr("Loading branch activity…")}
+      </PanelState>
+    );
+  }
+
+  const trackedStock = report.inventoryMode === "UNITS";
+  const queue = [
+    { label: tr("New requests"), value: report.requestsOpenNearby, icon: ClipboardList, onClick: () => openRequestQueue("open") },
+    { label: tr("Claimed requests"), value: report.requestsClaimed, icon: ClipboardList, onClick: () => openRequestQueue("claimed") },
+    { label: tr("Test results pending"), value: report.unitsPendingTest, icon: FlaskConical, onClick: () => openUnitQueue({ pendingTest: true }) },
+    { label: tr("Stock expiring in 7 days"), value: report.unitsExpiredSoon, icon: Clock3, onClick: () => openUnitQueue({ status: "AVAILABLE", expiry: "soon" }) },
+    { label: tr("Ready to issue"), value: report.unitsAvailable, icon: Droplet, onClick: () => openUnitQueue({ issueable: true }) },
+    { label: tr("Upcoming camps"), value: report.upcomingCamps, icon: CalendarDays, onClick: () => { setUpcomingCampsOnly(true); selectPanelTab("camps"); } },
+  ];
+  const days: { date: string; collected: number; issued: number }[] = report.activity ?? [];
+  const activityTotal = days.reduce((total, day) => total + day.collected + day.issued, 0);
+  const activityMax = Math.max(1, ...days.flatMap((day) => [day.collected, day.issued]));
+
   return (
-    <div className="space-y-6">
-                {!activeBank ? (
-                  <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-8 text-center">
-                    <p className="text-gray-600">Select a branch above, or register a blood bank to see the dashboard.</p>
-                    <Button className="rounded-xl mt-4" variant="outline" onClick={() => setTab("settings")}>
-                      Settings
-                    </Button>
+    <div className="space-y-3">
+      {activeBank.status === "PENDING" && (
+        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          {tr("This branch is awaiting admin approval. Its public profile will appear after approval.")}
+        </p>
+      )}
+      <section aria-labelledby="work-queue" className="bj-surface">
+        <div className="flex items-center justify-between gap-2 px-3 pt-2.5 sm:px-4">
+          <h2 id="work-queue" className="text-base font-semibold tracking-tight">{tr("Work queue")}</h2>
+          <Button type="button" size="sm" variant="ghost" className="h-7 gap-1.5 px-2 text-xs" disabled={reportLoading} onClick={() => fetchReport(activeBank.id)}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden />{" " + tr("Refresh")}
+          </Button>
+        </div>
+        <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 sm:px-4">
+          {queue.map(({ label, value, icon: Icon, onClick }) => (
+            <button key={label} type="button" onClick={onClick} className="group grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1 gap-y-1 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-2 text-left transition-colors hover:border-rose-200 hover:bg-rose-50 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-700 sm:px-3">
+              <span className="col-span-2 flex min-w-0 items-start gap-1.5 break-words text-xs font-medium leading-snug text-slate-700">
+                <Icon className="mt-px h-3.5 w-3.5 shrink-0 text-rose-700" aria-hidden /> <span className="min-w-0">{label}</span>
+              </span>
+              <span className="text-2xl font-semibold leading-none tabular-nums tracking-tight text-slate-950">{value ?? 0}</span>
+              <ArrowRight className="h-4 w-4 self-center text-slate-400 group-hover:text-rose-800" aria-hidden />
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
+        <section aria-labelledby="group-stock" className="bj-surface">
+          <div className="flex flex-wrap items-center justify-between gap-1 border-b border-slate-200 px-3 py-2.5">
+            <h2 id="group-stock" className="text-sm font-semibold">{tr("Stock by blood group")}</h2>
+            <span className="text-xs font-medium text-slate-600">{trackedStock ? tr("From tracked bags") : tr("Manual counts")}</span>
+          </div>
+          <div className="grid grid-cols-4 gap-1.5 p-3">
+            {GROUPS.map((group) => {
+              const code = group.replace("−", "-");
+              const count = report.stockByGroup?.[code] ?? 0;
+              return (
+                <button key={group} type="button" aria-label={tr("{0}, {1} units{2}", [group, count, count <= 2 ? ", low stock" : ""])} onClick={() => trackedStock ? openUnitQueue({ group: code, issueable: true }) : selectPanelTab("inventory")}
+                  className={`min-h-14 rounded-md border px-1.5 py-1 text-left sm:px-2.5 ${
+                    count <= 2 ? "border-amber-200 bg-amber-50 text-amber-950 hover:bg-amber-100" : "border-slate-200 bg-slate-50 hover:bg-slate-100"
+                  }`}>
+                  <span className="block text-xs font-medium">{group}</span>
+                  <span className="block text-lg font-semibold tabular-nums">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 px-3 py-2 text-xs text-slate-600">
+            <span className="text-amber-900">{tr("Low stock · 2 units or fewer")}</span>
+            {!trackedStock && report.lastStockUpdate && <span>{tr("Updated") + " "}{new Date(report.lastStockUpdate).toLocaleString(locale)}</span>}
+          </div>
+        </section>
+
+        <section aria-labelledby="recent-activity" className="bj-surface">
+          <div className="border-b border-slate-200 px-3 py-2.5">
+            <h2 id="recent-activity" className="text-sm font-semibold">{tr("Bag activity") + " "}<span className="ml-1 text-xs font-normal text-slate-600">{tr("Last 7 days")}</span></h2>
+          </div>
+          {activityTotal === 0 ? (
+            <p className="px-3 py-4 text-sm text-slate-600">{tr("No bags collected or issued in this period.")}</p>
+          ) : (
+            <div className="p-3">
+              <div aria-hidden className="mb-2 grid h-24 grid-cols-7 items-end gap-1.5 border-b border-slate-200">
+                {days.map((day) => (
+                  <div key={day.date} className="flex h-full items-end justify-center gap-1">
+                    <span className="w-2.5 rounded-t bg-slate-600 sm:w-3.5" style={{ height: `${day.collected / activityMax * 100}%` }} />
+                    <span className="w-2.5 rounded-t bg-rose-700 sm:w-3.5" style={{ height: `${day.issued / activityMax * 100}%` }} />
                   </div>
-                ) : reportLoading && !report ? (
-                  <p className="text-gray-600">Loading dashboard…</p>
-                ) : (
-                  <>
-                    {activeBank.status === "PENDING" && (
-                      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 flex gap-4 items-start shadow-sm">
-                        <div className="text-2xl mt-0.5">⏳</div>
-                        <div className="flex-1">
-                          <p className="font-bold text-amber-900 text-base">Pending Admin Approval</p>
-                          <p className="text-amber-800 text-sm mt-1">
-                            Your Blood Bank is currently under review and is <strong>not publicly visible</strong> yet.
-                            You cannot add stock, accept requests, or manage inventory until an admin verifies and approves your registration.
-                          </p>
-                          <p className="text-amber-700 text-xs mt-2">
-                            You will be notified by email once your blood bank is approved. This usually takes 1–2 business days.
-                          </p>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-sm text-gray-600">
-                        Quick links for <span className="font-semibold text-gray-900">{activeBank.organization}</span>
-                      </p>
-                      <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-                        <Button className="rounded-xl gap-2" size="sm" onClick={() => setTab("units")}>
-                          <TestTubeIcon className="h-4 w-4" />
-                          Units
-                        </Button>
-                        <Button className="rounded-xl gap-2" size="sm" variant="outline" onClick={() => setTab("requests")}>
-                          <ClipboardList className="h-4 w-4" />
-                          Requests
-                        </Button>
-                        <Button className="rounded-xl gap-2" size="sm" variant="outline" onClick={() => setTab("inventory")}>
-                          <Droplets className="h-4 w-4" />
-                          Inventory
-                        </Button>
-                      </div>
-                    </div>
-    
-                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                      {[
-                        { label: "Available units", value: report?.unitsAvailable ?? 0, hint: "In stock (Units tab)", accent: "text-emerald-700" },
-                        { label: "Collected", value: report?.unitsCollected ?? 0, hint: "Awaiting testing" },
-                        { label: "In testing", value: report?.unitsTesting ?? 0, hint: "Not yet available" },
-                        { label: "Expiring ≤7 days", value: report?.unitsExpiredSoon ?? 0, hint: "Available bags", accent: "text-amber-700" },
-                        { label: "Open requests", value: report?.requestsOpenNearby ?? 0, hint: `District: ${activeBank.district}` },
-                        { label: "Claimed by you", value: report?.requestsClaimed ?? 0, hint: "Your branch" },
-                        { label: "Fulfilled (30d)", value: report?.requestsFulfilledLast30Days ?? 0, hint: "Last 30 days" },
-                        { label: "Upcoming camps", value: report?.upcomingCamps ?? 0, hint: "Scheduled" },
-                      ].map((k) => (
-                        <div key={k.label} className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
-                          <p className="text-[11px] font-black uppercase tracking-wide text-gray-500">{k.label}</p>
-                          <p className={`text-3xl font-black mt-1 tabular-nums ${k.accent ?? "text-gray-900"}`}>{k.value}</p>
-                          <p className="text-xs text-gray-500 mt-1">{k.hint}</p>
-                        </div>
-                      ))}
-                    </div>
-    
-                    <div className="w-full animate-in fade-in duration-500">
-                      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                        <div>
-                          <h3 className="text-lg font-black text-gray-900">Stock by blood group</h3>
-                          <p className="text-sm text-gray-600 mt-0.5">
-                            {report?.inventoryMode === "UNITS"
-                              ? "From AVAILABLE units (Inventory → From units mode)."
-                              : "From manual inventory fields (Inventory → Manual mode)."}
-                          </p>
-                        </div>
-                        {report?.inventoryMode === "UNITS" ? (
-                          <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-100 px-2 py-1 rounded-lg">
-                            Live · units
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-black uppercase tracking-wider bg-gray-100 text-gray-700 border border-gray-200 px-2 py-1 rounded-lg">
-                            Manual counts
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-gray-500 mb-2">
-                        Tap a highlighted group to open <span className="font-semibold">Blood Units</span> (available stock).
-                      </p>
-                      <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
-                        {(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const).map((bg) => {
-                          const n = report?.stockByGroup?.[bg] ?? 0;
-                          const low = n <= 2;
-                          const cellClass = low
-                            ? "border-amber-300 bg-amber-50 hover:bg-amber-100/90 ring-1 ring-amber-200/80"
-                            : "border-gray-100 bg-gray-50 hover:bg-gray-100/80";
-                          return (
-                            <button
-                              key={bg}
-                              type="button"
-                              onClick={() => openUnitsForBloodGroup(bg)}
-                              title={low ? `Low stock — view ${bg} units` : `View ${bg} units`}
-                              className={`rounded-xl border px-2 py-2 text-center transition-colors cursor-pointer w-full ${cellClass}`}
-                            >
-                              <p className="text-[10px] font-bold text-gray-500">{bg}</p>
-                              <p className={`text-lg font-black tabular-nums ${low ? "text-amber-800" : "text-gray-900"}`}>{n}</p>
-                              {low ? (
-                                <p className="text-[9px] font-black uppercase text-amber-700 mt-0.5">Low</p>
-                              ) : null}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {report?.lastStockUpdate && report?.inventoryMode !== "UNITS" ? (
-                        <p className="text-xs text-gray-500 mt-3">
-                          Last manual stock save: {new Date(report.lastStockUpdate).toLocaleString()}
-                        </p>
-                      ) : null}
-                    </div>
-    
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-                        <p className="text-sm font-bold text-gray-500">Total units on record</p>
-                        <p className="text-2xl font-black text-gray-900 mt-1">{report?.unitsTotal ?? 0}</p>
-                        <p className="text-xs text-gray-600 mt-2">All statuses — Collected, Testing, Available, Issued, Discarded.</p>
-                      </div>
-                      <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50/80 p-5">
-                        <p className="text-sm font-bold text-gray-700">Multi-branch</p>
-                        <p className="text-sm text-gray-600 mt-2">
-                          Link branches under one organization and invite MANAGER/STAFF in Settings.
-                        </p>
-                        <Button className="rounded-xl mt-3" size="sm" variant="outline" onClick={() => setTab("settings")}>
-                          Organization & staff
-                        </Button>
-                      </div>
-                    </div>
-
-                    {/* Chart Section */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-                      <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-                        <h3 className="text-lg font-black text-gray-900 mb-6">Inventory Distribution</h3>
-                        <InventoryPieChart 
-                          data={(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const).map(bg => ({
-                            name: bg,
-                            value: report?.stockByGroup?.[bg] ?? 0
-                          }))}
-                        />
-                      </div>
-                      
-                      <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-                        <h3 className="text-lg font-black text-gray-900 mb-6">Recent Activity Trend</h3>
-                        <DonationLineChart 
-                          title="Donations & Requests"
-                          data={[
-                            { name: 'Mon', count: 4 },
-                            { name: 'Tue', count: 7 },
-                            { name: 'Wed', count: 5 },
-                            { name: 'Thu', count: 12 },
-                            { name: 'Fri', count: 8 },
-                            { name: 'Sat', count: 15 },
-                            { name: 'Sun', count: 10 }
-                          ]} 
-                        />
-                      </div>
-                    </div>
-                  </>
-                )}
+                ))}
               </div>
+              <ul className="grid grid-cols-7 gap-1 text-center text-[10px] text-slate-600">
+                {days.map((day) => (
+                  <li key={day.date} title={tr("{0} collected, {1} issued", [day.collected, day.issued])}>
+                    {dayLabel.format(new Date(day.date))}
+                    <span className="sr-only">, {day.collected}{" " + tr("collected,") + " "}{day.issued}{" " + tr("issued")}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-2 flex gap-3 text-xs text-slate-600">
+                <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-slate-600" />{" " + tr("Collected")}</span>
+                <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-rose-700" />{" " + tr("Issued")}</span>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
   );
 }

@@ -1,11 +1,5 @@
-import React from 'react'
+import { permanentRedirect } from "next/navigation";
 
-const Donation = () => {
-  return (
-    <div>Donation</div>
-  )
+export default function DonationPage() {
+  permanentRedirect("/donate-blood");
 }
-
-export default Donation
-
-// main_Page

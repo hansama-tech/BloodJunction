@@ -45,12 +45,15 @@ export async function normalizeCampAssignableUserIds(
   return { ok: true, ids };
 }
 
-export async function canOperateBloodBank(userId: string, bloodBankId: string) {
+export async function canOperateBloodBank(userId: string, bloodBankId: string, options?: { allowUnapproved: boolean }) {
   const bank = await db.bloodBank.findFirst({
     where: { id: bloodBankId },
-    select: { userId: true, organizationId: true },
+    select: { userId: true, organizationId: true, state: true, district: true, status: true },
   });
   if (!bank) return { ok: false as const, bank: null, reason: "NOT_FOUND" as const };
+  if (bank.status !== "APPROVED" && !options?.allowUnapproved) {
+    return { ok: false as const, bank, reason: "FORBIDDEN" as const };
+  }
   if (bank.userId === userId) return { ok: true as const, bank, role: "OWNER" as const };
   if (!bank.organizationId) return { ok: false as const, bank, reason: "FORBIDDEN" as const };
 

@@ -1,171 +1,26 @@
-"use client";
-import Image from "next/image";
-import React, { useEffect, useState } from "react";
-import whyBlood from "../../../assets/whyBlood.jpg";
-import Link from "next/link";
-import { useParams } from "next/navigation";
-import { Copy, Calendar, User, ArrowLeft, Share2, BookOpen, Loader } from "lucide-react";
-import CustomLoader from "@/components/custom/loader";
-import { Button } from "@/components/ui/button";
-import axios from "axios";
-import parser from "html-react-parser";
-import { format } from "date-fns";
-import { toast } from "@/components/ui/use-toast";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import PublicArticle from "@/components/custom/PublicArticle";
+import { db } from "../../../../db/connect";
 
-const NewsDetailsPage = () => {
-  const qs = useParams();
-  const [currentUrl, setCurrentUrl] = useState("")
-  const [newsId, setNewsId] = useState<any>(qs.newsDetails);
-  const [loder, setLoder] = useState(false);
-  const [newsData, setNewsData] = useState<any>({});
+type Props = { params: { newsDetails: string } };
+export const dynamic = "force-dynamic";
 
-  useEffect(() => {
-    const getEventData = async () => {
-      try {
-        setLoder(true);
-        const responseData = await axios.get(`/api/news?newsId=${newsId}`);
-        setNewsData(responseData.data.data);
-      } catch (err) {
-      } finally {
-        setLoder(false);
-      }
-    };
-    getEventData();
-    setCurrentUrl(window.location.href);
-  }, []);
+const load = cache(async (id: string) => {
+  if (!/^[a-f0-9]{24}$/i.test(id)) return null;
+  return db.newsBlock.findFirst({ where: { id, status: "APPROVED" } });
+});
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(currentUrl);
-    alert("Link copied to clipboard!");
-  };
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const article = await load(params.newsDetails);
+  return article
+    ? { title: article.title, alternates: { canonical: "/news/" + article.id } }
+    : { title: "Page not found", robots: { index: false, follow: false } };
+}
 
-  if (loder) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50/50">
-        <CustomLoader size={56} text="Loading News Details..." />
-      </div>
-    );
-  }
-
-  if (!newsData || Object.keys(newsData).length === 0) {
-    return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center bg-gray-50 px-4 text-center">
-        <h2 className="text-2xl font-bold text-gray-800 mb-2">News Not Found</h2>
-        <p className="text-gray-500 mb-6 max-w-md">The article you are looking for might have been removed or is temporarily unavailable.</p>
-        <Link href="/news">
-          <Button className="rounded-full bg-primary hover:bg-red-700">
-            <ArrowLeft className="w-4 h-4 mr-2" /> Back to News
-          </Button>
-        </Link>
-      </div>
-    );
-  }
-
-  return (
-    <main className="min-h-screen bg-gray-50 pb-20 relative overflow-hidden">
-      {/* Background patterns */}
-      <div className="absolute inset-0 bg-grid-pattern z-0 pointer-events-none opacity-40"></div>
-      <div className="absolute top-0 right-0 -mr-40 -mt-20 w-80 h-80 rounded-full bg-red-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob"></div>
-
-      {/* Hero Banner Section */}
-      <div className="relative w-full h-[40vh] md:h-[50vh] bg-black">
-        <Image
-          src={newsData.image || whyBlood}
-          alt={newsData.title || "News Image"}
-          fill
-          className="object-cover opacity-60"
-          priority
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-gray-900/40 to-transparent"></div>
-
-        <div className="absolute top-6 left-6 z-20">
-          <Link href="/news">
-            <Button variant="secondary" size="sm" className="rounded-full bg-white/20 hover:bg-white/40 text-white border-none backdrop-blur-md">
-              <ArrowLeft className="w-4 h-4 mr-2" /> Back
-            </Button>
-          </Link>
-        </div>
-
-        <div className="absolute bottom-0 left-0 right-0 w-full max-w-[1000px] mx-auto px-4 sm:px-6 lg:px-8 pb-10 z-10">
-          <div className="flex items-center gap-3 mb-4">
-            <span className="bg-red-600 text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider shadow-sm flex items-center gap-1.5">
-              <BookOpen className="w-3 h-3" /> News Update
-            </span>
-          </div>
-          <h1 className="text-3xl md:text-5xl lg:text-6xl font-extrabold text-white leading-tight mb-4 drop-shadow-lg">
-            {newsData.title}
-          </h1>
-
-          <div className="flex flex-wrap items-center gap-4 text-gray-200 text-sm md:text-base font-medium">
-            {newsData.createdAt && (
-              <div className="flex items-center gap-1.5 bg-black/30 backdrop-blur-sm px-3 py-1.5 rounded-full border border-white/10">
-                <Calendar className="w-4 h-4 text-red-400" />
-                {format(new Date(newsData.createdAt), "MMMM dd, yyyy")}
-              </div>
-            )}
-            {newsData.author && (
-              <div className="flex items-center gap-1.5 bg-black/30 backdrop-blur-sm px-3 py-1.5 rounded-full border border-white/10">
-                <User className="w-4 h-4 text-blue-400" />
-                By {newsData.author}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Main Content Area */}
-      <div className="w-full max-w-[1000px] mx-auto px-4 sm:px-6 lg:px-8 -mt-6 relative z-20">
-        <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-6 md:p-10 mb-8 flex flex-col md:flex-row gap-8">
-
-          {/* Left Column: Description */}
-          <div className="flex-1">
-            <div className="prose prose-lg prose-red max-w-none text-gray-700 leading-relaxed font-serif">
-              {newsData.description ? parser(newsData.description) : <p>No content available for this news article.</p>}
-            </div>
-          </div>
-
-          {/* Right Column: Actions Sidebar */}
-          <div className="w-full md:w-72 shrink-0">
-            <div className="bg-gray-50 rounded-xl p-6 border border-gray-100 sticky top-24">
-
-              <h3 className="font-bold text-gray-900 text-sm mb-3">Share this Article</h3>
-              <div className="flex flex-col gap-3">
-                <Link
-                  href={`whatsapp://send?text=Read this news update: ${currentUrl}`}
-                  className="w-full bg-[#25D366] hover:bg-[#20b958] text-white flex items-center justify-center gap-2 py-3 rounded-xl font-bold transition-all shadow-lg shadow-green-200 hover:-translate-y-0.5"
-                >
-                  <Share2 className="w-4 h-4" /> Share on WhatsApp
-                </Link>
-
-                <button
-                  onClick={handleCopyLink}
-                  className="w-full bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 flex items-center justify-center gap-2 py-2.5 rounded-lg font-medium transition-colors shadow-sm"
-                >
-                  <Copy className="w-4 h-4" /> Copy Link
-                </button>
-              </div>
-
-              {newsData.author && (
-                <div className="mt-8 pt-6 border-t border-gray-200">
-                  <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-2">Author Details</p>
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
-                      {newsData.author.charAt(0).toUpperCase()}
-                    </div>
-                    <p className="font-medium text-gray-900">{newsData.author}</p>
-                  </div>
-                </div>
-              )}
-
-            </div>
-          </div>
-
-        </div>
-      </div>
-
-    </main>
-  );
-};
-
-export default NewsDetailsPage;
-
+export default async function ArticlePage({ params }: Props) {
+  const article = await load(params.newsDetails);
+  if (!article) notFound();
+  return <PublicArticle article={article} section="news" />;
+}

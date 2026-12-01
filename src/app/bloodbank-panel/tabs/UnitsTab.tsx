@@ -1,10 +1,15 @@
 "use client";
 
+import { usePanelLocale, usePanelText } from "@/lib/bloodbank-panel-text";
+
+import { PanelState } from "@/components/custom/bloodbank-panel/PanelState";
+
 import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { UnitReleaseDetails } from "@/components/custom/bloodbank-panel/UnitReleaseDetails";
 
 import { toast } from "@/components/ui/use-toast";
 import { bearerAuthHeaders, getJwtFromCookie, hasClientAuthSession } from "@/lib/client-auth";
@@ -78,13 +83,14 @@ import { useBloodBankPanel } from "../BloodBankPanelContext";
 import { walkinGeoSeedFromBank, unitCardTheme, isoToDatetimeLocalValue, campVenueAddressLine } from "../panel-constants";
 
 export function UnitsTab() {
+  const tr = usePanelText();
+  const locale = usePanelLocale();
   const panel = useBloodBankPanel();
   if (panel.tab !== "units") return null;
   const {
     RADIUS_OPTIONS,
     UNIT_DONOR_POOL,
     activeBank,
-    availableUnitsForIssue,
     camps,
     campsForUnitPicker,
     createUnit,
@@ -93,7 +99,8 @@ export function UnitsTab() {
     handleUnitStatusClick,
     highlightUnitId,
     openDonorDetail,
-    openIssueDialog,
+    openUnitQueue,
+    fetchUnits,
     openLinkDonorDialog,
     openReceiptPrint,
     openWalkinDialog,
@@ -132,87 +139,93 @@ export function UnitsTab() {
     unitStatusActionLabel,
     units,
     unitsLoading,
+    unitsError,
+    unitListBarcode,
+    unitListPendingTest,
+    unitListIssueable,
+    updateUnitStatus,
   } = panel;
   return (
     <div className="w-full animate-in fade-in duration-500">
                 {!activeBank ? (
-                  <p className="text-gray-600">Please register a blood bank first.</p>
+                  <p className="text-gray-600">{tr("Please register a blood bank first.")}</p>
                 ) : (
                   <>
-                    <div className="rounded-2xl border border-gray-100 p-3 sm:p-4 bg-gray-50/90 mb-3 space-y-4">
-                      <p className="text-sm font-black text-gray-900">Record new unit</p>
+                    <details key={`${unitListBarcode}:${unitListPendingTest}:${unitListIssueable}:${unitListStatus}:${unitListExpiryFilter}`} className="mb-3 rounded-lg border border-slate-200 bg-white">
+                      <summary className="cursor-pointer px-3 py-2.5 text-sm font-semibold">{tr("Record new bag")}</summary>
+                      <div className="space-y-3 border-t border-slate-100 p-3">
     
-                      <PanelStepSection step={1} title="Donor" required>
+                      <PanelStepSection step={1} title={tr("Donor")} required>
                         <p className="text-xs text-gray-600">
-                          Search 2+ characters (same district). Not listed?{" "}
+                          {tr("Search 2+ characters (same district). Not listed?")}{" "}
                           <button
                             type="button"
                             className="font-bold text-primary hover:underline underline-offset-2"
                             onClick={openWalkinDialog}
                           >
-                            Walk‑in donor
+                            {tr("Walk‑in donor")}
                           </button>
                         </p>
                         {!unitDonorPick ? (
                           <p className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
-                            Select or save a donor before bag details.
+                            {tr("Select or save a donor before bag details.")}
                           </p>
                         ) : null}
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap gap-2 items-end">
                         <div className="flex flex-col gap-1 flex-1 w-full sm:w-auto ">
                           <label htmlFor="unit-donor-search" className="text-[11px] font-black text-gray-600">
-                            Find donor
+                            {tr("Find donor")}
                           </label>
                           <input
                             id="unit-donor-search"
-                            aria-label="Search donors for unit"
+                            aria-label={tr("Search donors for unit")}
                             className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                             value={unitDonorQuery}
                             onChange={(e) => setUnitDonorQuery(e.target.value)}
-                            placeholder="Name, email, mobile, username…"
+                            placeholder={tr("Name, email, mobile, username…")}
                             autoComplete="off"
                           />
                         </div>
                         <div className="flex flex-col gap-1">
-                          <label className="text-[11px] font-black text-gray-600">Who to show</label>
+                          <label className="text-[11px] font-black text-gray-600">{tr("Who to show")}</label>
                           <select
-                            aria-label="Donor pool filter"
+                            aria-label={tr("Donor pool filter")}
                             className="h-10 w-full sm:w-auto rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                             value={unitDonorPool}
                             onChange={(e) => setUnitDonorPool(e.target.value as "all" | "ready" | "soon")}
                           >
                             {UNIT_DONOR_POOL.map((o) => (
                               <option key={o.value} value={o.value}>
-                                {o.label}
+                                {tr(o.label)}
                               </option>
                             ))}
                           </select>
                         </div>
                         <div className="flex flex-col gap-1">
-                          <label className="text-[11px] font-black text-gray-600">Distance</label>
+                          <label className="text-[11px] font-black text-gray-600">{tr("Distance")}</label>
                           <select
-                            aria-label="Max km from branch for donor search"
+                            aria-label={tr("Max km from branch for donor search")}
                             className="h-10 w-full sm:w-auto rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                             value={unitDonorSearchKm}
                             onChange={(e) => setUnitDonorSearchKm(e.target.value)}
                           >
                             {RADIUS_OPTIONS.map((o) => (
                               <option key={o.value || "none"} value={o.value}>
-                                {o.label}
+                                {tr(o.label)}
                               </option>
                             ))}
                           </select>
                         </div>
                         <div className="flex flex-col gap-1">
-                          <label className="text-[11px] font-black text-gray-600">Not in list?</label>
+                          <label className="text-[11px] font-black text-gray-600">{tr("Not in list?")}</label>
                           <Button type="button" variant="outline" className="rounded-xl h-10 whitespace-nowrap" onClick={openWalkinDialog}>
-                            Walk‑in donor
+                            {tr("Walk‑in donor")}
                           </Button>
                         </div>
                       </div>
     
                       {unitDonorSearchLoading ? (
-                        <p className="text-xs text-gray-500">Searching…</p>
+                        <p className="text-xs text-gray-500">{tr("Searching…")}</p>
                       ) : null}
     
                       {unitDonorSuggestions.length > 0 ? (
@@ -244,10 +257,10 @@ export function UnitsTab() {
                                     <span className="text-gray-500"> · @{d.registryUserName}</span>
                                   ) : null}
                                   {typeof d.distanceKm === "number" ? (
-                                    <span className="text-gray-500"> · ~{d.distanceKm} km</span>
+                                    <span className="text-gray-500"> · ~{d.distanceKm}{" " + tr("km")}</span>
                                   ) : null}
                                   {d.coolingOffUntil ? (
-                                    <span className="text-amber-800"> · eligible from {d.coolingOffUntil}</span>
+                                    <span className="text-amber-800">{" " + tr("· eligible from") + " "}{d.coolingOffUntil}</span>
                                   ) : null}
                                 </span>
                               </button>
@@ -256,16 +269,16 @@ export function UnitsTab() {
                         </ul>
                       ) : unitDonorQueryDebounced.length >= 2 && !unitDonorSearchLoading ? (
                         <p className="text-xs text-gray-500">
-                          No registry matches — use <span className="font-semibold">Walk‑in donor</span> to add a profile.
+                          {tr("No registry matches — use") + " "}<span className="font-semibold">{tr("Walk‑in donor")}</span>{" " + tr("to add a profile.")}
                         </p>
                       ) : null}
     
                       {unitDonorPick ? (
                         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-sm">
-                          <span className="font-black text-emerald-950">Linked:</span>
+                          <span className="font-black text-emerald-950">{tr("Linked:")}</span>
                           <button
                             type="button"
-                            aria-label={`View donor ${unitDonorPick.fullName}`}
+                            aria-label={tr("View donor {0}", [unitDonorPick.fullName])}
                             className="font-bold text-primary hover:underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
                             onClick={() => openDonorDetail(unitDonorPick.id)}
                           >
@@ -273,25 +286,25 @@ export function UnitsTab() {
                           </button>
                           {unitDonorPick.isAvailable === false || unitDonorPick.intervalEligible === false ? (
                             <span className="inline-flex rounded-lg bg-amber-50 text-amber-900 border border-amber-100 px-2 py-0.5 text-[11px] font-black">
-                              Not ready
+                              {tr("Not ready")}
                               {unitDonorPick.intervalEligible === false && unitDonorPick.coolingOffUntil
-                                ? ` (until ${unitDonorPick.coolingOffUntil})`
+                                ? tr(" (until {0})", [unitDonorPick.coolingOffUntil])
                                 : ""}
                             </span>
                           ) : null}
                           <Button type="button" variant="outline" className="rounded-lg h-8 text-xs" onClick={() => setUnitDonorPick(null)}>
-                            Clear
+                            {tr("Clear")}
                           </Button>
                         </div>
                       ) : null}
                       </PanelStepSection>
     
-                      <PanelStepSection step={2} title="Bag details" disabled={!unitDonorPick}>
+                      <PanelStepSection step={2} title={tr("Bag details")} disabled={!unitDonorPick}>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 lg:flex lg:flex-wrap lg:items-end">
                           <div className="flex flex-col gap-1 min-w-0">
-                            <label className="text-[11px] font-black text-gray-600">Blood group</label>
+                            <label className="text-[11px] font-black text-gray-600">{tr("Blood group")}</label>
                             <select
-                              aria-label="Select unit blood group"
+                              aria-label={tr("Select unit blood group")}
                               className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                               value={unitBloodGroup}
                               onChange={(e) => setUnitBloodGroup(e.target.value)}
@@ -305,10 +318,10 @@ export function UnitsTab() {
                             </select>
                           </div>
                         <div className="flex flex-col gap-1 min-w-0 sm:col-span-2 lg:col-span-1">
-                          <label className="text-[11px] font-black text-gray-600">Barcode (optional)</label>
+                          <label className="text-[11px] font-black text-gray-600">{tr("Barcode (optional)")}</label>
                           <div className="flex gap-2">
                             <input
-                              aria-label="Barcode"
+                              aria-label={tr("Barcode")}
                               className="h-10 flex-1 min-w-0 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                               value={unitBarcode}
                               onChange={(e) => setUnitBarcode(e.target.value)}
@@ -323,10 +336,10 @@ export function UnitsTab() {
                           </div>
                         </div>
                           <div className="flex flex-col gap-1 min-w-0">
-                            <label className="text-[11px] font-black text-gray-600">Expiry (optional)</label>
+                            <label className="text-[11px] font-black text-gray-600">{tr("Expiry (optional)")}</label>
                             <input
                               type="date"
-                              aria-label="Expiry date"
+                              aria-label={tr("Expiry date")}
                               className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                               value={unitExpiry}
                               onChange={(e) => setUnitExpiry(e.target.value)}
@@ -342,50 +355,30 @@ export function UnitsTab() {
                           disabled={!unitDonorPick}
                           onClick={createUnit}
                         >
-                          Add unit
+                          {tr("Add unit")}
                         </Button>
-                        {availableUnitsForIssue.length > 0 ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="rounded-xl h-11 w-full sm:w-auto sm:min-w-[11rem] font-semibold order-2 sm:order-1"
-                            onClick={() => openIssueDialog()}
-                          >
-                            Issue blood (receipt)
-                          </Button>
-                        ) : null}
                       </div>
-                    </div>
-    
-                    <Accordion type="single" collapsible className="mb-3">
-                      <AccordionItem value="units-guide" className="border border-gray-100 rounded-xl px-3 bg-gray-50/80">
-                        <AccordionTrigger className="py-2.5 text-xs font-bold text-gray-600 hover:no-underline [&>svg]:h-4 [&>svg]:w-4">
-                          How units, stock & camps work
-                        </AccordionTrigger>
-                        <AccordionContent className="text-xs text-gray-600 space-y-2 pb-3">
-                          <p>
-                            Status: <span className="font-semibold text-gray-800">Collected → Testing → Available → Issued</span> (discard
-                            before issued if needed). Branch stock increases only at <span className="font-semibold">Available</span>.
-                          </p>
-                          <p>
-                            <span className="font-semibold text-gray-800">1 unit = 1 bag</span> (~350 ml). Need ~600 ml? Issue 2 units.
-                            Camp bags: use <span className="font-semibold">Drive workspace</span> on the Camps tab.
-                          </p>
-                        </AccordionContent>
-                      </AccordionItem>
-                    </Accordion>
+                      </div>
+                    </details>
+
+                    {(unitListBarcode || unitListPendingTest || unitListIssueable) && (
+                      <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 py-1.5">
+                        <p className="min-w-0 break-all text-sm text-slate-700">{unitListBarcode ? tr("Barcode {0}", [unitListBarcode]) : unitListPendingTest ? tr("Pending test results") : tr("Bags ready to issue")}</p>
+                        <Button type="button" size="sm" variant="ghost" className="h-7 shrink-0 px-2" onClick={() => openUnitQueue()}>{tr("Clear")}</Button>
+                      </div>
+                    )}
     
                     <div className="mb-3">
                       <label htmlFor="unit-list-search" className="text-[11px] font-black text-gray-600">
-                        Search units
+                        {tr("Search units")}
                       </label>
                       <input
                         id="unit-list-search"
-                        aria-label="Search units by barcode donor or status"
+                        aria-label={tr("Search units by barcode donor or status")}
                         className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                         value={unitListSearch}
                         onChange={(e) => setUnitListSearch(e.target.value)}
-                        placeholder="Barcode, donor name, group, status…"
+                        placeholder={tr("Barcode, donor name, group, status…")}
                       />
                     </div>
     
@@ -401,31 +394,31 @@ export function UnitsTab() {
                       }
                     >
                       <div className="flex flex-col gap-1 min-w-0">
-                        <label className="text-[11px] font-black text-gray-600">Filter status</label>
+                        <label className="text-[11px] font-black text-gray-600">{tr("Filter status")}</label>
                         <select
-                          aria-label="Filter units by status"
+                          aria-label={tr("Filter units by status")}
                           className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                           value={unitListStatus}
                           onChange={(e) => setUnitListStatus(e.target.value)}
                         >
-                          <option value="">All</option>
+                          <option value="">{tr("All")}</option>
                           {["COLLECTED", "TESTING", "AVAILABLE", "ISSUED", "DISCARDED"].map((s) => (
                             <option key={s} value={s}>
-                              {s}
+                              {tr(s)}
                             </option>
                           ))}
                         </select>
                       </div>
     
                       <div className="flex flex-col gap-1 min-w-0">
-                        <label className="text-[11px] font-black text-gray-600">Filter group</label>
+                        <label className="text-[11px] font-black text-gray-600">{tr("Filter group")}</label>
                         <select
-                          aria-label="Filter units by blood group"
+                          aria-label={tr("Filter units by blood group")}
                           className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                           value={unitListBloodGroup}
                           onChange={(e) => setUnitListBloodGroup(e.target.value)}
                         >
-                          <option value="">All</option>
+                          <option value="">{tr("All")}</option>
                           {["A-", "A+", "AB-", "AB+", "B-", "B+", "O-", "O+"].map((bg) => (
                             <option key={bg} value={bg}>
                               {bg}
@@ -435,29 +428,30 @@ export function UnitsTab() {
                       </div>
     
                       <div className="flex flex-col gap-1 min-w-0">
-                        <label className="text-[11px] font-black text-gray-600">Expiry</label>
+                        <label className="text-[11px] font-black text-gray-600">{tr("Expiry")}</label>
                         <select
-                          aria-label="Filter units by expiry"
+                          aria-label={tr("Filter units by expiry")}
                           className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                           value={unitListExpiryFilter}
                           onChange={(e) => setUnitListExpiryFilter(e.target.value as any)}
                         >
-                          <option value="all">All</option>
-                          <option value="notExpired">Not expired</option>
-                          <option value="expired">Expired</option>
+                          <option value="all">{tr("All")}</option>
+                          <option value="notExpired">{tr("Not expired")}</option>
+                          <option value="expired">{tr("Expired")}</option>
+                          <option value="soon">{tr("Expires in the next 7 days")}</option>
                         </select>
                       </div>
     
                       <div className="flex flex-col gap-1 min-w-0 col-span-2 sm:col-span-1">
-                        <label className="text-[11px] font-black text-gray-600">Camp drive</label>
+                        <label className="text-[11px] font-black text-gray-600">{tr("Camp drive")}</label>
                         <select
-                          aria-label="Filter units by camp"
+                          aria-label={tr("Filter units by camp")}
                           className="h-10 w-full lg:max-w-[280px] rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                           value={unitListCampId}
                           onChange={(e) => setUnitListCampId(e.target.value)}
                         >
-                          <option value="">All units</option>
-                          <option value="__branch_only">Branch only (no camp)</option>
+                          <option value="">{tr("All units")}</option>
+                          <option value="__branch_only">{tr("Branch only (no camp)")}</option>
                           {campsForUnitPicker.map((c: any) => (
                             <option key={`camp-flt-${c.id}`} value={c.id}>
                               {c.title?.slice(0, 36)}
@@ -475,27 +469,21 @@ export function UnitsTab() {
                           type="button"
                           variant="outline"
                           className="rounded-xl h-10 w-full col-span-2 sm:col-span-4 lg:col-span-1 lg:w-auto"
-                          onClick={() => {
-                            setUnitListStatus("");
-                            setUnitListBloodGroup("");
-                            setUnitListExpiryFilter("all");
-                            setUnitListCampId("");
-                            setUnitListSearch("");
-                          }}
+                          onClick={() => openUnitQueue()}
                         >
-                          Clear filters
+                          {tr("Clear filters")}
                         </Button>
                       )}
                     </PanelMobileFilters>
     
                     {unitsLoading ? (
-                      <p className="text-gray-600">Loading units...</p>
-                    ) : units.length === 0 ? (
-                      <p className="text-gray-600">No units added yet.</p>
+                      <PanelState loading>{tr("Loading bags…")}</PanelState>
+                    ) : unitsError ? (
+                      <PanelState retry={() => fetchUnits(activeBank.id)}>{tr("Could not load bags.")}</PanelState>
                     ) : displayedUnits.length === 0 ? (
-                      <p className="text-gray-600">No units match your search or filters.</p>
+                      <PanelState>{unitListBarcode ? tr("No bag with this barcode was found in the selected branch.") : tr("No bags match these filters.")}</PanelState>
                     ) : (
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-2">
                         {displayedUnits.map((u: any) => (
                           (() => {
                             const theme = unitCardTheme(u.status);
@@ -528,7 +516,7 @@ export function UnitsTab() {
                             <div className="flex flex-col sm:flex-row items-start justify-between gap-4 relative z-[1]">
                               <div className={isDiscarded ? "text-slate-600" : ""}>
                                 <p className={["font-black", isDiscarded ? "text-slate-800" : "text-gray-900"].join(" ")}>
-                                  Unit{" "}
+                                  {tr("Unit")}{" "}
                                   <span className="ml-2 inline-flex rounded-lg bg-red-50 text-primary border border-red-100 px-2 py-0.5 text-[11px] font-black">
                                     {u.bloodGroup}
                                   </span>
@@ -538,7 +526,7 @@ export function UnitsTab() {
                                       theme.statusBadge,
                                     ].join(" ")}
                                   >
-                                    {u.status}
+                                    {tr(u.status)}
                                   </span>
                                   <span
                                     className={[
@@ -550,27 +538,27 @@ export function UnitsTab() {
                                   </span>
                                   {isExpired ? (
                                     <span className="ml-2 inline-flex rounded-lg bg-rose-100 text-rose-900 border border-rose-200 px-2 py-0.5 text-[11px] font-black">
-                                      EXPIRED
+                                      {tr("EXPIRED")}
                                     </span>
                                   ) : null}
                                 </p>
                                 {u.camp?.title ? (
                                   <p className="text-[11px] font-black text-teal-900 mt-1">
-                                    Camp drive: <span className="font-semibold">{u.camp.title}</span>
+                                    {tr("Camp drive:") + " "}<span className="font-semibold">{u.camp.title}</span>
                                     {u.camp.startAt ? (
                                       <span className="font-normal text-gray-600">
                                         {" "}
-                                        · {new Date(u.camp.startAt).toLocaleDateString()}
+                                        · {new Date(u.camp.startAt).toLocaleDateString(locale)}
                                       </span>
                                     ) : null}
                                   </p>
                                 ) : (
-                                  <p className="text-[11px] text-gray-400 mt-1">Camp drive: Branch / not tagged</p>
+                                  <p className="text-[11px] text-gray-400 mt-1">{tr("Camp drive: Branch / not tagged")}</p>
                                 )}
                                 {missingDonor ? (
                                   <div className="mt-2 flex flex-wrap items-center gap-2">
                                     <span className="inline-flex rounded-lg bg-amber-50 text-amber-950 border border-amber-200 px-2 py-0.5 text-[11px] font-black">
-                                      No donor on file
+                                      {tr("No donor on file")}
                                     </span>
                                     <Button
                                       type="button"
@@ -579,17 +567,17 @@ export function UnitsTab() {
                                       className="rounded-lg h-8 text-xs font-bold"
                                       onClick={() => openLinkDonorDialog(u)}
                                     >
-                                      Link donor
+                                      {tr("Link donor")}
                                     </Button>
                                   </div>
                                 ) : (u.donorName || u.donorId) ? (
                                   <p className="text-sm text-gray-600 mt-1">
-                                    Donor:{" "}
+                                    {tr("Donor:")}{" "}
                                     {u.donorId ? (
                                       <button
                                         type="button"
                                         className="font-semibold text-primary hover:underline decoration-primary underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
-                                        aria-label={`View donor ${u.donorName || u.donorId}`}
+                                        aria-label={tr("View donor {0}", [u.donorName || u.donorId])}
                                         onClick={() => openDonorDetail(u.donorId)}
                                       >
                                         {u.donorName || u.donorId}
@@ -600,19 +588,19 @@ export function UnitsTab() {
                                   </p>
                                 ) : null}
                                 <p className="text-sm text-gray-600 mt-1">
-                                  Barcode: <span className="font-semibold">{u.barcode || "—"}</span>
+                                  {tr("Barcode:") + " "}<span className="font-semibold">{u.barcode || "—"}</span>
                                 </p>
                                 {(u.status === "ISSUED" || u.issuedTo) && (
                                   <div className="text-sm text-emerald-800 mt-1 font-semibold space-y-0.5">
                                     <p>
-                                      Issued to:{" "}
+                                      {tr("Issued to:")}{" "}
                                       <span className="font-bold">
                                         {u.issuedTo || u.bloodRequest?.patientName || "—"}
                                       </span>
                                     </p>
                                     {u.bloodIssueReceipt?.receiptNumber ? (
                                       <p className="text-xs">
-                                        Receipt:{" "}
+                                        {tr("Receipt:")}{" "}
                                         <button
                                           type="button"
                                           className="font-bold text-primary hover:underline underline-offset-2"
@@ -623,7 +611,7 @@ export function UnitsTab() {
                                         {u.bloodIssueReceipt.collectorName ? (
                                           <span className="text-gray-600 font-normal">
                                             {" "}
-                                            • Collector: {u.bloodIssueReceipt.collectorName}
+                                            {tr("• Collector:") + " "}{u.bloodIssueReceipt.collectorName}
                                             {u.bloodIssueReceipt.collectorMobile
                                               ? ` (${u.bloodIssueReceipt.collectorMobile})`
                                               : ""}
@@ -633,26 +621,39 @@ export function UnitsTab() {
                                     ) : null}
                                     {u.issuedAt ? (
                                       <p className="text-xs font-normal text-gray-500">
-                                        {new Date(u.issuedAt).toLocaleString()}
+                                        {new Date(u.issuedAt).toLocaleString(locale)}
                                       </p>
                                     ) : null}
                                   </div>
                                 )}
                                 <p className="text-xs text-gray-500 mt-1">
-                                  Collected:{" "}
+                                  {tr("Collected:")}{" "}
                                   <span className="font-semibold">
-                                    {u.collectedAt ? new Date(u.collectedAt).toLocaleString() : "—"}
+                                    {u.collectedAt ? new Date(u.collectedAt).toLocaleString(locale) : "—"}
                                   </span>
                                   {u.expiryDate && (
                                     <>
                                       {" "}
-                                      • Expiry:{" "}
+                                      {tr("• Expiry:")}{" "}
                                       <span className={["font-semibold", isExpired ? "text-rose-900" : ""].join(" ")}>
-                                        {new Date(u.expiryDate).toLocaleDateString()}
+                                        {new Date(u.expiryDate).toLocaleDateString(locale)}
                                       </span>
                                     </>
                                   )}
                                 </p>
+                                {u.updatedByUser?.fullName && (
+                                  <p className="mt-1 text-xs text-slate-600">
+                                    {tr("Updated by") + " "}{u.updatedByUser.fullName} · {new Date(u.updatedAt).toLocaleString(locale)}
+                                  </p>
+                                )}
+                                {u.status !== "ISSUED" && u.status !== "DISCARDED" && (
+                                  <UnitReleaseDetails
+                                    key={u.updatedAt}
+                                    testStatus={u.testStatus}
+                                    expiryDate={u.expiryDate}
+                                    onSave={(details) => updateUnitStatus(u.id, u.status, details)}
+                                  />
+                                )}
                               </div>
     
                               <div className="flex flex-col gap-2 items-stretch w-full sm:w-auto ">
@@ -674,8 +675,8 @@ export function UnitsTab() {
                                   ALLOWED_NEXT_BLOOD_UNIT_STATUSES[u.status as BloodUnitLifecycleStatus].length === 0 && (
                                     <p className="text-[11px] font-bold text-gray-500 leading-snug px-1">
                                       {u.status === "ISSUED"
-                                        ? "Issued — no further changes."
-                                        : "Discarded — no further changes."}
+                                        ? tr("Issued — no further changes.")
+                                        : tr("Discarded — no further changes.")}
                                     </p>
                                   )}
                               </div>

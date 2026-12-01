@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../../db/connect";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(req: Request) {
   try {
     const transaction = await Promise.all([
@@ -23,14 +25,14 @@ export async function GET(req: Request) {
       db.bloodDonors.count(),
       db.bloodRequest.count(),
       db.user.count(),
-      db.bloodDonors.count({ where: { bloodGroup: "A-" } }),
-      db.bloodDonors.count({ where: { bloodGroup: "A+" } }),
-      db.bloodDonors.count({ where: { bloodGroup: "AB-" } }),
-      db.bloodDonors.count({ where: { bloodGroup: "AB+" } }),
-      db.bloodDonors.count({ where: { bloodGroup: "B-" } }),
-      db.bloodDonors.count({ where: { bloodGroup: "B+" } }),
-      db.bloodDonors.count({ where: { bloodGroup: "O-" } }),
-      db.bloodDonors.count({ where: { bloodGroup: "O+" } }),
+      db.bloodDonors.count({ where: { bloodGroup: "A-", isAvailable: true } }),
+      db.bloodDonors.count({ where: { bloodGroup: "A+", isAvailable: true } }),
+      db.bloodDonors.count({ where: { bloodGroup: "AB-", isAvailable: true } }),
+      db.bloodDonors.count({ where: { bloodGroup: "AB+", isAvailable: true } }),
+      db.bloodDonors.count({ where: { bloodGroup: "B-", isAvailable: true } }),
+      db.bloodDonors.count({ where: { bloodGroup: "B+", isAvailable: true } }),
+      db.bloodDonors.count({ where: { bloodGroup: "O-", isAvailable: true } }),
+      db.bloodDonors.count({ where: { bloodGroup: "O+", isAvailable: true } }),
     ]);
 
     const totalBlogs = transaction[0];

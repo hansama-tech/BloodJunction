@@ -16,7 +16,7 @@ const TeamPage = () => {
     <div className="w-full py-8 md:py-16">
       <div className="flex flex-col items-center mb-12">
         <h2 className="text-sm font-bold text-primary uppercase tracking-[0.2em] mb-3">The Backbone</h2>
-        <h1 className="text-3xl md:text-4xl font-black text-gray-900 text-center">
+        <h1 className="bj-title">
           MEET OUR TEAM
         </h1>
         <div className="w-16 h-1.5 bg-gray-200 mt-4 rounded-full"></div>

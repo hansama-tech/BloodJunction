@@ -33,13 +33,18 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const id = url.searchParams.get("id");
     const now = new Date();
+    const visible = {
+      status: "SCHEDULED" as const,
+      bloodBank: { status: "APPROVED" as const },
+      OR: [{ startAt: { gte: now } }, { endAt: { gte: now } }],
+    };
 
     if (id) {
+      if (!/^[a-f0-9]{24}$/i.test(id)) return NextResponse.json({ success: false, message: "Camp not found" }, { status: 404 });
       const camp = await db.bloodBankCamp.findFirst({
         where: {
           id,
-          status: "SCHEDULED",
-          startAt: { gte: now },
+          ...visible,
         },
         select: campSelect,
       });
@@ -50,10 +55,7 @@ export async function GET(req: Request) {
     }
 
     const camps = await db.bloodBankCamp.findMany({
-      where: {
-        status: "SCHEDULED",
-        startAt: { gte: now },
-      },
+      where: visible,
       orderBy: { startAt: "asc" },
       take: 100,
       select: campSelect,

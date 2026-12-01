@@ -1,11 +1,15 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { usePanelText } from "@/lib/bloodbank-panel-text";
+
+import { PanelDialogContent } from "@/components/custom/bloodbank-panel/PanelDialog";
+
+import React, { useEffect, useRef, useState } from "react";
+import type { IScannerControls } from "@zxing/browser";
 import { ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -16,78 +20,89 @@ type BarcodeScanButtonProps = {
   onScan: (value: string) => void;
   disabled?: boolean;
   className?: string;
+  label?: string;
 };
 
-export default function BarcodeScanButton({ onScan, disabled, className }: BarcodeScanButtonProps) {
+export default function BarcodeScanButton({ onScan, disabled, className, label = "Scan" }: BarcodeScanButtonProps) {
+  const tr = usePanelText();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [manualCode, setManualCode] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const rafRef = useRef<number | null>(null);
-
-  const stopCamera = useCallback(() => {
-    if (rafRef.current != null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
-    if (videoRef.current) videoRef.current.srcObject = null;
-  }, []);
+  const onScanRef = useRef(onScan);
+  useEffect(() => {
+    onScanRef.current = onScan;
+  }, [onScan]);
 
   useEffect(() => {
     if (!open) {
-      stopCamera();
       setError(null);
+      setManualCode("");
       return;
     }
 
     let cancelled = false;
+    let video: HTMLVideoElement | null = null;
+    let stream: MediaStream | undefined;
+    let controls: IScannerControls | undefined;
+
+    const stopCamera = () => {
+      controls?.stop();
+      stream?.getTracks().forEach((track) => track.stop());
+      if (video && video.srcObject === stream) video.srcObject = null;
+    };
 
     (async () => {
-      if (typeof window === "undefined" || !("BarcodeDetector" in window)) {
-        setError("Barcode scan is not supported in this browser. Type the code manually.");
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setError(tr("Camera access denied or unavailable. Enter barcode manually."));
         return;
       }
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
+        const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([
+          import("@zxing/browser"),
+          import("@zxing/library"),
+        ]);
+        if (cancelled) return;
+
+        stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: "environment" } },
           audio: false,
         });
         if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
+          stopCamera();
           return;
         }
-        streamRef.current = stream;
-        const video = videoRef.current;
-        if (!video) return;
+
+        video = videoRef.current;
+        if (!video) {
+          stopCamera();
+          return;
+        }
         video.srcObject = stream;
-        await video.play();
-
-        const detector = new (window as any).BarcodeDetector({
-          formats: ["code_128", "code_39", "ean_13", "ean_8", "qr_code"],
-        });
-
-        const tick = async () => {
-          if (cancelled || !videoRef.current) return;
-          try {
-            const codes = await detector.detect(videoRef.current);
-            const raw = codes[0]?.rawValue?.trim();
+        const formats = [
+          BarcodeFormat.CODE_128,
+          BarcodeFormat.CODE_39,
+          BarcodeFormat.EAN_13,
+          BarcodeFormat.EAN_8,
+          BarcodeFormat.QR_CODE,
+        ];
+        const reader = new BrowserMultiFormatReader(new Map([[DecodeHintType.POSSIBLE_FORMATS, formats]]));
+        controls = await reader.decodeFromVideoElement(video, (result, _error, scan) => {
+          if (!cancelled) {
+            const raw = result?.getText().trim();
             if (raw) {
-              onScan(raw);
+              scan.stop();
+              onScanRef.current(raw);
               setOpen(false);
-              toast({ title: "Barcode scanned", description: raw });
-              return;
+              toast({ title: tr("Barcode scanned"), description: raw });
             }
-          } catch {
-            /* ignore frame errors */
           }
-          rafRef.current = requestAnimationFrame(tick);
-        };
-        rafRef.current = requestAnimationFrame(tick);
+        });
+        if (cancelled) stopCamera();
       } catch {
-        setError("Camera access denied or unavailable. Enter barcode manually.");
+        stopCamera();
+        if (!cancelled) setError(tr("Camera access denied or unavailable. Enter barcode manually."));
       }
     })();
 
@@ -95,7 +110,7 @@ export default function BarcodeScanButton({ onScan, disabled, className }: Barco
       cancelled = true;
       stopCamera();
     };
-  }, [open, onScan, stopCamera]);
+  }, [open, tr]);
 
   return (
     <>
@@ -108,13 +123,13 @@ export default function BarcodeScanButton({ onScan, disabled, className }: Barco
         onClick={() => setOpen(true)}
       >
         <ScanLine className="h-4 w-4" aria-hidden />
-        Scan
+        {tr(label)}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md sm:rounded-2xl">
+        <PanelDialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Scan barcode</DialogTitle>
-            <DialogDescription>Point the camera at the bag label. Scan closes automatically.</DialogDescription>
+            <DialogTitle>{tr("Scan barcode")}</DialogTitle>
+            <DialogDescription>{tr("Point the camera at the bag label. Scan closes automatically.")}</DialogDescription>
           </DialogHeader>
           {error ? (
             <p className="text-sm text-amber-900 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">{error}</p>
@@ -123,7 +138,20 @@ export default function BarcodeScanButton({ onScan, disabled, className }: Barco
               <video ref={videoRef} className="w-full h-full object-cover" playsInline muted />
             </div>
           )}
-        </DialogContent>
+          <form className="flex items-end gap-2" onSubmit={(event) => {
+            event.preventDefault();
+            const code = manualCode.trim();
+            if (!code) return;
+            onScan(code);
+            setOpen(false);
+          }}>
+            <label className="min-w-0 flex-1 text-sm font-medium">
+              {tr("Barcode")}
+              <input className="mt-1 h-9 w-full rounded-md border px-2" value={manualCode} onChange={(event) => setManualCode(event.target.value)} />
+            </label>
+            <Button type="submit" size="sm" disabled={!manualCode.trim()}>{tr("Use code")}</Button>
+          </form>
+        </PanelDialogContent>
       </Dialog>
     </>
   );

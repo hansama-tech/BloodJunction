@@ -10,17 +10,18 @@ export async function POST(req: Request) {
     const subject = String(data.subject ?? "").trim();
     const message = String(data.message ?? "").trim();
 
-    if (!name || !email || !subject || !message) {
-      return NextResponse.json({ success: false, message: "All fields are required" }, { status: 400 });
+    if (!name || name.length > 120 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+        !subject || subject.length > 160 || !message || message.length > 3000) {
+      return NextResponse.json({ success: false, message: "Check the email address and complete all fields within the stated limits." }, { status: 400 });
     }
 
     const contactData = await db.contact.create({
       data: { name, email, subject, message },
     });
 
-    return NextResponse.json({ success: true, data: contactData });
+    return NextResponse.json({ success: true, id: contactData.id });
   } catch (err) {
-    return NextResponse.json({ success: false, message: "something wrong" });
+    return NextResponse.json({ success: false, message: "Could not send your message." }, { status: 500 });
   }
 }
 

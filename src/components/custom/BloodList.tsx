@@ -1,3 +1,6 @@
+"use client";
+import { usePublicText } from "@/lib/public-page-text";
+
 import Link from "next/link";
 import React from "react";
 import { Droplets } from "lucide-react";
@@ -17,30 +20,29 @@ const bloodGroups = [
 ];
 
 const BloodList = () => {
+  const uiText = usePublicText();
   const { data: count, loading: loader } = useStats();
 
   return (
     <div className="w-full">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 md:gap-6 justify-items-center">
+      <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
         {bloodGroups.map((bg) => (
           <Link
             key={bg.id}
-            href={`/bloodgroup?blood=${encodeURIComponent(bg.id)}`}
-            className="group relative flex flex-col items-center justify-center w-full aspect-square max-w-[140px] bg-gradient-to-br from-red-500 via-red-600 to-rose-600 rounded-[2rem] shadow-xl shadow-red-500/20 hover:shadow-2xl hover:shadow-red-500/40 hover:-translate-y-2 transition-all duration-300 overflow-hidden border border-red-400/50"
+            href={`/find-blood?bloodGroup=${encodeURIComponent(bg.id)}`}
+            className="flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-rose-100 bg-rose-50 px-1 py-2 hover:border-rose-300"
           >
             {/* Glossy overlay effect */}
-            <div className="absolute top-0 left-0 w-full h-[45%] bg-gradient-to-b from-white/25 to-transparent opacity-60 pointer-events-none"></div>
-            
-            <h1 className="text-3xl md:text-5xl font-black text-white drop-shadow-md mb-2 z-10 tracking-tight">
+            <span className="text-lg font-semibold text-rose-900">
               {bg.id}
-            </h1>
+            </span>
             
-            <div className="flex items-center justify-center bg-white/20 backdrop-blur-md px-3 py-1 rounded-full z-10 border border-white/10 shadow-sm">
+            <div className="text-center">
               {loader ? (
                 <CustomLoader size={16} className="text-white" />
               ) : (
-                <span className="text-xs md:text-sm font-bold text-white tracking-wide">
-                  {count?.[bg.key as keyof StatsData] || 0} Donors
+                <span className="text-[11px] font-medium text-rose-900">
+                  {count ? `${count[bg.key as keyof StatsData] ?? 0} available` : uiText("Find donors")}
                 </span>
               )}
             </div>
@@ -48,12 +50,12 @@ const BloodList = () => {
         ))}
       </div>
       
-      <div className="text-center mt-10">
+      <div className="mt-3">
         <Link
-          className="inline-flex items-center justify-center gap-2 font-bold text-primary hover:text-red-700 transition-colors group px-6 py-3 rounded-full bg-red-50 hover:bg-red-100"
-          href="/blood-bank"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
+          href="/find-blood"
         >
-          View All Donors Directory
+          {uiText("View All Donors Directory")}
           <Droplets className="w-4 h-4 group-hover:scale-110 transition-transform" />
         </Link>
       </div>

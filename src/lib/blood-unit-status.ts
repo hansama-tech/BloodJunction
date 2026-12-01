@@ -10,6 +10,26 @@ export const BLOOD_UNIT_STATUSES_IN_ORDER = [
 
 export type BloodUnitLifecycleStatus = (typeof BLOOD_UNIT_STATUSES_IN_ORDER)[number];
 
+export const UNIT_EXPIRY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+export const BLOOD_UNIT_RELEASE_ERRORS = {
+  UNIT_TEST_NOT_PASSED: "Record a passed test result before making the unit available or issuing it.",
+  UNIT_EXPIRY_REQUIRED: "Record the unit's expiry date before making it available or issuing it.",
+  UNIT_EXPIRED: "An expired unit cannot be made available or issued.",
+};
+
+export function bloodUnitReleaseError(
+  unit: { testStatus?: string | null; expiryDate?: Date | string | null },
+  now = new Date()
+): keyof typeof BLOOD_UNIT_RELEASE_ERRORS | null {
+  if (unit.testStatus !== "PASSED") return "UNIT_TEST_NOT_PASSED";
+  if (!unit.expiryDate) return "UNIT_EXPIRY_REQUIRED";
+  const expiry = new Date(unit.expiryDate).getTime();
+  if (!Number.isFinite(expiry)) return "UNIT_EXPIRY_REQUIRED";
+  if (expiry <= now.getTime()) return "UNIT_EXPIRED";
+  return null;
+}
+
 /** From current status → statuses that staff may move to next. */
 export const ALLOWED_NEXT_BLOOD_UNIT_STATUSES: Record<BloodUnitLifecycleStatus, BloodUnitLifecycleStatus[]> = {
   /** New bag logged;-screening path or skip to ready / scrap */

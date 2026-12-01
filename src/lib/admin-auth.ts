@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 const ADMIN_REALM = 'Basic realm="BloodJunction Admin Panel"';
 
 /** Validates HTTP Basic credentials (same as /admin middleware). */
-export function verifyAdminBasicAuth(req: Request): boolean {
+export function verifyAdminBasicAuth(req: Pick<Request, "headers">): boolean {
   const validUsername = process.env.ADMIN_USERNAME;
   const validPassword = process.env.ADMIN_PASSWORD;
 
@@ -12,15 +12,11 @@ export function verifyAdminBasicAuth(req: Request): boolean {
   }
 
   const authHeader = req.headers.get("authorization") || req.headers.get("Authorization");
-  if (!authHeader?.startsWith("Basic ")) {
-    return false;
-  }
-
-  const base64Credentials = authHeader.split(" ")[1];
+  const base64Credentials = authHeader?.match(/^Basic ([\w+/]+={0,2})$/i)?.[1];
   if (!base64Credentials) return false;
 
   try {
-    const credentials = Buffer.from(base64Credentials, "base64").toString("utf-8");
+    const credentials = new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(atob(base64Credentials), (byte) => byte.charCodeAt(0)));
     const colon = credentials.indexOf(":");
     if (colon === -1) return false;
     const username = credentials.slice(0, colon);
@@ -36,6 +32,7 @@ export function adminUnauthorizedResponse(): NextResponse {
     status: 401,
     headers: {
       "WWW-Authenticate": ADMIN_REALM,
+      "Cache-Control": "private, no-store",
     },
   });
 }
@@ -56,7 +53,7 @@ export const ADMIN_PROTECTED_API_PREFIXES = [
 ] as const;
 
 export function isAdminProtectedApiPath(pathname: string): boolean {
-  return ADMIN_PROTECTED_API_PREFIXES.some(
+  return pathname === "/api/admin" || pathname.startsWith("/api/admin/") || ADMIN_PROTECTED_API_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import { usePublicText } from "@/lib/public-page-text";
 
 import axios from "axios";
 import Link from "next/link";
@@ -14,6 +15,7 @@ import {
 } from "@/lib/camp-banner";
 
 export default function PublicCampDetailPage() {
+  const uiText = usePublicText();
   const params = useParams();
   const id = typeof params?.id === "string" ? params.id : "";
   const [camp, setCamp] = useState<any>(null);
@@ -47,22 +49,20 @@ export default function PublicCampDetailPage() {
 
   if (!id || loading) {
     return (
-      <div className="min-h-[50vh] flex items-center justify-center">
-        <CustomLoader text="Loading…" />
-      </div>
+      <main className="bj-page"><div className="bj-container-narrow bj-empty flex items-center justify-center">
+        <CustomLoader text={uiText("Loading…")} />
+      </div></main>
     );
   }
 
   if (notFound || !camp) {
     return (
-      <div className="max-w-lg mx-auto px-4 py-16 text-center">
-        <p className="text-gray-600 mb-6">This camp is not listed or may have ended.</p>
-        <Link href="/event">
-          <Button variant="outline" className="rounded-xl">
-            <ArrowLeft className="w-4 h-4 mr-2" /> Back to events
-          </Button>
-        </Link>
-      </div>
+      <main className="bj-page"><div className="bj-container-narrow bj-empty">
+        <p className="mb-3">{uiText("This camp is not listed or may have ended.")}</p>
+        <Button asChild size="sm" variant="outline">
+          <Link href="/event"><ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden="true" />{uiText("Back to events")}</Link>
+        </Button>
+      </div></main>
     );
   }
 
@@ -77,29 +77,29 @@ export default function PublicCampDetailPage() {
     : "bg-red-50 text-red-800 hover:bg-red-100";
 
   return (
-    <div className="min-h-screen bg-gray-50 py-10 px-4">
-      <div className="max-w-2xl mx-auto bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
-        <div className="relative h-56 md:h-64 w-full bg-neutral-900">
+    <div className="bj-page">
+      <div className="bj-container-narrow bj-surface overflow-hidden">
+        <div className="relative flex min-h-44 w-full items-end bg-neutral-900 sm:min-h-52">
           <img
             src={campBannerImageSrc(camp)}
             alt=""
-            className="absolute inset-0 h-full w-full object-cover"
+            className="absolute inset-0 h-full w-full object-cover object-[center_38%]"
           />
           <div className={`absolute inset-0 bg-gradient-to-t ${campListingCardGradientClass(camp.bannerVariant)} mix-blend-multiply`} />
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
-          <div className="relative z-10 flex flex-col justify-end h-full px-6 py-8">
+          <div className="relative z-10 min-w-0 px-4 pb-4 pt-14">
             <p className="text-white/85 text-[11px] font-black uppercase tracking-widest mb-2 drop-shadow-sm">
-              Blood bank camp
+              {uiText("Blood bank camp")}
             </p>
-            <h1 className="text-2xl md:text-3xl font-black leading-tight text-white drop-shadow-md">{camp.title}</h1>
+            <h1 className="break-words text-2xl font-bold leading-tight text-white drop-shadow-md md:text-3xl">{camp.title}</h1>
           </div>
         </div>
         {camp.description ? (
-          <div className="px-6 py-4 border-b border-gray-100 bg-gray-50">
+          <div className="border-b border-slate-100 bg-slate-50 p-3 sm:p-4">
             <p className="text-sm text-gray-800 leading-relaxed">{camp.description}</p>
           </div>
         ) : null}
-        <div className="p-6 space-y-5">
+        <div className="space-y-3 p-3 sm:p-4">
           {start ? (
             <div className="flex gap-3 text-gray-700">
               <Calendar className={`w-5 h-5 shrink-0 ${iconAccent}`} />
@@ -126,7 +126,7 @@ export default function PublicCampDetailPage() {
           <div className="flex gap-3 text-gray-700">
             <Building2 className={`w-5 h-5 shrink-0 ${iconAccent}`} />
             <div>
-              <p className="text-xs font-black uppercase text-gray-400">Organizer</p>
+              <p className="text-xs font-black uppercase text-gray-400">{uiText("Organizer")}</p>
               <p className="font-semibold text-gray-900">{org}</p>
               {camp.contactName ? <p className="text-sm text-gray-600">{camp.contactName}</p> : null}
             </div>
@@ -136,16 +136,14 @@ export default function PublicCampDetailPage() {
               href={`tel:${String(phone).replace(/\s/g, "")}`}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-3 font-bold text-sm transition-colors ${callBox}`}
             >
-              <Phone className="w-4 h-4" /> Call {phone}
+              <Phone className="w-4 h-4" /> {uiText("Call")} {phone}
             </a>
           ) : null}
         </div>
-        <div className="px-6 pb-8 pt-2">
-          <Link href="/event">
-            <Button variant="ghost" className="rounded-xl">
-              <ArrowLeft className="w-4 h-4 mr-2" /> All upcoming drives
-            </Button>
-          </Link>
+        <div className="border-t border-slate-100 px-3 py-2 sm:px-4">
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/event"><ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />{uiText("All upcoming drives")}</Link>
+          </Button>
         </div>
       </div>
     </div>

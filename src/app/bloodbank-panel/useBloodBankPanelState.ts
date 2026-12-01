@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import { usePanelText } from "@/lib/bloodbank-panel-text";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
 import Link from "next/link";
@@ -11,6 +13,8 @@ import { bearerAuthHeaders, getJwtFromCookie, hasClientAuthSession } from "@/lib
 import {
   ALLOWED_NEXT_BLOOD_UNIT_STATUSES,
   type BloodUnitLifecycleStatus,
+  bloodUnitReleaseError,
+  BLOOD_UNIT_RELEASE_ERRORS,
   isKnownBloodUnitStatus,
 } from "@/lib/blood-unit-status";
 import {
@@ -75,7 +79,7 @@ import { normalizeReceiptPrintLayout, type ReceiptPrintLayout } from "@/lib/bloo
 import ReceiptLayoutSelect from "@/components/custom/ReceiptLayoutSelect";
 import { parseUnitsFromBloodQuantity } from "@/lib/blood-request-quantity";
 
-import type { PanelTab, WalkinGeo } from "./panel-types";
+import type { PanelTab, RequestView, UnitExpiryFilter, WalkinGeo } from "./panel-types";
 import {
   walkinGeoSeedFromBank,
   isoToDatetimeLocalValue,
@@ -86,6 +90,7 @@ import {
 } from "./panel-constants";
 
 export function useBloodBankPanelState() {
+  const tr = usePanelText();
   const router = useRouter();
   const [tab, setTab] = useState<PanelTab>("dashboard");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -95,7 +100,13 @@ export function useBloodBankPanelState() {
   const [openRequests, setOpenRequests] = useState<any[]>([]);
   const [claimedRequests, setClaimedRequests] = useState<any[]>([]);
   const [requestsLoading, setRequestsLoading] = useState(false);
+  const [requestView, setRequestView] = useState<RequestView>("open");
+  const [requestsError, setRequestsError] = useState(false);
+  const [updatingRequestId, setUpdatingRequestId] = useState("");
+  const requestFetch = useRef(0);
   const [donorsLoading, setDonorsLoading] = useState(false);
+  const [donorsError, setDonorsError] = useState(false);
+  const donorFetch = useRef(0);
   const [donors, setDonors] = useState<any[]>([]);
   const [donorBloodGroup, setDonorBloodGroup] = useState<string>("");
   /** When true, API filters isAvailable && 90-day (configurable) rest since last donation */
@@ -109,9 +120,19 @@ export function useBloodBankPanelState() {
 
   const [unitsLoading, setUnitsLoading] = useState(false);
   const [units, setUnits] = useState<any[]>([]);
+  const [unitsError, setUnitsError] = useState(false);
+  const [unitListBarcode, setUnitListBarcode] = useState("");
+  const [unitListPendingTest, setUnitListPendingTest] = useState(false);
+  const [unitListIssueable, setUnitListIssueable] = useState(false);
+  const [issueUnits, setIssueUnits] = useState<any[]>([]);
+  const [issueSeedUnit, setIssueSeedUnit] = useState<any>(null);
+  const [issueUnitsLoading, setIssueUnitsLoading] = useState(false);
+  const [issueUnitsError, setIssueUnitsError] = useState(false);
+  const [issueUnitsAttempt, setIssueUnitsAttempt] = useState(0);
+  const unitFetch = useRef(0);
   const [unitListStatus, setUnitListStatus] = useState<string>("");
   const [unitListBloodGroup, setUnitListBloodGroup] = useState<string>("");
-  const [unitListExpiryFilter, setUnitListExpiryFilter] = useState<"all" | "expired" | "notExpired">("all");
+  const [unitListExpiryFilter, setUnitListExpiryFilter] = useState<UnitExpiryFilter>("all");
   const [unitBloodGroup, setUnitBloodGroup] = useState<string>("O+");
   const [unitBarcode, setUnitBarcode] = useState<string>("");
   const [unitExpiry, setUnitExpiry] = useState<string>("");
@@ -170,7 +191,10 @@ export function useBloodBankPanelState() {
   const [linkDonorSaving, setLinkDonorSaving] = useState(false);
 
   const [campsLoading, setCampsLoading] = useState(false);
+  const [campsError, setCampsError] = useState(false);
+  const campFetch = useRef(0);
   const [camps, setCamps] = useState<any[]>([]);
+  const [upcomingCampsOnly, setUpcomingCampsOnly] = useState(false);
   const [campTitle, setCampTitle] = useState("");
   const [campStartAt, setCampStartAt] = useState("");
   const [campEndAt, setCampEndAt] = useState("");
@@ -215,8 +239,13 @@ export function useBloodBankPanelState() {
 
   const [reportLoading, setReportLoading] = useState(false);
   const [report, setReport] = useState<any>(null);
+  const [reportBankId, setReportBankId] = useState("");
+  const [reportError, setReportError] = useState(false);
+  const reportFetch = useRef(0);
 
   const [accessibleBanks, setAccessibleBanks] = useState<any[]>([]);
+  const [branchesLoading, setBranchesLoading] = useState(false);
+  const [branchesError, setBranchesError] = useState(false);
   const [selectedBankId, setSelectedBankId] = useState("");
   const [orgs, setOrgs] = useState<any[]>([]);
   const [newOrgName, setNewOrgName] = useState("");
@@ -225,6 +254,10 @@ export function useBloodBankPanelState() {
   const [staffRole, setStaffRole] = useState("STAFF");
   const [staffList, setStaffList] = useState<any[]>([]);
   const [settingsBusy, setSettingsBusy] = useState(false);
+  const [organizationsError, setOrganizationsError] = useState(false);
+  const [staffLoading, setStaffLoading] = useState(false);
+  const [staffError, setStaffError] = useState(false);
+  const staffFetch = useRef(0);
   const [settingsSlug, setSettingsSlug] = useState("");
   const [settingsSlugSaving, setSettingsSlugSaving] = useState(false);
   const [settingsReceiptLang, setSettingsReceiptLang] = useState<ReceiptLang>("gu");
@@ -295,11 +328,15 @@ export function useBloodBankPanelState() {
   const fetchAccessible = async () => {
     const headers = bearerAuthHeaders();
     if (!headers) return;
+    setBranchesLoading(true);
+    setBranchesError(false);
     try {
       const res = await axios.get("/api/bloodbank/accessible", { headers });
       setAccessibleBanks(res.data?.data || []);
     } catch {
-      setAccessibleBanks([]);
+      setBranchesError(true);
+    } finally {
+      setBranchesLoading(false);
     }
   };
 
@@ -318,27 +355,29 @@ export function useBloodBankPanelState() {
     if (accessibleBanks.length === 0) return null;
     return accessibleBanks.find((b) => b.id === selectedBankId) ?? accessibleBanks[0] ?? null;
   }, [accessibleBanks, selectedBankId]);
+  const activeBankKey = useRef(activeBank?.id);
+  activeBankKey.current = activeBank?.id;
 
   const navItems = useMemo<
     { id: PanelTab; label: string; icon: typeof LayoutDashboard; disabled?: boolean }[]
   >(
     () => [
-      { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-      { id: "inventory", label: "Inventory", icon: Droplets, disabled: !activeBank },
-      { id: "requests", label: "Requests", icon: ClipboardList },
-      { id: "donors", label: "Donors", icon: Users },
-      { id: "units", label: "Blood Units", icon: TestTubeIcon, disabled: !activeBank },
-      { id: "camps", label: "Camps", icon: CalendarHeart, disabled: !activeBank },
-      { id: "reports", label: "Reports", icon: BarChart3, disabled: !activeBank },
-      { id: "expenses", label: "Expenses", icon: Wallet, disabled: !activeBank },
-      { id: "settings", label: "Settings", icon: Settings },
+      { id: "dashboard", label: tr("Dashboard"), icon: LayoutDashboard },
+      { id: "inventory", label: tr("Inventory"), icon: Droplets, disabled: !activeBank },
+      { id: "requests", label: tr("Requests"), icon: ClipboardList },
+      { id: "donors", label: tr("Donors"), icon: Users },
+      { id: "units", label: tr("Blood Units"), icon: TestTubeIcon, disabled: !activeBank },
+      { id: "camps", label: tr("Camps"), icon: CalendarHeart, disabled: !activeBank },
+      { id: "reports", label: tr("Reports"), icon: BarChart3, disabled: !activeBank },
+      { id: "expenses", label: tr("Expenses"), icon: Wallet, disabled: !activeBank },
+      { id: "settings", label: tr("Settings"), icon: Settings },
     ],
-    [activeBank]
+    [activeBank, tr]
   );
 
   const activeNavLabel = useMemo(
-    () => navItems.find((item) => item.id === tab)?.label ?? "Blood Bank Panel",
-    [navItems, tab]
+    () => navItems.find((item) => item.id === tab)?.label ?? tr("Blood Bank Panel"),
+    [navItems, tab, tr]
   );
 
   const selectPanelTab = (id: PanelTab) => {
@@ -348,16 +387,28 @@ export function useBloodBankPanelState() {
     setMobileNavOpen(false);
   };
 
-  const openUnitsForBloodGroup = (bloodGroup: string) => {
-    setUnitListBloodGroup(bloodGroup);
-    setUnitListStatus("AVAILABLE");
+  const openUnitQueue = useCallback((filters: { group?: string; status?: string; expiry?: UnitExpiryFilter; campId?: string; pendingTest?: boolean; barcode?: string; issueable?: boolean } = {}) => {
+    setUnitListBloodGroup(filters.group ?? "");
+    setUnitListStatus(filters.status ?? "");
+    setUnitListExpiryFilter(filters.expiry ?? "all");
+    setUnitListCampId(filters.campId ?? "");
+    setUnitListBarcode(filters.barcode ?? "");
+    setUnitListPendingTest(filters.pendingTest ?? false);
+    setUnitListIssueable(filters.issueable ?? false);
     setUnitListSearch("");
-    setUnitFiltersExpanded(true);
-    selectPanelTab("units");
-    toast({
-      title: `Showing ${bloodGroup} in stock`,
-      description: "Blood Units tab — AVAILABLE units for this group.",
-    });
+    setUnitFiltersExpanded(Object.keys(filters).length > 0);
+    setTab("units");
+  }, []);
+
+  const openUnitLookup = useCallback((value: string) => {
+    const barcode = value.replace(/^unit:/i, "").trim();
+    if (barcode) openUnitQueue({ barcode });
+  }, [openUnitQueue]);
+
+  const openRequestQueue = (view: RequestView) => {
+    setRequestView(view);
+    if (view === "open") setOpenRequestsRadiusKm("");
+    selectPanelTab("requests");
   };
 
   const inventoryUserData = useMemo(() => {
@@ -375,23 +426,6 @@ export function useBloodBankPanelState() {
   const displayedUnits = useMemo(() => {
     const q = unitListSearch.trim().toLowerCase();
     return units
-      .filter((u: any) => {
-        if (unitListCampId === "__branch_only" && u.bloodBankCampId) return false;
-        return true;
-      })
-      .filter((u: any) => {
-        if (unitListExpiryFilter === "all") return true;
-        const expiry = u.expiryDate ? new Date(u.expiryDate) : null;
-        const isExpired = !!expiry && expiry.getTime() < Date.now();
-        if (unitListExpiryFilter === "expired") return isExpired;
-        if (unitListExpiryFilter === "notExpired") return !isExpired;
-        return true;
-      })
-      .filter((u: any) => {
-        if (unitListStatus && u.status !== unitListStatus) return false;
-        if (unitListBloodGroup && u.bloodGroup !== unitListBloodGroup) return false;
-        return true;
-      })
       .filter((u: any) => {
         if (!q) return true;
         const hay = [
@@ -411,10 +445,6 @@ export function useBloodBankPanelState() {
   }, [
     units,
     unitListSearch,
-    unitListCampId,
-    unitListExpiryFilter,
-    unitListStatus,
-    unitListBloodGroup,
   ]);
 
   useEffect(() => {
@@ -459,8 +489,11 @@ export function useBloodBankPanelState() {
   }, [linkDonorQueryDebounced, linkDonorUnit, activeBank?.id, unitDonorPool, unitDonorSearchKm]);
 
   const fetchRequests = async (bankId: string) => {
+    if (activeBankKey.current !== bankId) return;
     const headers = bearerAuthHeaders();
+    const fetchId = ++requestFetch.current;
     setRequestsLoading(true);
+    setRequestsError(false);
     try {
       const openParams = new URLSearchParams({ scope: "open" });
       if (openRequestsRadiusKm) openParams.set("radiusKm", openRequestsRadiusKm);
@@ -471,23 +504,24 @@ export function useBloodBankPanelState() {
           headers,
         }),
       ]);
+      if (fetchId !== requestFetch.current || activeBankKey.current !== bankId) return;
       setOpenRequests(openRes.data?.data || []);
 
       const m = openRes.data?.meta;
       const radiusSortUsed = m?.radiusKm != null && m?.mode === "radius";
       setOpenRequestsListUsedKmSort(Boolean(radiusSortUsed));
       if (m?.radiusKmIgnored) {
-        setOpenRequestsGeoHint("Km filter skipped: save latitude/longitude on this branch in blood bank edit to enable distance sorting.");
+        setOpenRequestsGeoHint(tr("Km filter skipped: save latitude/longitude on this branch in blood bank edit to enable distance sorting."));
       } else if (radiusSortUsed) {
         const extra =
           typeof m.appendedWithoutCoordinates === "number" ? m.appendedWithoutCoordinates : 0;
         const gpsNote =
           m.noneWithinRadiusShowingNearest === true
-            ? `No OPEN requests fell inside ~${m.radiusKm} km—showing your district list sorted nearest-first by GPS. `
-            : `Nearest-first inside ~${m.radiusKm} km when request pins exist. `;
+            ? tr("No open requests within {0} km. Showing the nearest requests in your district.", [m.radiusKm])
+            : tr("Showing requests within {0} km, nearest first.", [m.radiusKm]);
         setOpenRequestsGeoHint(
           `${gpsNote}${
-            extra > 0 ? `${extra} row(s) have no GPS and are listed after (same district).` : ""
+            extra > 0 ? ` ${tr("{0} requests without a map location appear last.", [extra])}` : ""
           }`.trim()
         );
       } else {
@@ -495,23 +529,37 @@ export function useBloodBankPanelState() {
       }
 
       setClaimedRequests(claimedRes.data?.data || []);
+    } catch {
+      if (fetchId === requestFetch.current) {
+        setOpenRequests([]);
+        setClaimedRequests([]);
+        setRequestsError(true);
+      }
     } finally {
-      setRequestsLoading(false);
+      if (fetchId === requestFetch.current) setRequestsLoading(false);
     }
   };
 
   const updateRequest = async (requestId: string, action: "CLAIM" | "FULFILL" | "CANCEL") => {
     if (!activeBank?.id) return;
     const headers = bearerAuthHeaders();
-    await axios.patch(`/api/bloodrequest/${requestId}/bank`, { action, bloodBankId: activeBank.id }, { headers });
-    await fetchRequests(activeBank.id);
+    setUpdatingRequestId(requestId);
+    try {
+      await axios.patch(`/api/bloodrequest/${requestId}/bank`, { action, bloodBankId: activeBank.id }, { headers });
+      if (action === "CLAIM" && activeBankKey.current === activeBank.id) setRequestView("claimed");
+      await fetchRequests(activeBank.id);
+    } catch (error) {
+      toast({ variant: "destructive", title: tr("Could not update request"), description: axios.isAxiosError(error) && typeof error.response?.data?.message === "string" ? tr(error.response.data.message) : undefined });
+    } finally {
+      setUpdatingRequestId("");
+    }
   };
 
   useEffect(() => {
     if ((tab === "requests" || tab === "units" || issueDialogOpen) && activeBank?.id) {
       fetchRequests(activeBank.id);
     }
-  }, [tab, activeBank?.id, openRequestsRadiusKm, issueDialogOpen]);
+  }, [tab, activeBank?.id, openRequestsRadiusKm, issueDialogOpen, tr]);
 
   const issueableRequests = useMemo(() => {
     const claimed = (claimedRequests || []).filter((r: any) => r.stage === "CLAIMED");
@@ -520,8 +568,27 @@ export function useBloodBankPanelState() {
   }, [claimedRequests, openRequests]);
 
   const availableUnitsForIssue = useMemo(() => {
-    return (units || []).filter((u: any) => u.status === "AVAILABLE");
-  }, [units]);
+    const candidates = issueSeedUnit && !issueUnits.some((unit) => unit.id === issueSeedUnit.id)
+      ? [issueSeedUnit, ...issueUnits]
+      : issueUnits;
+    return candidates.filter((unit) => !bloodUnitReleaseError(unit));
+  }, [issueUnits, issueSeedUnit]);
+
+  useEffect(() => {
+    if (!issueDialogOpen || !activeBank?.id) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ issueable: "true" });
+    setIssueUnits([]);
+    setIssueUnitsError(false);
+    setIssueUnitsLoading(true);
+    axios.get(`/api/bloodbank/${activeBank.id}/units?${params}`, { headers: bearerAuthHeaders(), signal: controller.signal })
+      .then((res) => { if (!controller.signal.aborted) setIssueUnits(res.data?.data || []); })
+      .catch(() => { if (!controller.signal.aborted) setIssueUnitsError(true); })
+      .finally(() => { if (!controller.signal.aborted) setIssueUnitsLoading(false); });
+    return () => controller.abort();
+  }, [activeBank?.id, issueDialogOpen, issueUnitsAttempt]);
+
+  const retryIssueUnits = () => setIssueUnitsAttempt((attempt) => attempt + 1);
 
   const issueSelectedRequest = useMemo(() => {
     if (!issueRequestId) return null;
@@ -530,13 +597,14 @@ export function useBloodBankPanelState() {
 
   const issueExpectedUnits = useMemo(() => {
     if (!issueSelectedRequest) return null;
-    return parseUnitsFromBloodQuantity(issueSelectedRequest.bloodQuantity);
+    return issueSelectedRequest.unitProgress?.remainingUnits ?? parseUnitsFromBloodQuantity(issueSelectedRequest.bloodQuantity);
   }, [issueSelectedRequest]);
 
   const issueUnitCountMismatch =
+    issueMode === "request" &&
     issueExpectedUnits != null &&
     issueSelectedUnitIds.length > 0 &&
-    issueSelectedUnitIds.length !== issueExpectedUnits;
+    issueSelectedUnitIds.length > issueExpectedUnits;
 
   useEffect(() => {
     if (issueMode !== "request" || !issueRequestId) return;
@@ -548,8 +616,11 @@ export function useBloodBankPanelState() {
   }, [issueRequestId, issueMode, issueableRequests]);
 
   const fetchDonors = async (bankId: string) => {
+    if (activeBankKey.current !== bankId) return;
+    const fetchId = ++donorFetch.current;
     const headers = bearerAuthHeaders();
     setDonorsLoading(true);
+    setDonorsError(false);
     try {
       const params = new URLSearchParams();
       if (donorBloodGroup) params.set("bloodGroup", donorBloodGroup);
@@ -557,6 +628,7 @@ export function useBloodBankPanelState() {
       if (donorRadiusKm) params.set("radiusKm", donorRadiusKm);
 
       const res = await axios.get(`/api/bloodbank/${bankId}/donors?${params.toString()}`, { headers });
+      if (fetchId !== donorFetch.current || activeBankKey.current !== bankId) return;
       const rows = res.data?.data || [];
       setDonors(rows);
 
@@ -564,7 +636,7 @@ export function useBloodBankPanelState() {
       if (typeof m?.restDays === "number") setDonorRestDays(m.restDays);
       if (m?.radiusKmIgnored) {
         setDonorGeoHint(
-          "Km radius ignored: save latitude/longitude for this blood bank branch, then GPS distance will work."
+          tr("Km radius ignored: save latitude/longitude for this blood bank branch, then GPS distance will work.")
         );
       } else if (m?.radiusKm != null && m?.mode === "radius") {
         const scanned =
@@ -576,22 +648,28 @@ export function useBloodBankPanelState() {
 
         if (rows.length === 0 && scanned > 0 && gps === 0 && missingGps > 0) {
           setDonorGeoHint(
-            `${scanned} donor record(s) in this district matched your filters but none store map coordinates — the km radius list is empty. Use “District (no km filter)” to see them anyway, or start saving lat/lng on donor registration.`
+            tr("{0} donor record(s) in this district matched your filters but none store map coordinates — the km radius list is empty. Use “District (no km filter)” to see them anyway, or start saving lat/lng on donor registration.", [scanned])
           );
         } else if (rows.length === 0 && scanned > 0 && gps > 0) {
           setDonorGeoHint(
-            `No donors inside ~${m.radiusKm} km. ${gps} donor(s) in district have GPS but are farther away—try a larger radius or “District (no km filter).”`
+            tr("No donors inside ~{0} km. {1} donor(s) in district have GPS but are farther away—try a larger radius or “District (no km filter).”", [m.radiusKm, gps])
           );
         } else {
           setDonorGeoHint(
-            `Nearest first within ~${m.radiusKm} km (district scope). Rows without latitude/longitude are hidden in this mode; ${gps} donors in results had coords.`
+            tr("Nearest first within ~{0} km (district scope). Rows without latitude/longitude are hidden in this mode; {1} donors in results had coords.", [m.radiusKm, gps])
           );
         }
       } else {
         setDonorGeoHint(null);
       }
+    } catch {
+      if (fetchId === donorFetch.current && activeBankKey.current === bankId) {
+        setDonors([]);
+        setDonorGeoHint(null);
+        setDonorsError(true);
+      }
     } finally {
-      setDonorsLoading(false);
+      if (fetchId === donorFetch.current) setDonorsLoading(false);
     }
   };
 
@@ -599,21 +677,33 @@ export function useBloodBankPanelState() {
     if (tab === "donors" && activeBank?.id) {
       fetchDonors(activeBank.id);
     }
-  }, [tab, activeBank?.id, donorBloodGroup, onlyReadyToContactDonors, donorRadiusKm]);
+  }, [tab, activeBank?.id, donorBloodGroup, onlyReadyToContactDonors, donorRadiusKm, tr]);
 
   const fetchUnits = async (bankId: string) => {
+    if (activeBankKey.current !== bankId) return;
     const headers = bearerAuthHeaders();
+    const fetchId = ++unitFetch.current;
     setUnitsLoading(true);
+    setUnitsError(false);
     try {
       const params = new URLSearchParams();
       if (unitListStatus) params.set("status", unitListStatus);
       if (unitListBloodGroup) params.set("bloodGroup", unitListBloodGroup);
-      if (unitListCampId && unitListCampId !== "__branch_only") params.set("bloodBankCampId", unitListCampId);
+      if (unitListCampId) params.set("bloodBankCampId", unitListCampId);
+      if (unitListExpiryFilter !== "all") params.set("expiry", unitListExpiryFilter);
+      if (unitListBarcode) params.set("barcode", unitListBarcode);
+      if (unitListPendingTest) params.set("pendingTest", "true");
+      if (unitListIssueable) params.set("issueable", "true");
       const qs = params.toString();
       const res = await axios.get(`/api/bloodbank/${bankId}/units${qs ? `?${qs}` : ""}`, { headers });
-      setUnits(res.data?.data || []);
+      if (fetchId === unitFetch.current && activeBankKey.current === bankId) setUnits(res.data?.data || []);
+    } catch {
+      if (fetchId === unitFetch.current) {
+        setUnits([]);
+        setUnitsError(true);
+      }
     } finally {
-      setUnitsLoading(false);
+      if (fetchId === unitFetch.current) setUnitsLoading(false);
     }
   };
 
@@ -624,17 +714,17 @@ export function useBloodBankPanelState() {
     if (!unitDonorPick?.id) {
       toast({
         variant: "destructive",
-        title: "Donor required",
+        title: tr("Donor required"),
         description:
-          "Search and select a registry donor, or tap Walk-in donor to save a profile — then Add unit.",
+          tr("Search and select a registry donor, or tap Walk-in donor to save a profile — then Add unit."),
       });
       return;
     }
     if (unitDonorPick?.bloodGroup && unitBloodGroup !== unitDonorPick.bloodGroup) {
       toast({
         variant: "destructive",
-        title: "Blood group mismatch",
-        description: `Selected donor is ${unitDonorPick.bloodGroup} but unit is set to ${unitBloodGroup}. Please match and try again.`,
+        title: tr("Blood group mismatch"),
+        description: tr("Selected donor is {0} but unit is set to {1}. Please match and try again.", [unitDonorPick.bloodGroup, unitBloodGroup]),
       });
       return;
     }
@@ -644,8 +734,8 @@ export function useBloodBankPanelState() {
           ? ` Cooling-off until ${unitDonorPick.coolingOffUntil}.`
           : "";
       toast({
-        title: "Heads up: donor not ready",
-        description: `This donor is marked not available or not interval-eligible.${extra} Unit entry will still be saved.`,
+        title: tr("Heads up: donor not ready"),
+        description: tr("This donor is marked not available or not interval-eligible.{0} Unit entry will still be saved.", [extra]),
       });
     }
     try {
@@ -663,9 +753,9 @@ export function useBloodBankPanelState() {
       );
       if (res.data?.meta?.donorSynced) {
         toast({
-          title: "Donor record updated",
+          title: tr("Donor record updated"),
           description:
-            "Last donation date set to today; donor marked not available — use Donors tab filters or availability API when they can donate again.",
+            tr("Last donation date set to today; donor marked not available — use Donors tab filters or availability API when they can donate again."),
         });
       }
       setUnitBarcode("");
@@ -676,8 +766,8 @@ export function useBloodBankPanelState() {
       const newId = res.data?.data?.id as string | undefined;
       if (newId) setHighlightUnitId(newId);
       toast({
-        title: "Unit added",
-        description: newId ? "Saved — scroll to the highlighted card below." : "Blood unit saved successfully.",
+        title: tr("Unit added"),
+        description: newId ? tr("Saved — scroll to the highlighted card below.") : tr("Blood unit saved successfully."),
       });
       await fetchUnits(activeBank.id);
       await fetchCamps(activeBank.id);
@@ -687,7 +777,7 @@ export function useBloodBankPanelState() {
         err?.response?.data?.message ||
         err?.message ||
         "Check inputs and try again.";
-      toast({ variant: "destructive", title: "Could not add unit", description: String(msg) });
+      toast({ variant: "destructive", title: tr("Could not add unit"), description: tr(String(msg)) });
     }
   };
 
@@ -721,16 +811,16 @@ export function useBloodBankPanelState() {
         { headers }
       );
       toast({
-        title: "Donor linked",
-        description: `${linkDonorPick.fullName} is now on this unit.`,
+        title: tr("Donor linked"),
+        description: tr("{0} is now on this unit.", [linkDonorPick.fullName]),
       });
       closeLinkDonorDialog();
       if (activeBank?.id) await fetchUnits(activeBank.id);
     } catch (err: any) {
       toast({
         variant: "destructive",
-        title: "Could not link donor",
-        description: err?.response?.data?.message || err?.message || "Try again.",
+        title: tr("Could not link donor"),
+        description: err?.response?.data?.message || err?.message || tr("Try again."),
       });
     } finally {
       setLinkDonorSaving(false);
@@ -741,8 +831,8 @@ export function useBloodBankPanelState() {
     if (c?.status === "CANCELLED") {
       toast({
         variant: "destructive",
-        title: "Cancelled camp",
-        description: "You cannot bag units into a cancelled drive.",
+        title: tr("Cancelled camp"),
+        description: tr("You cannot bag units into a cancelled drive."),
       });
       return;
     }
@@ -777,8 +867,8 @@ export function useBloodBankPanelState() {
     if (!campDeskDonorPick?.id) {
       toast({
         variant: "destructive",
-        title: "Donor required",
-        description: "Link a registry donor or save a walk-in profile before adding a collected bag.",
+        title: tr("Donor required"),
+        description: tr("Link a registry donor or save a walk-in profile before adding a collected bag."),
       });
       return;
     }
@@ -786,8 +876,8 @@ export function useBloodBankPanelState() {
     if (campDeskDonorPick?.bloodGroup && campDeskBloodGroup !== campDeskDonorPick.bloodGroup) {
       toast({
         variant: "destructive",
-        title: "Blood group mismatch",
-        description: `Selected donor is ${campDeskDonorPick.bloodGroup} but unit is set to ${campDeskBloodGroup}.`,
+        title: tr("Blood group mismatch"),
+        description: tr("Selected donor is {0} but unit is set to {1}.", [campDeskDonorPick.bloodGroup, campDeskBloodGroup]),
       });
       return;
     }
@@ -796,8 +886,8 @@ export function useBloodBankPanelState() {
       (campDeskDonorPick.isAvailable === false || campDeskDonorPick.intervalEligible === false)
     ) {
       toast({
-        title: "Donor readiness",
-        description: "Saving unit anyway — donor may still be cooling off or unavailable on file.",
+        title: tr("Donor readiness"),
+        description: tr("Saving unit anyway — donor may still be cooling off or unavailable on file."),
       });
     }
     try {
@@ -815,8 +905,8 @@ export function useBloodBankPanelState() {
         { headers }
       );
       toast({
-        title: "Unit recorded at drive",
-        description: "Starts as Collected — not in branch stock yet. Advance to Testing, then Available when lab clears.",
+        title: tr("Unit recorded at drive"),
+        description: tr("Starts as Collected — not in branch stock yet. Advance to Testing, then Available when lab clears."),
       });
       setCampDeskBarcode("");
       setCampDeskExpiry("");
@@ -828,31 +918,31 @@ export function useBloodBankPanelState() {
       if (tab === "donors" && activeBank.id) await fetchDonors(activeBank.id);
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || "Try again.";
-      toast({ variant: "destructive", title: "Could not add drive unit", description: String(msg) });
+      toast({ variant: "destructive", title: tr("Could not add drive unit"), description: tr(String(msg)) });
     }
   };
 
-  const bumpDriveUnitStatus = async (unitId: string, next: string) => {
+  const bumpDriveUnitStatus = async (unitId: string, next: string, details?: Record<string, unknown>) => {
     try {
-      await axios.patch(`/api/bloodunit/${unitId}`, { status: next }, { headers: bearerAuthHeaders() });
+      await axios.patch(`/api/bloodunit/${unitId}`, { status: next, ...details }, { headers: bearerAuthHeaders() });
       await reloadCampDriveUnits();
       if (activeBank?.id && tab === "units") await fetchUnits(activeBank.id);
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || "Update failed.";
-      toast({ variant: "destructive", title: "Status change blocked", description: String(msg) });
+      toast({ variant: "destructive", title: tr("Status change blocked"), description: tr(String(msg)) });
     }
   };
 
   const unitStatusActionLabel = (next: string) => {
     switch (next) {
       case "TESTING":
-        return "Move to testing";
+        return tr("Move to testing");
       case "AVAILABLE":
-        return "Mark available";
+        return tr("Mark available");
       case "ISSUED":
-        return "Issue";
+        return tr("Issue");
       case "DISCARDED":
-        return "Discard";
+        return tr("Discard");
       default:
         return next;
     }
@@ -871,8 +961,7 @@ export function useBloodBankPanelState() {
       }
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || "Status update failed.";
-      toast({ variant: "destructive", title: "Cannot change status", description: String(msg) });
-      throw err;
+      toast({ variant: "destructive", title: tr("Cannot change status"), description: tr(String(msg)) });
     }
   };
 
@@ -882,8 +971,12 @@ export function useBloodBankPanelState() {
     );
   };
 
-  const openIssueDialog = (unit?: any) => {
-    setIssueRequestId("");
+  const openIssueDialog = (unit?: any, requestId?: string) => {
+    setIssueUnits([]);
+    setIssueSeedUnit(unit ?? null);
+    setIssueUnitsLoading(true);
+    setIssueUnitsError(false);
+    setIssueRequestId(requestId ?? "");
     setIssuePatientName("");
     setIssueDoctorName("");
     setIssueHospitalName("");
@@ -891,10 +984,12 @@ export function useBloodBankPanelState() {
     setIssueCollectorMobile("");
     setIssueTestingCharges("");
     setIssueSelectedUnitIds(unit?.id ? [unit.id] : []);
-    setIssueMode(issueableRequests.length > 0 ? "request" : "manual");
+    setIssueMode(requestId ? "request" : "manual");
     setIssueDialogOpen(true);
     if (activeBank?.id) fetchRequests(activeBank.id);
   };
+
+  const openIssueForRequest = (requestId: string) => openIssueDialog(undefined, requestId);
 
   const closeIssueDialog = () => {
     setIssueDialogOpen(false);
@@ -905,7 +1000,7 @@ export function useBloodBankPanelState() {
     if (!activeBank?.id) return;
     const headers = bearerAuthHeaders();
     if (!headers) {
-      toast({ variant: "destructive", title: "Sign in required", description: "Please log in again." });
+      toast({ variant: "destructive", title: tr("Sign in required"), description: tr("Please log in again.") });
       return;
     }
     try {
@@ -915,7 +1010,7 @@ export function useBloodBankPanelState() {
         setIssuePrintOpen(true);
       }
     } catch {
-      toast({ variant: "destructive", title: "Could not load receipt", description: "Try again." });
+      toast({ variant: "destructive", title: tr("Could not load receipt"), description: tr("Try again.") });
     }
   };
 
@@ -923,51 +1018,51 @@ export function useBloodBankPanelState() {
     if (!activeBank?.id) return;
     const headers = bearerAuthHeaders();
     if (!headers) {
-      toast({ variant: "destructive", title: "Sign in required", description: "Please log in again." });
+      toast({ variant: "destructive", title: tr("Sign in required"), description: tr("Please log in again.") });
       return;
     }
     if (issueSelectedUnitIds.length === 0) {
       toast({
         variant: "destructive",
-        title: "Select units",
-        description: "Choose at least one AVAILABLE unit to issue.",
+        title: tr("Select units"),
+        description: tr("Choose at least one AVAILABLE unit to issue."),
       });
       return;
     }
-    if (issueMode === "request" && !issueRequestId) {
+    if (issueMode === "request" && !issueSelectedRequest) {
       toast({
         variant: "destructive",
-        title: "Select a request",
-        description: "Pick a blood request or switch to manual entry.",
+        title: tr("Select a request"),
+        description: tr("Pick a blood request or switch to manual entry."),
       });
       return;
     }
     if (issueMode === "manual" && !issuePatientName.trim()) {
       toast({
         variant: "destructive",
-        title: "Patient name required",
-        description: "Enter the patient name receiving blood.",
+        title: tr("Patient name required"),
+        description: tr("Enter the patient name receiving blood."),
       });
       return;
     }
 
     const selectedReq = issueSelectedRequest;
     const selectedUnits = availableUnitsForIssue.filter((u: any) => issueSelectedUnitIds.includes(u.id));
-    if (issueMode === "request" && selectedReq && selectedUnits.length > 0) {
-      const mismatch = selectedUnits.some((u: any) => u.bloodGroup !== selectedReq.bloodGroup);
-      if (mismatch) {
-        toast({
-          title: "Blood group mismatch",
-          description: `Request is ${selectedReq.bloodGroup}. Some selected units differ — proceeding anyway.`,
-        });
-      }
-      const expected = parseUnitsFromBloodQuantity(selectedReq.bloodQuantity);
-      if (expected != null && selectedUnits.length !== expected) {
-        toast({
-          title: "Unit count differs from request",
-          description: `Request asks for ${selectedReq.bloodQuantity} (${expected} bag${expected === 1 ? "" : "s"}). You selected ${selectedUnits.length} — check before saving.`,
-        });
-      }
+    if (selectedUnits.length !== issueSelectedUnitIds.length) {
+      toast({ variant: "destructive", title: tr("Check the selected bags"), description: tr("One or more bags are no longer listed as ready to issue.") });
+      return;
+    }
+    if (issueUnitCountMismatch) {
+      toast({ variant: "destructive", title: tr("Too many bags selected"), description: tr("This request has {0} unit(s) remaining.", [issueExpectedUnits]) });
+      return;
+    }
+    if (issueMode === "request" && selectedReq && selectedUnits.some((unit) => unit.bloodGroup !== selectedReq.bloodGroup)) {
+      toast({
+        variant: "destructive",
+        title: tr("Blood group mismatch"),
+        description: tr("Select bags that match the blood group on this request."),
+      });
+      return;
     }
 
     setIssueSaving(true);
@@ -988,12 +1083,15 @@ export function useBloodBankPanelState() {
       );
       const receipt = res.data?.data;
       toast({
-        title: "Blood issued",
-        description: `Receipt ${receipt?.receiptNumber || ""} — ${receipt?.unitCount || issueSelectedUnitIds.length} unit(s).`,
+        title: tr("Blood issued"),
+        description: issueMode === "request" && issueExpectedUnits != null && selectedUnits.length < issueExpectedUnits
+          ? tr("{0} unit(s) remain on the request.", [issueExpectedUnits - selectedUnits.length])
+          : tr("Receipt {0} · {1} unit(s).", [receipt?.receiptNumber || "", receipt?.unitCount || selectedUnits.length]),
       });
       closeIssueDialog();
       await fetchUnits(activeBank.id);
       await fetchRequests(activeBank.id);
+      if (tab === "dashboard") void fetchReport(activeBank.id);
       if (receipt) {
         setIssueReceiptData(receipt);
         setIssuePrintOpen(true);
@@ -1001,8 +1099,8 @@ export function useBloodBankPanelState() {
     } catch (err: any) {
       toast({
         variant: "destructive",
-        title: "Issue failed",
-        description: err?.response?.data?.message || "Could not create receipt.",
+        title: tr("Issue failed"),
+        description: err?.response?.data?.message || tr("Could not create receipt."),
       });
     } finally {
       setIssueSaving(false);
@@ -1011,6 +1109,11 @@ export function useBloodBankPanelState() {
 
   const handleUnitStatusClick = (unit: any, nextStatus: string) => {
     if (nextStatus === "ISSUED") {
+      const error = bloodUnitReleaseError(unit);
+      if (error) {
+        toast({ variant: "destructive", title: tr("Cannot issue unit"), description: tr(BLOOD_UNIT_RELEASE_ERRORS[error]) });
+        return;
+      }
       openIssueDialog(unit);
       return;
     }
@@ -1049,16 +1152,16 @@ export function useBloodBankPanelState() {
     if (!headers) {
       toast({
         variant: "destructive",
-        title: "Sign in required",
-        description: "Your session token is missing. Please log in again.",
+        title: tr("Sign in required"),
+        description: tr("Your session token is missing. Please log in again."),
       });
       return;
     }
     if (!walkinLoc.state.trim() || !walkinLoc.district.trim()) {
       toast({
         variant: "destructive",
-        title: "Donor location missing",
-        description: "Search and select address, or tap “Use branch defaults”. State must stay the same as this branch.",
+        title: tr("Donor location missing"),
+        description: tr("Search and select address, or tap “Use branch defaults”. State must stay the same as this branch."),
       });
       return;
     }
@@ -1076,11 +1179,11 @@ export function useBloodBankPanelState() {
     if (walkinMissing.length > 0) {
       toast({
         variant: "destructive",
-        title: "Complete the form",
+        title: tr("Complete the form"),
         description:
           walkinMissing.length === 1
-            ? `Enter ${walkinMissing[0]}.`
-            : `Still needed: ${walkinMissing.join(", ")}.`,
+            ? tr("Enter {0}.", [walkinMissing[0]])
+            : tr("Still needed: {0}.", [walkinMissing.join(", ")]),
       });
       return;
     }
@@ -1224,12 +1327,12 @@ export function useBloodBankPanelState() {
             }
             setWalkinOpen(false);
             toast({
-              title: "Already registered",
+              title: tr("Already registered"),
               description:
                 e?.response?.data?.message ||
                 (campDriveOpen
-                  ? "This mobile exists — donor linked for this drive. Use “Add collected bag” to log the unit."
-                  : "This mobile exists — donor linked for this unit."),
+                  ? tr("This mobile exists — donor linked for this drive. Use “Add collected bag” to log the unit.")
+                  : tr("This mobile exists — donor linked for this unit.")),
             });
             return;
           }
@@ -1239,7 +1342,7 @@ export function useBloodBankPanelState() {
       }
       const msg =
         e?.response?.data?.message || e?.message || "Could not save walk-in donor.";
-      toast({ variant: "destructive", title: "Walk-in failed", description: String(msg) });
+      toast({ variant: "destructive", title: tr("Walk-in failed"), description: tr(String(msg)) });
     } finally {
       setWalkinSubmitting(false);
     }
@@ -1251,8 +1354,8 @@ export function useBloodBankPanelState() {
     if (!headers) {
       toast({
         variant: "destructive",
-        title: "Sign in required",
-        description: "Your session token is missing. Please log in again.",
+        title: tr("Sign in required"),
+        description: tr("Your session token is missing. Please log in again."),
       });
       return;
     }
@@ -1366,16 +1469,24 @@ export function useBloodBankPanelState() {
     if (tab === "units" && activeBank?.id) {
       fetchUnits(activeBank.id);
     }
-  }, [tab, activeBank?.id, unitListStatus, unitListBloodGroup, unitListCampId]);
+  }, [tab, activeBank?.id, unitListStatus, unitListBloodGroup, unitListCampId, unitListExpiryFilter, unitListBarcode, unitListPendingTest, unitListIssueable]);
 
   const fetchCamps = async (bankId: string) => {
+    if (activeBankKey.current !== bankId) return;
+    const fetchId = ++campFetch.current;
     const headers = bearerAuthHeaders();
     setCampsLoading(true);
+    setCampsError(false);
     try {
       const res = await axios.get(`/api/bloodbank/${bankId}/camps`, { headers });
-      setCamps(res.data?.data || []);
+      if (fetchId === campFetch.current && activeBankKey.current === bankId) setCamps(res.data?.data || []);
+    } catch {
+      if (fetchId === campFetch.current && activeBankKey.current === bankId) {
+        setCamps([]);
+        setCampsError(true);
+      }
     } finally {
-      setCampsLoading(false);
+      if (fetchId === campFetch.current) setCampsLoading(false);
     }
   };
 
@@ -1393,15 +1504,15 @@ export function useBloodBankPanelState() {
     if (!activeBank?.id || !campTitle || !campStartAt) return;
     if (!campLoc.state.trim() || !campLoc.district.trim()) {
       toast({
-        title: "Select camp location",
-        description: "Search and pick a place so state and district are set.",
+        title: tr("Select camp location"),
+        description: tr("Search and pick a place so state and district are set."),
         variant: "destructive",
       });
       return;
     }
     const venueLine = campVenueAddressLine(campLoc) || String(activeBank.address ?? "").trim();
     if (!venueLine) {
-      toast({ title: "Add a venue address", description: "Use search or landmark line.", variant: "destructive" });
+      toast({ title: tr("Add a venue address"), description: tr("Use search or landmark line."), variant: "destructive" });
       return;
     }
     await axios.post(
@@ -1434,7 +1545,7 @@ export function useBloodBankPanelState() {
     setCampAssignedUserIds([]);
     setCampCreateFormOpen(false);
     await fetchCamps(activeBank.id);
-    toast({ title: "Camp created" });
+    toast({ title: tr("Camp created") });
   };
 
   const openCampEdit = (c: any) => {
@@ -1465,13 +1576,13 @@ export function useBloodBankPanelState() {
 
   const saveCampEdit = async () => {
     if (!campEditId || !campEditTitle.trim() || !campEditStartAt) {
-      toast({ title: "Title and start time are required", variant: "destructive" });
+      toast({ title: tr("Title and start time are required"), variant: "destructive" });
       return;
     }
     if (!campEditLoc.state.trim() || !campEditLoc.district.trim()) {
       toast({
-        title: "Select camp location",
-        description: "Search and pick a place so state and district are set.",
+        title: tr("Select camp location"),
+        description: tr("Search and pick a place so state and district are set."),
         variant: "destructive",
       });
       return;
@@ -1481,7 +1592,7 @@ export function useBloodBankPanelState() {
       campEditLoc.fullAddress.trim() ||
       String(activeBank?.address ?? "").trim();
     if (!venueLine) {
-      toast({ title: "Add a venue address", variant: "destructive" });
+      toast({ title: tr("Add a venue address"), variant: "destructive" });
       return;
     }
     const headers = bearerAuthHeaders();
@@ -1508,11 +1619,11 @@ export function useBloodBankPanelState() {
       );
       setCampEditOpen(false);
       if (activeBank?.id) await fetchCamps(activeBank.id);
-      toast({ title: "Camp updated" });
+      toast({ title: tr("Camp updated") });
     } catch (e: any) {
       toast({
-        title: "Could not update camp",
-        description: e?.response?.data?.message || "Try again.",
+        title: tr("Could not update camp"),
+        description: e?.response?.data?.message || tr("Try again."),
         variant: "destructive",
       });
     } finally {
@@ -1550,13 +1661,20 @@ export function useBloodBankPanelState() {
   }, [tab, activeBank?.id]);
 
   const fetchReport = async (bankId: string) => {
+    if (activeBankKey.current !== bankId) return;
     const headers = bearerAuthHeaders();
+    const fetchId = ++reportFetch.current;
+    setReportBankId(bankId);
+    setReport(null);
+    setReportError(false);
     setReportLoading(true);
     try {
       const res = await axios.get(`/api/bloodbank/${bankId}/reports`, { headers });
-      setReport(res.data?.data || null);
+      if (fetchId === reportFetch.current) setReport(res.data?.data || null);
+    } catch {
+      if (fetchId === reportFetch.current) setReportError(true);
     } finally {
-      setReportLoading(false);
+      if (fetchId === reportFetch.current) setReportLoading(false);
     }
   };
 
@@ -1570,6 +1688,7 @@ export function useBloodBankPanelState() {
     const headers = bearerAuthHeaders();
     if (!headers) return;
     setSettingsBusy(true);
+    setOrganizationsError(false);
     try {
       const orgRes = await axios.get("/api/bloodbank/organizations", { headers });
       const list = orgRes.data?.data || [];
@@ -1577,6 +1696,8 @@ export function useBloodBankPanelState() {
       setSettingsOrgId((prev) =>
         prev && list.some((o: any) => o.id === prev) ? prev : list[0]?.id || ""
       );
+    } catch {
+      setOrganizationsError(true);
     } finally {
       setSettingsBusy(false);
     }
@@ -1586,15 +1707,29 @@ export function useBloodBankPanelState() {
     if (tab === "settings" && getJwtFromCookie()) fetchOrganizations();
   }, [tab]);
 
+  const loadStaff = async (orgId: string, signal?: AbortSignal) => {
+    if (!orgId) return;
+    const headers = bearerAuthHeaders();
+    if (!headers) return;
+    const fetchId = ++staffFetch.current;
+    setStaffLoading(true);
+    setStaffError(false);
+    setStaffList([]);
+    try {
+      const staffRes = await axios.get(`/api/bloodbank/organizations/${orgId}/staff`, { headers, signal });
+      if (!signal?.aborted && fetchId === staffFetch.current) setStaffList(staffRes.data?.data || []);
+    } catch {
+      if (!signal?.aborted && fetchId === staffFetch.current) setStaffError(true);
+    } finally {
+      if (!signal?.aborted && fetchId === staffFetch.current) setStaffLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const loadStaff = async () => {
-      if (!settingsOrgId || tab !== "settings") return;
-      const headers = bearerAuthHeaders();
-      if (!headers) return;
-      const staffRes = await axios.get(`/api/bloodbank/organizations/${settingsOrgId}/staff`, { headers });
-      setStaffList(staffRes.data?.data || []);
-    };
-    loadStaff();
+    if (!settingsOrgId || tab !== "settings") return;
+    const controller = new AbortController();
+    void loadStaff(settingsOrgId, controller.signal);
+    return () => controller.abort();
   }, [settingsOrgId, tab]);
 
   const createOrganization = async () => {
@@ -1603,15 +1738,19 @@ export function useBloodBankPanelState() {
     if (!headers) {
       toast({
         variant: "destructive",
-        title: "Not signed in",
-        description: "Your session has no auth token. Please log in again.",
+        title: tr("Not signed in"),
+        description: tr("Your session has no auth token. Please log in again."),
       });
       router.push("/login");
       return;
     }
-    await axios.post("/api/bloodbank/organizations", { name: newOrgName.trim() }, { headers });
-    setNewOrgName("");
-    await fetchOrganizations();
+    try {
+      await axios.post("/api/bloodbank/organizations", { name: newOrgName.trim() }, { headers });
+      setNewOrgName("");
+      await fetchOrganizations();
+    } catch {
+      toast({ title: tr("Could not create organization."), variant: "destructive" });
+    }
   };
 
   const addStaffMember = async () => {
@@ -1620,8 +1759,8 @@ export function useBloodBankPanelState() {
     if (!headers) {
       toast({
         variant: "destructive",
-        title: "Not signed in",
-        description: "Your session has no auth token. Please log in again.",
+        title: tr("Not signed in"),
+        description: tr("Your session has no auth token. Please log in again."),
       });
       router.push("/login");
       return;
@@ -1633,8 +1772,8 @@ export function useBloodBankPanelState() {
         { headers }
       );
       toast({
-        title: "Staff added",
-        description: `${staffEmail.trim()} can now operate branches linked to this organization.`,
+        title: tr("Staff added"),
+        description: tr("{0} can now operate branches linked to this organization.", [staffEmail.trim()]),
       });
       setStaffEmail("");
       const staffRes = await axios.get(`/api/bloodbank/organizations/${settingsOrgId}/staff`, { headers });
@@ -1643,8 +1782,8 @@ export function useBloodBankPanelState() {
       const msg = err?.response?.data?.message ?? "Could not invite staff.";
       toast({
         variant: "destructive",
-        title: "Invite failed",
-        description: String(msg),
+        title: tr("Invite failed"),
+        description: tr(String(msg)),
       });
     }
   };
@@ -1665,8 +1804,8 @@ export function useBloodBankPanelState() {
     if (!headers) {
       toast({
         variant: "destructive",
-        title: "Not signed in",
-        description: "Please log in again.",
+        title: tr("Not signed in"),
+        description: tr("Please log in again."),
       });
       router.push("/login");
       return;
@@ -1685,14 +1824,14 @@ export function useBloodBankPanelState() {
       setIssueReceiptLang(settingsReceiptLang);
       setIssueReceiptPrintLayout(settingsReceiptPrintLayout);
       toast({
-        title: "Receipt settings saved",
-        description: "Default language and print layout for issue receipts updated.",
+        title: tr("Receipt settings saved"),
+        description: tr("Default language and print layout for issue receipts updated."),
       });
     } catch (err: any) {
       toast({
         variant: "destructive",
-        title: "Could not save",
-        description: err?.response?.data?.message || "Try again.",
+        title: tr("Could not save"),
+        description: err?.response?.data?.message || tr("Try again."),
       });
     } finally {
       setSettingsReceiptLangSaving(false);
@@ -1705,8 +1844,8 @@ export function useBloodBankPanelState() {
     if (!headers) {
       toast({
         variant: "destructive",
-        title: "Not signed in",
-        description: "Please log in again.",
+        title: tr("Not signed in"),
+        description: tr("Please log in again."),
       });
       router.push("/login");
       return;
@@ -1720,14 +1859,14 @@ export function useBloodBankPanelState() {
       );
       await fetchAccessible();
       toast({
-        title: "Public URL saved",
-        description: "Your friendly page link is updated.",
+        title: tr("Public URL saved"),
+        description: tr("Your friendly page link is updated."),
       });
     } catch (err: any) {
       toast({
         variant: "destructive",
-        title: "Could not save URL",
-        description: err?.response?.data?.message || "Try a different name.",
+        title: tr("Could not save URL"),
+        description: err?.response?.data?.message || tr("Try a different name."),
       });
     } finally {
       setSettingsSlugSaving(false);
@@ -1740,8 +1879,8 @@ export function useBloodBankPanelState() {
     if (!headers) {
       toast({
         variant: "destructive",
-        title: "Not signed in",
-        description: "Your session has no auth token. Please log in again.",
+        title: tr("Not signed in"),
+        description: tr("Your session has no auth token. Please log in again."),
       });
       router.push("/login");
       return;
@@ -1753,6 +1892,8 @@ export function useBloodBankPanelState() {
     RADIUS_OPTIONS,
     UNIT_DONOR_POOL,
     accessibleBanks,
+    branchesLoading,
+    branchesError,
     activeBank,
     activeNavLabel,
     addCampDeskUnit,
@@ -1798,6 +1939,9 @@ export function useBloodBankPanelState() {
     camps,
     campsForUnitPicker,
     campsLoading,
+    campsError,
+    upcomingCampsOnly,
+    setUpcomingCampsOnly,
     claimedRequests,
     closeDonorDetail,
     closeIssueDialog,
@@ -1818,10 +1962,12 @@ export function useBloodBankPanelState() {
     donors,
     donorsFiltersExpanded,
     donorsLoading,
+    donorsError,
     fetchAccessible,
     fetchCamps,
     fetchDonors,
     fetchOrganizations,
+    loadStaff,
     fetchReport,
     fetchRequests,
     fetchUnits,
@@ -1865,20 +2011,28 @@ export function useBloodBankPanelState() {
     openCampEdit,
     openDonorDetail,
     openIssueDialog,
+    openIssueForRequest,
     openLinkDonorDialog,
     openReceiptPrint,
     openRequests,
     openRequestsGeoHint,
     openRequestsListUsedKmSort,
     openRequestsRadiusKm,
-    openUnitsForBloodGroup,
+    openUnitLookup,
+    openUnitQueue,
+    openRequestQueue,
     openWalkinDialog,
     orgs,
     reloadCampDriveUnits,
-    report,
+    report: reportBankId === activeBank?.id ? report : null,
+    reportError: reportBankId === activeBank?.id && reportError,
     reportLoading,
     requestsFiltersExpanded,
     requestsLoading,
+    requestsError,
+    requestView,
+    setRequestView,
+    updatingRequestId,
     resetWalkinForm,
     saveCampEdit,
     saveLinkDonorToUnit,
@@ -2016,6 +2170,9 @@ export function useBloodBankPanelState() {
     setWalkinSubmitting,
     setWalkinWeight,
     settingsBusy,
+    organizationsError,
+    staffLoading,
+    staffError,
     settingsOrgId,
     settingsReceiptLang,
     settingsReceiptLangSaving,
@@ -2048,6 +2205,13 @@ export function useBloodBankPanelState() {
     unitStatusActionLabel,
     units,
     unitsLoading,
+    unitsError,
+    unitListBarcode,
+    unitListPendingTest,
+    unitListIssueable,
+    issueUnitsLoading,
+    issueUnitsError,
+    retryIssueUnits,
     updateCampStatus,
     updateRequest,
     updateUnitStatus,

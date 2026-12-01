@@ -7,14 +7,11 @@ export interface EmailDonor {
 }
 
 export interface BloodRequestData {
-  patientName: string;
   bloodGroup: string;
   city: string;
   hospitalAddress: string;
   bloodQuantity: string;
   needDate: string;
-  mobileNo: string;
-  priorityType: string;
 }
 
 const transporter = nodemailer.createTransport({
@@ -24,6 +21,21 @@ const transporter = nodemailer.createTransport({
     pass: process.env.EMAIL_PASS,
   },
 });
+
+export async function sendPasswordResetEmail(to: string, link: string, minutes: number): Promise<boolean> {
+  try {
+    await transporter.sendMail({
+      from: `"BloodJunction Support" <${process.env.EMAIL_USER}>`,
+      to,
+      subject: "Reset your BloodJunction password",
+      text: `Open this link to reset your password. The link expires in ${minutes} minutes.\n\n${link}\n\nIf you did not request a reset, you can ignore this email.`,
+    });
+    return true;
+  } catch {
+    console.error("Could not deliver password reset email");
+    return false;
+  }
+}
 
 export const sendUrgentBloodRequestEmail = async (
   donors: EmailDonor[],
@@ -41,17 +53,15 @@ export const sendUrgentBloodRequestEmail = async (
           <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: bold; letter-spacing: 1px;">🚨 Urgent Blood Request</h1>
         </div>
         <div style="padding: 40px 30px;">
-          <h2 style="color: #111827; margin-top: 0; font-size: 22px;">Emergency in ${requestData.city}</h2>
+          <h2 style="color: #111827; margin-top: 0; font-size: 22px;">Emergency in ${escapeHtml(requestData.city)}</h2>
           <p style="color: #4b5563; font-size: 16px; line-height: 1.6; margin-bottom: 25px;">
             Hello,<br><br>
             A patient urgently needs <strong>${requestData.bloodGroup}</strong> blood. Since your registered blood group matches, you could save a life!
           </p>
           <div style="background-color: #fef2f2; border-left: 4px solid #ef4444; padding: 15px; margin-bottom: 25px;">
-            <p style="margin: 0 0 10px 0;"><strong>Patient:</strong> ${requestData.patientName}</p>
-            <p style="margin: 0 0 10px 0;"><strong>Hospital:</strong> ${requestData.hospitalAddress}</p>
-            <p style="margin: 0 0 10px 0;"><strong>Quantity:</strong> ${requestData.bloodQuantity}</p>
-            <p style="margin: 0 0 10px 0;"><strong>Need Date:</strong> ${requestData.needDate}</p>
-            <p style="margin: 0;"><strong>Contact:</strong> ${requestData.mobileNo}</p>
+            <p style="margin: 0 0 10px 0;"><strong>Hospital:</strong> ${escapeHtml(requestData.hospitalAddress)}</p>
+            <p style="margin: 0 0 10px 0;"><strong>Quantity:</strong> ${escapeHtml(requestData.bloodQuantity)}</p>
+            <p style="margin: 0;"><strong>Need Date:</strong> ${escapeHtml(requestData.needDate)}</p>
           </div>
           <div style="text-align: center; margin: 35px 0;">
             <a href="${requestLink}" style="background-color: #ef4444; color: #ffffff; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-size: 16px; font-weight: bold; display: inline-block;">View Details & Donate</a>

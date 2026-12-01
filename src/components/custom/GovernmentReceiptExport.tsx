@@ -1,5 +1,9 @@
 "use client";
 
+import { usePanelLocale, usePanelText } from "@/lib/bloodbank-panel-text";
+
+import { PanelState } from "@/components/custom/bloodbank-panel/PanelState";
+
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { Button } from "@/components/ui/button";
@@ -77,6 +81,8 @@ export default function GovernmentReceiptExport({
   defaultLang: ReceiptLang;
   defaultPrintLayout?: ReceiptPrintLayout;
 }) {
+  const tr = usePanelText();
+  const locale = usePanelLocale();
   const defaults = defaultDateRange();
   const [fromDate, setFromDate] = useState(defaults.from);
   const [toDate, setToDate] = useState(defaults.to);
@@ -90,7 +96,8 @@ export default function GovernmentReceiptExport({
   }, [defaultPrintLayout]);
   const [list, setList] = useState<ReceiptListItem[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportReceipts, setExportReceipts] = useState<ReceiptPrintData[] | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -104,6 +111,7 @@ export default function GovernmentReceiptExport({
     const headers = bearerAuthHeaders();
     if (!headers) return;
     setLoading(true);
+    setLoadError(false);
     setServerSearch(searchQuery.trim());
     try {
       const res = await axios.get(`/api/bloodbank/${bloodBankId}/issue-receipt`, {
@@ -118,6 +126,7 @@ export default function GovernmentReceiptExport({
       setList(rows);
       setSelectedIds(new Set(rows.map((r: ReceiptListItem) => r.id)));
     } catch {
+      setLoadError(true);
       setList([]);
       setSelectedIds(new Set());
     } finally {
@@ -190,7 +199,7 @@ export default function GovernmentReceiptExport({
     if (idsToExport.length === 0) return;
     const headers = bearerAuthHeaders();
     if (!headers) {
-      alert("Please log in again.");
+      alert(tr("Please log in again."));
       return;
     }
     setExporting(true);
@@ -210,7 +219,7 @@ export default function GovernmentReceiptExport({
       await downloadCombinedReceiptPagesPdf(container, fname);
       setExportReceipts(null);
     } catch {
-      alert("Could not create PDF. Select receipts and try again.");
+      alert(tr("Could not create PDF. Select receipts and try again."));
       setExportReceipts(null);
     } finally {
       setExporting(false);
@@ -224,19 +233,18 @@ export default function GovernmentReceiptExport({
   }, 0);
 
   return (
-    <section className="space-y-4 border-t border-gray-100 pt-8 mt-8">
+    <section className="min-w-0 space-y-3 rounded-lg border border-slate-200 bg-white p-3">
       <div>
-        <h3 className="text-lg font-black text-gray-900">Government — receipts (one PDF)</h3>
+        <h3 className="text-lg font-black text-gray-900">{tr("Government — receipts (one PDF)")}</h3>
         <p className="text-sm text-gray-600 mt-1">
-          Date range, search/filter, then download <strong>all selected in one PDF</strong>. Layout: one page per bag, or
-          all bags of each receipt on one page.
+          {tr("Date range, search/filter, then download") + " "}<strong>{tr("all selected in one PDF")}</strong>{tr(". Layout: one page per bag, or all bags of each receipt on one page.")}
         </p>
       </div>
 
       <div className="flex flex-wrap gap-3 items-end">
         <div className="flex flex-col gap-1">
           <label htmlFor="gov-from" className="text-[11px] font-black text-gray-600">
-            From date
+            {tr("From date")}
           </label>
           <input
             id="gov-from"
@@ -248,7 +256,7 @@ export default function GovernmentReceiptExport({
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor="gov-to" className="text-[11px] font-black text-gray-600">
-            To date
+            {tr("To date")}
           </label>
           <input
             id="gov-to"
@@ -260,12 +268,12 @@ export default function GovernmentReceiptExport({
         </div>
         <div className="flex flex-col gap-1 min-w-[200px] flex-1">
           <label htmlFor="gov-search" className="text-[11px] font-black text-gray-600">
-            Search
+            {tr("Search")}
           </label>
           <input
             id="gov-search"
             type="search"
-            placeholder="Receipt no., patient, hospital, doctor…"
+            placeholder={tr("Receipt no., patient, hospital, doctor…")}
             className="h-10 rounded-xl border border-gray-200 px-3 text-sm font-bold w-full min-w-[180px]"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -275,73 +283,77 @@ export default function GovernmentReceiptExport({
           />
         </div>
         <Button type="button" variant="outline" className="rounded-xl h-10" onClick={fetchList} disabled={loading}>
-          {loading ? "Loading…" : "Load / search"}
+          {loading ? tr("Loading…") : tr("Load / search")}
         </Button>
       </div>
 
       <div className="flex flex-wrap gap-3 items-end">
         <div className="flex flex-col gap-1">
           <label htmlFor="gov-units" className="text-[11px] font-black text-gray-600">
-            Units filter
+            {tr("Units filter")}
           </label>
           <select
             id="gov-units"
-            aria-label="Filter by unit count"
+            aria-label={tr("Filter by unit count")}
             className="h-10 rounded-xl border border-gray-200 px-3 text-sm font-bold min-w-[130px]"
             value={unitFilter}
             onChange={(e) => setUnitFilter(e.target.value as UnitFilter)}
           >
-            <option value="all">All</option>
-            <option value="1">1 unit only</option>
-            <option value="2plus">2+ units</option>
+            <option value="all">{tr("All")}</option>
+            <option value="1">{tr("1 unit only")}</option>
+            <option value="2plus">{tr("2+ units")}</option>
           </select>
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor="gov-sort" className="text-[11px] font-black text-gray-600">
-            Sort
+            {tr("Sort")}
           </label>
           <select
             id="gov-sort"
-            aria-label="Sort receipts"
+            aria-label={tr("Sort receipts")}
             className="h-10 rounded-xl border border-gray-200 px-3 text-sm font-bold min-w-[150px]"
             value={sortKey}
             onChange={(e) => setSortKey(e.target.value as SortKey)}
           >
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-            <option value="patient">Patient A–Z</option>
-            <option value="receipt">Receipt no.</option>
+            <option value="newest">{tr("Newest first")}</option>
+            <option value="oldest">{tr("Oldest first")}</option>
+            <option value="patient">{tr("Patient A–Z")}</option>
+            <option value="receipt">{tr("Receipt no.")}</option>
           </select>
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor="gov-lang" className="text-[11px] font-black text-gray-600">
-            PDF language
+            {tr("PDF language")}
           </label>
           <ReceiptLangSelect id="gov-lang" value={lang} onChange={setLang} />
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor="gov-layout" className="text-[11px] font-black text-gray-600">
-            Print layout
+            {tr("Print layout")}
           </label>
           <ReceiptLayoutSelect id="gov-layout" value={printLayout} onChange={setPrintLayout} />
         </div>
         <Button
           type="button"
-          className="rounded-xl h-10"
+          className="h-auto min-h-10 max-w-full whitespace-normal break-words rounded-xl py-2 text-center"
           disabled={exporting || selectedIds.size === 0}
           onClick={runExport}
         >
           {exporting
-            ? "Building PDF…"
-            : `Download ${selectedIds.size} selected — one PDF (~${totalPages} pages)`}
+            ? tr("Building PDF…")
+            : tr("Download {0} selected — one PDF (~{1} pages)", [selectedIds.size, totalPages])}
         </Button>
       </div>
 
-      {list.length === 0 && !loading ? (
-        <p className="text-sm text-gray-500">No receipts — change dates or search and click Load.</p>
+      {loading ? (
+        <PanelState loading>{tr("Loading receipts…")}</PanelState>
+      ) : loadError ? (
+        <PanelState retry={fetchList}>{tr("Could not load receipts.")}</PanelState>
+      ) : list.length === 0 ? (
+        <PanelState>{tr("No receipts — change dates or search and click Load.")}</PanelState>
       ) : filteredList.length === 0 ? (
         <p className="text-sm text-gray-500">
-          No match for filter/search ({list.length} loaded). Clear search or change filters.
+          {tr("No match for filter/search (")}{list.length}{" " + tr("loaded). Clear search or change filters.")}
         </p>
       ) : (
         <div className="rounded-2xl border border-gray-100 overflow-hidden">
@@ -351,17 +363,17 @@ export default function GovernmentReceiptExport({
               className="rounded"
               checked={allVisibleSelected}
               onChange={toggleAllVisible}
-              aria-label="Select all visible receipts"
+              aria-label={tr("Select all visible receipts")}
             />
             <span className="text-xs font-bold text-gray-600">
-              {filteredList.length} shown / {list.length} loaded • {selectedIds.size} selected for PDF
+              {filteredList.length}{" " + tr("shown /") + " "}{list.length}{" " + tr("loaded •") + " "}{selectedIds.size}{" " + tr("selected for PDF")}
             </span>
-            <div className="flex gap-2 ml-auto">
+            <div className="ml-auto flex min-w-0 flex-wrap gap-2">
               <Button type="button" variant="outline" className="rounded-lg h-8 text-xs" onClick={selectAllVisible}>
-                Select visible
+                {tr("Select visible")}
               </Button>
               <Button type="button" variant="outline" className="rounded-lg h-8 text-xs" onClick={clearSelection}>
-                Clear
+                {tr("Clear")}
               </Button>
             </div>
           </div>
@@ -373,7 +385,7 @@ export default function GovernmentReceiptExport({
                   className="rounded"
                   checked={selectedIds.has(r.id)}
                   onChange={() => toggleOne(r.id)}
-                  aria-label={`Select ${r.receiptNumber}`}
+                  aria-label={tr("Select {0}", [r.receiptNumber])}
                 />
                 <span className="font-bold text-red-700 shrink-0 w-[100px]">{r.receiptNumber}</span>
                 <span className="font-semibold truncate min-w-0 flex-1">{r.patientName}</span>
@@ -383,10 +395,10 @@ export default function GovernmentReceiptExport({
                   </span>
                 ) : null}
                 <span className="text-gray-500 text-xs shrink-0">
-                  {r.unitCount} unit{r.unitCount !== 1 ? "s" : ""}
+                  {r.unitCount}{" " + tr("unit")}{r.unitCount !== 1 ? "s" : ""}
                 </span>
                 <span className="text-gray-400 text-xs shrink-0">
-                  {new Date(r.issuedAt).toLocaleDateString("en-IN")}
+                  {new Date(r.issuedAt).toLocaleDateString(locale)}
                 </span>
               </li>
             ))}

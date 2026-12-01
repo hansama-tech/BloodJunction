@@ -1,59 +1,44 @@
+import { createAuditedSubmission } from "@/lib/admin-activity-server";
 import { NextResponse } from "next/server";
 import { db } from "../../../../db/connect";
-import { verifyToken } from "@/lib/auth";
+import { getAuthUserFromRequest } from "@/lib/server-auth";
+import { getNewSubmissionStatus } from "@/lib/submission-approval-server";
+import { readContentSubmissionFields } from "@/lib/content-submission-fields";
 
 export async function POST(req: Request) {
   try {
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return NextResponse.json({ success: false, message: "Unauthorized: Missing or invalid token" }, { status: 401 });
-    }
+    const user = getAuthUserFromRequest(req);
+    if (!user) return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
 
-    const token = authHeader.split(" ")[1];
-    const decodedToken = verifyToken(token);
+    const data = await req.json().catch(() => null) ?? {};
+    const fields = readContentSubmissionFields(data);
+    if (!fields) return NextResponse.json({ success: false, message: "Complete all required fields" }, { status: 400 });
 
-    if (!decodedToken) {
-      return NextResponse.json({ success: false, message: "Unauthorized: Invalid or expired token" }, { status: 401 });
-    }
-
-    const data = await req.json();
-    const userId = (decodedToken as { id?: string }).id;
-
-    const blogData = await db.blogBlock.create({
-      data: { ...data, userId, status: "PENDING" },
-    });
-
+    const status = await getNewSubmissionStatus("blogs");
+    const blogData = await createAuditedSubmission("blogs", status, fields.title, (tx) => tx.blogBlock.create({
+      data: { ...fields, userId: user.id, status },
+    }));
     return NextResponse.json({ success: true, data: blogData });
-  } catch (err) {
-    return NextResponse.json({ success: false, message: "something wrong " });
+  } catch {
+    return NextResponse.json({ success: false, message: "Could not submit" }, { status: 500 });
   }
 }
 
 export async function GET(req: Request) {
-  // const url = new URL(req.url)
-  // const blogId  =url.searchParams.get("blogId")
-
-  const url = new URL(req.url);
-  const blogId = url.searchParams.get("blogId");
   try {
-    if (blogId) {
-      const blogData = await db.blogBlock.findFirst({
-        where: {
-          status: "APPROVED",
-          id: blogId
-        },
-      });
-      return NextResponse.json({ success: true, data: blogData });
-    } else {
-      const blogData = await db.blogBlock.findMany({
-        where: {
-          status: "APPROVED",
-        },
-      });
-      return NextResponse.json({ success: true, data: blogData });
+    const id = new URL(req.url).searchParams.get("blogId");
+    if (id && !/^[a-f0-9]{24}$/i.test(id)) return NextResponse.json({ success: false, message: "Page not found." }, { status: 404 });
+    const select = { id: true, title: true, author: true, createdAt: true, description: true, image: true } as const;
+    if (id) {
+      const data = await db.blogBlock.findFirst({ where: { id, status: "APPROVED" }, select });
+      if (!data) return NextResponse.json({ success: false, message: "Page not found." }, { status: 404 });
+      return NextResponse.json({ success: true, data });
     }
-
-  } catch (err) {
-    return NextResponse.json({ success: false, message: blogId });
+    const data = await db.blogBlock.findMany({
+      where: { status: "APPROVED" }, orderBy: { createdAt: "desc" }, select, take: 100,
+    });
+    return NextResponse.json({ success: true, data });
+  } catch {
+    return NextResponse.json({ success: false, message: "Could not load published content." }, { status: 500 });
   }
 }

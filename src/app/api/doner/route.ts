@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { db } from "../../../../db/connect";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getAuthUserFromRequest } from "@/lib/server-auth";
+import { publicDonorSelect } from "@/lib/public-blood-records";
+import { getRadiusSearch, getRegionFilters, indiaToday, isCalendarDate, latitudeRange, nearLocation, normalizeBloodGroup, phoneLink, PUBLIC_SEARCH_LIMIT } from "@/lib/public-directory";
 
 const BLOOD_GROUPS = new Set(["A-", "A+", "AB-", "AB+", "B-", "B+", "O-", "O+"]);
 
@@ -16,10 +18,20 @@ export async function POST(req: Request) {
     const fullName = String(data.fullName ?? "").trim();
     const bloodGroup = String(data.bloodGroup ?? "").trim();
     const mobileNo = String(data.mobileNo ?? "").trim();
+    const birthDate = String(data.birthDate ?? "").trim();
+    const lastDonationDate = String(data.lastDonationDate ?? "").trim();
+    const weight = Number(data.weight);
+    const state = String(data.state ?? "").trim();
+    const district = String(data.district ?? "").trim();
+    const city = String(data.city ?? "").trim();
+    const pincode = String(data.pincode ?? "").trim();
+    const today = indiaToday();
 
-    if (!fullName || !bloodGroup || !mobileNo) {
+    if (!fullName || !bloodGroup || !phoneLink(mobileNo) || !state || !district || !city || !pincode ||
+        !isCalendarDate(birthDate) || birthDate >= today || !Number.isFinite(weight) || weight <= 0 ||
+        (lastDonationDate && (!isCalendarDate(lastDonationDate) || lastDonationDate < birthDate || lastDonationDate > today))) {
       return NextResponse.json(
-        { success: false, message: "fullName, bloodGroup, and mobileNo are required" },
+        { success: false, message: "Check the donor name, contact number, dates, weight and location." },
         { status: 400 }
       );
     }
@@ -36,13 +48,13 @@ export async function POST(req: Request) {
         bloodGroup,
         gender: String(data.gender ?? "").trim(),
         mobileNo,
-        lastDonationDate: data.lastDonationDate ? String(data.lastDonationDate) : null,
-        birthDate: String(data.birthDate ?? "").trim(),
-        weight: String(data.weight ?? "").trim(),
-        state: String(data.state ?? "").trim(),
-        district: String(data.district ?? "").trim(),
-        city: String(data.city ?? "").trim(),
-        pincode: String(data.pincode ?? "").trim(),
+        lastDonationDate: lastDonationDate || null,
+        birthDate,
+        weight: String(weight),
+        state,
+        district,
+        city,
+        pincode,
         village: String(data.village ?? "").trim(),
         fullAddress: data.fullAddress ? String(data.fullAddress).trim() : null,
         latitude: typeof data.latitude === "number" ? data.latitude : null,
@@ -59,89 +71,45 @@ export async function POST(req: Request) {
   }
 }
 
-function getDistanceFromLatLonInKm(lat1: number, lon1: number, lat2: number, lon2: number) {
-  const R = 6371;
-  const dLat = deg2rad(lat2 - lat1);
-  const dLon = deg2rad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-}
-
-function deg2rad(deg: number) {
-  return deg * (Math.PI / 180);
-}
-
-function isUnscopedDonorListing(state: string, district: string, city: string, latParam: string | null) {
-  return !state && !district && !city && !latParam;
-}
-
 export async function GET(req: Request) {
   try {
-    const url = new URL(req.url);
-    const state = url.searchParams.get("state") || "";
-    const district = url.searchParams.get("dist") || "";
-    const city = url.searchParams.get("city") || "";
-    const onlyAvailable = url.searchParams.get("available");
-    const latParam = url.searchParams.get("lat");
-    const lngParam = url.searchParams.get("lng");
-    const radiusParam = url.searchParams.get("radius");
+    const query = new URL(req.url).searchParams;
+    const region = getRegionFilters(query);
+    const radius = getRadiusSearch(query);
+    const rawGroup = query.get("bloodGroup");
+    const bloodGroup = normalizeBloodGroup(rawGroup);
 
-    if (isUnscopedDonorListing(state, district, city, latParam)) {
+    if (radius === false || (rawGroup && !bloodGroup)) {
+      return NextResponse.json({ success: false, message: "Choose a valid blood group and search area." }, { status: 400 });
+    }
+    if (!radius && !bloodGroup && Object.keys(region).length === 0) {
       const denied = requireAdmin(req);
       if (denied) return denied;
-
-      const bloodDoner = await db.bloodDonors.findMany({
-        orderBy: { createdAt: "desc" },
-        take: 500,
-      });
-      return NextResponse.json({ success: true, data: bloodDoner });
+      const data = await db.bloodDonors.findMany({ orderBy: { createdAt: "desc" }, take: 500 });
+      return NextResponse.json({ success: true, data }, { headers: { "Cache-Control": "private, no-store" } });
     }
 
-    if (latParam && lngParam && radiusParam && radiusParam !== "everywhere") {
-      const searchLat = parseFloat(latParam);
-      const searchLng = parseFloat(lngParam);
-      const searchRadius = parseFloat(radiusParam);
-
-      const allDonors = await db.bloodDonors.findMany();
-
-      const donorsWithDistance = allDonors.map((donor) => {
-        if (!donor.latitude || !donor.longitude) {
-          return { ...donor, distance: Infinity };
-        }
-        const distance = getDistanceFromLatLonInKm(
-          searchLat,
-          searchLng,
-          donor.latitude,
-          donor.longitude
-        );
-        return { ...donor, distance };
+    const base = { isAvailable: true, ...(bloodGroup && { bloodGroup }) };
+    if (radius) {
+      const rows = await db.bloodDonors.findMany({
+        where: { ...base, latitude: latitudeRange(radius) },
+        select: { ...publicDonorSelect, latitude: true, longitude: true },
       });
-
-      const filteredDonors = donorsWithDistance
-        .filter((donor) => {
-          const anyDonor = donor as { isAvailable?: boolean };
-          if (onlyAvailable === "true") return anyDonor.isAvailable !== false;
-          return true;
-        })
-        .filter((donor) => donor.distance <= searchRadius)
-        .sort((a, b) => a.distance - b.distance);
-
-      return NextResponse.json({ success: true, data: filteredDonors });
+      const matches = nearLocation(rows, radius);
+      const data = matches.slice(0, PUBLIC_SEARCH_LIMIT).map(({ latitude, longitude, distance, ...donor }) => ({
+        ...donor, distance: Math.max(5, Math.ceil(distance / 5) * 5),
+      }));
+      return NextResponse.json({ success: true, data, hasMore: matches.length > PUBLIC_SEARCH_LIMIT });
     }
 
-    const bloodDoner = await db.bloodDonors.findMany({
-      where: {
-        state: state,
-        district: district,
-        city: city,
-        ...(onlyAvailable === "true" ? { isAvailable: true } : {}),
-      },
+    const data = await db.bloodDonors.findMany({
+      where: { ...base, ...region },
+      select: publicDonorSelect,
+      orderBy: { createdAt: "desc" },
+      take: PUBLIC_SEARCH_LIMIT + 1,
     });
-    return NextResponse.json({ success: true, data: bloodDoner });
-  } catch (err) {
-    return NextResponse.json({ success: false, message: "something Wrong" }, { status: 500 });
+    return NextResponse.json({ success: true, data: data.slice(0, PUBLIC_SEARCH_LIMIT), hasMore: data.length > PUBLIC_SEARCH_LIMIT });
+  } catch {
+    return NextResponse.json({ success: false, message: "Could not search for donors." }, { status: 500 });
   }
 }

@@ -1,223 +1,120 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import axios from "axios";
-import Cookies from "js-cookie";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePanelText } from "@/lib/bloodbank-panel-text";
 
-import { toast } from "@/components/ui/use-toast";
-import { bearerAuthHeaders, getJwtFromCookie, hasClientAuthSession } from "@/lib/client-auth";
-import {
-  ALLOWED_NEXT_BLOOD_UNIT_STATUSES,
-  type BloodUnitLifecycleStatus,
-  isKnownBloodUnitStatus,
-} from "@/lib/blood-unit-status";
-import {
-  Building2,
-  CalendarHeart,
-  CheckCircle2,
-  ChevronDown,
-  ChevronLeftSquare,
-  ChevronRight,
-  ClipboardList,
-  Droplets,
-  ExternalLink,
-  LayoutDashboard,
-  MapPin,
-  Plus,
-  BarChart3,
-  Settings,
-  Trash2,
-  TestTubeIcon,
-  Users,
-} from "lucide-react";
+import { PanelState } from "@/components/custom/bloodbank-panel/PanelState";
 
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-import CustomLoader from "@/components/custom/loader";
-import { CampBannerUploadButton } from "@/components/custom/CampBannerUploadButton";
-import LocationSelector from "@/components/custom/LocationSelector";
-import ProBloodBank from "@/components/custom/ProBloodBank";
-import PanelStepSection from "@/components/custom/bloodbank-panel/PanelStepSection";
-import PanelMobileFilters from "@/components/custom/bloodbank-panel/PanelMobileFilters";
-import { normalizeCampBannerVariant, sanitizeBannerImageUrl } from "@/lib/camp-banner";
-import { bloodBankPublicPath } from "@/lib/bloodbank-slug";
-import BloodIssueReceiptPrint from "@/components/custom/BloodIssueReceiptPrint";
-import ReceiptLangSelect from "@/components/custom/ReceiptLangSelect";
-import GovernmentReceiptExport from "@/components/custom/GovernmentReceiptExport";
-import { normalizeReceiptLang, type ReceiptLang } from "@/lib/blood-issue-receipt-i18n";
-import { normalizeReceiptPrintLayout, type ReceiptPrintLayout } from "@/lib/blood-issue-receipt-layout";
-import ReceiptLayoutSelect from "@/components/custom/ReceiptLayoutSelect";
-import { parseUnitsFromBloodQuantity } from "@/lib/blood-request-quantity";
-
+import { cn } from "@/lib/utils";
 import { useBloodBankPanel } from "../BloodBankPanelContext";
-import { walkinGeoSeedFromBank, unitCardTheme, isoToDatetimeLocalValue, campVenueAddressLine } from "../panel-constants";
+import type { RequestView } from "../panel-types";
+
+const VIEWS: { id: RequestView; label: string }[] = [
+  { id: "open", label: "New" },
+  { id: "claimed", label: "Claimed" },
+  { id: "partial", label: "Partially issued" },
+  { id: "fulfilled", label: "Fulfilled" },
+];
 
 export function RequestsTab() {
-  const panel = useBloodBankPanel();
-  if (panel.tab !== "requests") return null;
+  const tr = usePanelText();
   const {
-    RADIUS_OPTIONS,
-    activeBank,
-    claimedRequests,
-    openRequests,
-    openRequestsGeoHint,
-    openRequestsListUsedKmSort,
-    openRequestsRadiusKm,
-    requestsFiltersExpanded,
-    requestsLoading,
-    setOpenRequestsRadiusKm,
-    setRequestsFiltersExpanded,
-    updateRequest,
-  } = panel;
+    RADIUS_OPTIONS, activeBank, claimedRequests, fetchRequests, openRequests, openRequestsGeoHint,
+    openRequestsRadiusKm, openIssueForRequest, requestView, requestsError, requestsLoading,
+    setOpenRequestsRadiusKm, setRequestView, updateRequest, updatingRequestId,
+  } = useBloodBankPanel();
+
+  if (!activeBank) {
+    return <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">{tr("Select or add a branch to view requests.")}</p>;
+  }
+
+  const claimed = claimedRequests.filter((request) => request.stage === "CLAIMED");
+  const groups = {
+    open: openRequests,
+    claimed,
+    partial: claimed.filter((request) => (request.unitProgress?.issuedUnits ?? 0) > 0),
+    fulfilled: claimedRequests.filter((request) => request.stage === "FULFILLED"),
+  };
+  const visible = groups[requestView];
+
   return (
-    <div className="w-full animate-in fade-in duration-500">
-                {!activeBank ? (
-                  <p className="text-gray-600">Please register a blood bank first.</p>
-                ) : requestsLoading ? (
-                  <p className="text-gray-600">Loading requests...</p>
-                ) : (
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div className="lg:col-span-2 space-y-3 mb-1">
-                      <PanelMobileFilters
-                        label="Distance filter"
-                        expanded={requestsFiltersExpanded}
-                        onExpandedChange={setRequestsFiltersExpanded}
-                        active={!!openRequestsRadiusKm}
-                        className="mb-0"
-                      >
-                        <div className="flex flex-col gap-1 min-w-0 col-span-2 sm:col-span-4 lg:col-span-1">
-                          <label htmlFor="req-radius-km" className="text-[11px] font-black text-gray-600">
-                            Max distance from branch
-                          </label>
-                          <select
-                            id="req-radius-km"
-                            className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
-                            value={openRequestsRadiusKm}
-                            onChange={(e) => setOpenRequestsRadiusKm(e.target.value)}
-                          >
-                            {RADIUS_OPTIONS.map((o) => (
-                              <option key={o.value || "district"} value={o.value}>
-                                {o.label}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </PanelMobileFilters>
-    
-                      <Accordion type="single" collapsible>
-                        <AccordionItem value="req-help" className="border border-gray-100 rounded-xl px-3 bg-gray-50/80">
-                          <AccordionTrigger className="py-2.5 text-xs font-bold text-gray-600 hover:no-underline [&>svg]:h-4 [&>svg]:w-4">
-                            How distance filter works
-                          </AccordionTrigger>
-                          <AccordionContent className="text-xs text-gray-600 pb-3">
-                            Claimed orders stay untouched. Open requests sort by nearest km from this branch when GPS is available.
-                          </AccordionContent>
-                        </AccordionItem>
-                      </Accordion>
-    
-                      {openRequestsGeoHint ? (
-                        <p
-                          className={`text-sm ${
-                            openRequestsGeoHint.includes("skipped") ? "text-amber-800" : "text-slate-600"
-                          }`}
-                        >
-                          {openRequestsGeoHint}
-                        </p>
-                      ) : null}
-                    </div>
-    
-                    <div className="rounded-2xl border border-gray-100 p-5">
-                      <h3 className="text-lg font-black text-gray-900 mb-3">
-                        {openRequestsRadiusKm ? "Open requests (by distance)" : "Open requests (your district)"}
-                      </h3>
-                      {openRequests.length === 0 ? (
-                        <p className="text-sm text-gray-600">No open requests right now.</p>
-                      ) : (
-                        <div className="flex flex-col gap-3">
-                          {openRequests.map((r: any) => (
-                            <div key={r.id} className="rounded-2xl border border-gray-100 p-4">
-                              <div className="flex flex-col sm:flex-row items-start justify-between gap-3">
-                                <div>
-                                  <p className="font-bold text-gray-900">{r.patientName}</p>
-                                  <p className="text-sm text-gray-600">
-                                    {r.bloodGroup} • {r.city}, {r.district}
-                                    {typeof r.distanceKm === "number"
-                                      ? ` • ~${r.distanceKm} km`
-                                      : openRequestsListUsedKmSort && openRequestsRadiusKm
-                                        ? " • approximate (district; request has no GPS)"
-                                        : ""}{" "}
-                                    • Need: {r.needDate}
-                                  </p>
-                                </div>
-                                <Button className="rounded-xl" onClick={() => updateRequest(r.id, "CLAIM")}>
-                                  Claim
-                                </Button>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-    
-                    <div className="rounded-2xl border border-gray-100 p-5">
-                      <h3 className="text-lg font-black text-gray-900 mb-3">Claimed / fulfilled</h3>
-                      {claimedRequests.length === 0 ? (
-                        <p className="text-sm text-gray-600">No claimed requests.</p>
-                      ) : (
-                        <div className="flex flex-col gap-3">
-                          {claimedRequests.map((r: any) => (
-                            <div key={r.id} className="rounded-2xl border border-gray-100 p-4">
-                              <div className="flex flex-col sm:flex-row items-start justify-between gap-3">
-                                <div>
-                                  <p className="font-bold text-gray-900">{r.patientName}</p>
-                                  <p className="text-sm text-gray-600">
-                                    {r.bloodGroup} • {r.city}, {r.district} • Stage: {r.stage}
-                                  </p>
-                                </div>
-                                <div className="flex gap-2">
-                                  {r.stage === "CLAIMED" && (
-                                    <>
-                                      <Button variant="outline" className="rounded-xl" onClick={() => updateRequest(r.id, "CANCEL")}>
-                                        Unclaim
-                                      </Button>
-                                      <Button className="rounded-xl" onClick={() => updateRequest(r.id, "FULFILL")}>
-                                        Fulfilled
-                                      </Button>
-                                    </>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-2.5 py-2">
+        <div role="group" aria-label={tr("Request status")} className="flex flex-wrap gap-1">
+          {VIEWS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={requestView === id}
+              onClick={() => setRequestView(id)}
+              className={cn("min-h-9 rounded-md px-2 text-xs font-medium", requestView === id ? "bg-rose-50 text-rose-900" : "text-slate-700 hover:bg-slate-100")}
+            >
+              {tr(label)} {!requestsLoading && !requestsError && <span className="ml-0.5 tabular-nums text-slate-600">{groups[id].length}</span>}
+            </button>
+          ))}
+        </div>
+        {requestView === "open" && (
+          <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+            {tr("Distance")}
+            <select value={openRequestsRadiusKm} onChange={(event) => setOpenRequestsRadiusKm(event.target.value)} className="h-9 rounded-md border border-slate-200 bg-white px-2">
+              {RADIUS_OPTIONS.map((option) => <option key={option.value || "district"} value={option.value}>{tr(option.label)}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
+
+      {requestView === "open" && openRequestsGeoHint && !requestsLoading && !requestsError && (
+        <p className="border-b border-slate-100 px-3 py-2 text-xs text-slate-600">{openRequestsGeoHint}</p>
+      )}
+
+      {requestsLoading ? (
+        <PanelState loading className="m-2.5">{tr("Loading requests…")}</PanelState>
+      ) : requestsError ? (
+        <PanelState retry={() => fetchRequests(activeBank.id)} className="m-2.5">{tr("Could not load requests.")}</PanelState>
+      ) : visible.length === 0 ? (
+        <PanelState className="m-2.5">{tr("No requests in this view.")}</PanelState>
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {visible.map((request) => {
+            const progress = request.unitProgress;
+            const busy = updatingRequestId === request.id;
+            return (
+              <li key={request.id} className="grid gap-2.5 p-3 lg:grid-cols-[minmax(0,1fr)_minmax(10rem,0.5fr)_auto] lg:items-center">
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <span className="flex h-9 w-10 shrink-0 items-center justify-center rounded-md bg-rose-50 text-xs font-semibold text-rose-900">{request.bloodGroup}</span>
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-semibold">{request.patientName}</p>
+                    <p className="break-words text-xs text-slate-600">{[request.hospitalAddress, request.city, typeof request.distanceKm === "number" ? `${request.distanceKm} km` : null].filter(Boolean).join(" · ")}</p>
+                    <p className="text-xs text-slate-600">{[request.needDate && tr("Needed {0}", [request.needDate]), request.priorityType && tr(request.priorityType)].filter(Boolean).join(" · ")}</p>
                   </div>
-                )}
-              </div>
+                </div>
+                <div className="text-xs text-slate-600">
+                  <p>{progress?.requestedUnits ?? request.bloodQuantity ?? "—"}{progress?.requestedUnits != null ? tr(" requested") : ""} · {progress?.issuedUnits ?? 0}{" " + tr("issued")}</p>
+                  {request.stage !== "FULFILLED" && progress?.remainingUnits != null && (
+                    <p className="font-semibold text-slate-900">{progress.remainingUnits}{" " + tr("remaining")}</p>
+                  )}
+                  {request.stage === "FULFILLED" && <p className="font-medium text-emerald-800">{tr("Fulfilled")}</p>}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 lg:justify-end">
+                  {request.mobileNo && <Button asChild size="sm" variant="ghost" className="h-8 px-2"><a href={`tel:${request.mobileNo}`}>{tr("Call contact")}</a></Button>}
+                  {request.stage === "OPEN" && (
+                    <Button size="sm" disabled={Boolean(updatingRequestId)} onClick={() => updateRequest(request.id, "CLAIM")}>{busy ? tr("Saving…") : tr("Claim")}</Button>
+                  )}
+                  {request.stage === "CLAIMED" && (
+                    <>
+                      {!progress?.issuedUnits && <Button size="sm" variant="outline" disabled={Boolean(updatingRequestId)} onClick={() => updateRequest(request.id, "CANCEL")}>{tr("Unclaim")}</Button>}
+                      {(progress?.remainingUnits == null || progress.remainingUnits === 0) && (
+                        <Button size="sm" variant="outline" disabled={Boolean(updatingRequestId)} onClick={() => updateRequest(request.id, "FULFILL")}>{tr("Mark fulfilled")}</Button>
+                      )}
+                      {progress?.remainingUnits !== 0 && <Button size="sm" onClick={() => openIssueForRequest(request.id)}>{tr("Issue blood")}</Button>}
+                    </>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }

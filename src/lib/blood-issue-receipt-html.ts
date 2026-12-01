@@ -355,7 +355,7 @@ export function buildBloodIssueReceiptPrintHtml(
 <html lang="${lang}">
 <head>
   <meta charset="utf-8" />
-  <title>${escapeHtml(receipt.receiptNumber)} — Blood Issue Receipt</title>
+  <title>${escapeHtml(receipt.receiptNumber)} — ${escapeHtml(getReceiptStrings(lang).titleMain)}</title>
   <style>${styles}</style>
   ${printFontLinks(lang)}
 </head>

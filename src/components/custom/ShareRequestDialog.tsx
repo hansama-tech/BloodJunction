@@ -1,3 +1,5 @@
+import { usePublicText } from "@/lib/public-page-text";
+import TranslatedText from "@/components/custom/TranslatedText";
 import React, { useRef, useState } from "react";
 import {
   Dialog,
@@ -9,7 +11,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Share2, Download, MessageSquare, Twitter, Copy, Check, Loader2, Droplets } from "lucide-react";
+import { Share2, Download, MessageSquare, Twitter, Copy, Check, Loader2 } from "lucide-react";
 import { toPng } from "html-to-image";
 import RequestImageCard from "./RequestImageCard";
 import { toast } from "../ui/use-toast";
@@ -22,14 +24,16 @@ interface ShareRequestDialogProps {
 const ShareRequestDialog = ({ request, trigger }: ShareRequestDialogProps) => {
   const cardRef = useRef<HTMLDivElement>(null);
   const [isGenerating, setIsGenerating] = useState(false);
+  const uiText = usePublicText();
   const [copied, setCopied] = useState(false);
+  const publicLink = () => new URL("/?requestId=" + encodeURIComponent(request.id), window.location.origin).href;
 
   const generateImage = async () => {
     if (!cardRef.current) return null;
     setIsGenerating(true);
     try {
       const dataUrl = await toPng(cardRef.current, {
-        cacheBust: true,
+        skipFonts: true,
         pixelRatio: 2, // High resolution
         quality: 1,
       });
@@ -37,8 +41,8 @@ const ShareRequestDialog = ({ request, trigger }: ShareRequestDialogProps) => {
     } catch (err) {
       console.error("Failed to generate image", err);
       toast({
-        title: "Generation Failed",
-        description: "Could not create the share card image.",
+        title: uiText("Generation Failed"),
+        description: uiText("Could not create the share card image."),
         variant: "destructive",
       });
       return null;
@@ -55,27 +59,37 @@ const ShareRequestDialog = ({ request, trigger }: ShareRequestDialogProps) => {
       link.href = dataUrl;
       link.click();
       toast({
-        title: "Card Downloaded",
-        description: "You can now share this image manually.",
+        title: uiText("Card Downloaded"),
+        description: uiText("You can now share this image manually."),
       });
     }
   };
 
+  const detailsText = () => [
+    uiText(request.priorityType?.toLowerCase() === "urgent" ? "Urgent blood request" : "Blood request"),
+    uiText("Patient Name") + ": " + request.patientName,
+    uiText("Blood group") + ": " + request.bloodGroup,
+    uiText("Location") + ": " + [request.city, request.hospitalAddress].filter(Boolean).join(", "),
+    uiText("Required By") + ": " + request.needDate,
+    uiText("Contact") + ": " + request.mobileNo,
+    publicLink(),
+  ].join("\n");
+
   const shareToWhatsApp = () => {
-    const message = `🚨 *URGENT BLOOD REQUIRED* 🚨\n\n*Patient:* ${request.patientName}\n*Group:* ${request.bloodGroup}\n*City:* ${request.city}\n*Hospital:* ${request.hospitalAddress}\n*Donation Date:* ${request.needDate}\n\nPlease contact immediately: ${request.mobileNo}\n\nHelp us spread the word! #BloodJunction #SaveLives`;
+    const message = detailsText();
     const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
-    window.open(url, "_blank");
+    window.open(url, "_blank", "noopener,noreferrer");
   };
 
-  const copyDetails = () => {
-    const details = `URGENT BLOOD REQUIRED\nPatient: ${request.patientName}\nGroup: ${request.bloodGroup}\nLocation: ${request.city}, ${request.hospitalAddress}\nContact: ${request.mobileNo}`;
-    navigator.clipboard.writeText(details);
-    setCopied(true);
-    toast({
-      title: "Copied!",
-      description: "Request details copied to clipboard.",
-    });
-    setTimeout(() => setCopied(false), 2000);
+  const copyDetails = async () => {
+    try {
+      await navigator.clipboard.writeText(detailsText());
+      setCopied(true);
+      toast({ title: uiText("Request details copied") });
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast({ title: uiText("Could not copy the details"), description: uiText("You can download the request card instead."), variant: "destructive" });
+    }
   };
 
   return (
@@ -83,21 +97,21 @@ const ShareRequestDialog = ({ request, trigger }: ShareRequestDialogProps) => {
       <DialogTrigger asChild>
         {trigger || (
           <Button variant="outline" size="sm" className="rounded-xl gap-2 font-bold border-blue-100 text-blue-600 hover:bg-blue-50">
-            <Share2 size={14} /> Share
+            <Share2 size={14} /> <TranslatedText text={"Share"} />
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[650px] p-0 overflow-hidden border-none rounded-3xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] overflow-y-auto rounded-xl p-4 sm:max-w-lg">
         <div className="bg-white overflow-hidden">
-          <DialogHeader className="p-6 pb-2">
+          <DialogHeader className="mb-4 text-left">
             <DialogTitle className="text-2xl font-black text-gray-900 flex items-center gap-2 uppercase tracking-tight">
               <div className="p-2 bg-red-100 text-primary rounded-xl">
                 <Share2 size={20} />
               </div>
-              Share Request
+              <TranslatedText text={"Share Request"} />
             </DialogTitle>
             <DialogDescription className="text-gray-500 font-medium pt-1">
-              Help save a life by sharing this request with your network.
+              <TranslatedText text={"Help save a life by sharing this request with your network."} />
             </DialogDescription>
           </DialogHeader>
 
@@ -106,23 +120,12 @@ const ShareRequestDialog = ({ request, trigger }: ShareRequestDialogProps) => {
             <RequestImageCard ref={cardRef} data={request} />
           </div>
 
-          {/* Preview Component */}
-          <div className="px-6 py-4">
-            <div className="relative group rounded-2xl overflow-hidden border border-gray-100 shadow-xl shadow-red-500/5 aspect-[1.5/1]">
-               {/* Scaled down preview */}
-               <div className="scale-[0.8] origin-top-left absolute w-[600px] h-[400px]">
-                 <RequestImageCard data={request} />
-               </div>
-               <div className="absolute inset-0 bg-black/5 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                 <div className="bg-white/90 backdrop-blur px-4 py-2 rounded-full text-xs font-black uppercase tracking-widest flex items-center gap-2">
-                   <Droplets size={12} className="text-primary" /> Visual Preview
-                 </div>
-               </div>
-            </div>
+          <div className="mb-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
+            <p className="break-words font-semibold text-slate-950">{request.patientName} · {request.bloodGroup}</p>
+            <p className="break-words text-slate-600">{[request.hospitalAddress, request.city].filter(Boolean).join(", ")}</p>
           </div>
 
-          <div className="px-6 pb-8 pt-2">
-            <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3 px-1">Share To Platforms</h4>
+          <div>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               <Button 
                 onClick={shareToWhatsApp}
@@ -141,12 +144,12 @@ const ShareRequestDialog = ({ request, trigger }: ShareRequestDialogProps) => {
                 <div className="p-2 bg-white rounded-xl shadow-sm">
                   {copied ? <Check size={20} className="text-green-500" /> : <Copy size={20} />}
                 </div>
-                Copy Info
+                <TranslatedText text={"Copy Info"} />
               </Button>
               <Button 
                 variant="outline"
                 className="border-gray-100 bg-gray-50 hover:bg-gray-100 text-gray-700 rounded-2xl h-auto py-5 flex-col gap-2 font-black text-[10px] uppercase tracking-wider transition-all hover:-translate-y-1 block sm:flex"
-                onClick={() => window.open(`http://twitter.com/share?text=${encodeURIComponent(`🚨 HELP HELP! Urgent blood needed! Group: ${request.bloodGroup} in ${request.city}. Please help us spread the word! #BloodJunction`)}`, '_blank')}
+                onClick={() => window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(publicLink())}&text=${encodeURIComponent(`Blood request for ${request.bloodGroup} in ${request.city}`)}`, "_blank", "noopener,noreferrer")}
               >
                 <div className="p-2 bg-white rounded-xl shadow-sm">
                   <Twitter size={20} className="text-blue-400" />
@@ -156,7 +159,7 @@ const ShareRequestDialog = ({ request, trigger }: ShareRequestDialogProps) => {
               <Button 
                 variant="outline"
                 className="border-blue-100 bg-blue-50/50 hover:bg-blue-50 text-blue-700 rounded-2xl h-auto py-5 flex-col gap-2 font-black text-[10px] uppercase tracking-wider transition-all hover:-translate-y-1 block sm:flex"
-                onClick={() => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.href)}&quote=${encodeURIComponent(`Urgent blood needed! Group: ${request.bloodGroup} in ${request.city}.`)}`, '_blank')}
+                onClick={() => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(publicLink())}`, "_blank", "noopener,noreferrer")}
               >
                 <div className="p-2 bg-white rounded-xl shadow-sm border border-blue-50">
                   <Share2 size={20} className="text-blue-600" />
@@ -172,7 +175,7 @@ const ShareRequestDialog = ({ request, trigger }: ShareRequestDialogProps) => {
                 <div className="p-2 bg-white rounded-xl shadow-sm border border-red-50">
                   {isGenerating ? <Loader2 size={20} className="animate-spin" /> : <Download size={20} />}
                 </div>
-                Get Card
+                <TranslatedText text={"Get Card"} />
               </Button>
             </div>
           </div>

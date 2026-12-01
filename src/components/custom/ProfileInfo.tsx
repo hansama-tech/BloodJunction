@@ -1,186 +1,101 @@
-import React, { useEffect, useState } from "react";
+"use client";
+import { usePublicText } from "@/lib/public-page-text";
+
+import TranslatedText from "@/components/custom/TranslatedText";
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+import axios from "axios";
+import { KeyRound, Pencil } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Button } from "../ui/button";
-import { toast } from "../ui/use-toast";
-import axios from "axios";
+import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/use-toast";
 import { bearerAuthHeaders } from "@/lib/client-auth";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Loader } from "lucide-react";
+import type { ProfileDetails } from "@/app/profile/profile-types";
 
-const ProfileInfo = (props: any) => {
-  const bloodcat = ["A-", "A+", "AB-", "AB+", "B-", "B+", "O-", "O+"];
-  const [edit, setEdit] = useState(false);
-  const [name, setName] = useState(props.fullName);
-  const [propsData, setPropsData] = useState(props)
-  const [username, setUsername] = useState(props.userName);
-  const [email, setEmail] = useState("hello@montu.bio");
-  const [bloodType, setBloodType] = useState(props.bloodType);
+const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
-  useEffect(() => {
-    setName(props.fullName);
-    setUsername(props.userName);
-    setEmail(props.email);
-    setBloodType(props.bloodType);
-  }, [props])
+export default function ProfileInfo({ profile, onSave, onSessionExpired }: {
+  profile: ProfileDetails;
+  onSave: (profile: ProfileDetails) => void;
+  onSessionExpired: () => void;
+}) {
+  const uiText = usePublicText();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(profile.fullName ?? "");
+  const [username, setUsername] = useState(profile.userName ?? "");
+  const [group, setGroup] = useState(profile.bloodType ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleApprove = () => {
-    if (!name || !username) {
-      toast({
-        description: "Select The Category",
-        variant: "destructive",
-      });
-      return;
-    }
+  function startEditing() {
+    setName(profile.fullName ?? "");
+    setUsername(profile.userName ?? "");
+    setGroup(profile.bloodType ?? "");
+    setError("");
+    setEditing(true);
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving) return;
     const headers = bearerAuthHeaders();
-    if (!headers) {
-      toast({ description: "Please sign in again", variant: "destructive" });
-      return;
+    if (!headers) return onSessionExpired();
+    setSaving(true);
+    setError("");
+    try {
+      const { data } = await axios.put<{ data: ProfileDetails }>("/api/user/register", {
+        id: profile.id, fullName: name.trim(), userName: username.trim(), bloodType: group || null,
+      }, { headers });
+      onSave(data.data);
+      setEditing(false);
+      toast({ title: uiText("Profile updated") });
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 401) return onSessionExpired();
+      setError(axios.isAxiosError(error) && typeof error.response?.data?.message === "string"
+        ? error.response.data.message : "Could not save your profile. Try again.");
+    } finally {
+      setSaving(false);
     }
-    axios
-      .put(
-        "/api/user/register",
-        {
-          id: props.id,
-          fullName: name,
-          userName: username,
-          bloodType: bloodType,
-        },
-        { headers }
-      )
-      .then((res) => {
-        toast({ description: "update User information" });
-        window.location.reload();
-      })
-      .catch(() => {
-        toast({ description: "Error", variant: "destructive" });
-      });
-    window.location.reload();
-  };
+  }
 
   return (
-    <div className="w-full h-full flex flex-col">
-      <div className="flex justify-between items-center mb-8 pb-4 border-b border-gray-100">
-        <h2 className="text-2xl font-bold text-gray-900 tracking-tight">Profile Information</h2>
-        {!edit && (
-          <Button
-            variant="outline"
-            className="text-primary border-primary/20 hover:bg-red-50 font-semibold"
-            onClick={() => setEdit(true)}
-          >
-            Edit Profile
-          </Button>
-        )}
+    <section aria-labelledby="profile-section">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="profile-section" className="text-lg font-semibold text-slate-950"><TranslatedText text={"Profile information"} /></h2>
+        {!editing && <Button size="sm" variant="outline" onClick={startEditing}><Pencil className="mr-2 h-4 w-4" aria-hidden="true" /><TranslatedText text={"Edit profile"} /></Button>}
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
-        {/* Name Field */}
-        <div className="bg-gray-50/50 rounded-2xl p-5 border border-gray-100">
-          <Label htmlFor="name" className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2 block">
-            Full Name
-          </Label>
-          {edit ? (
-            <Input
-              type="text"
-              id="name"
-              value={name}
-              className="bg-white border-gray-200 mt-2 h-12 text-lg focus-visible:ring-primary shadow-sm"
-              placeholder="Enter Name"
-              onChange={(e) => setName(e.target.value)}
-            />
-          ) : (
-            <div className="text-xl font-medium text-gray-900 mt-1">
-              {!name ? <Loader className="animate-spin text-primary w-5 h-5" /> : name}
+      {editing ? (
+        <form onSubmit={save} aria-busy={saving}>
+          <fieldset disabled={saving} className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+            <div className="space-y-1.5"><Label htmlFor="profile-name"><TranslatedText text={"Full name"} /></Label><Input id="profile-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} autoComplete="name" /></div>
+            <div className="space-y-1.5"><Label htmlFor="profile-username"><TranslatedText text={"Username"} /></Label><Input id="profile-username" value={username} onChange={(e) => setUsername(e.target.value)} maxLength={60} autoComplete="username" /></div>
+            <div className="space-y-1.5"><Label htmlFor="profile-email"><TranslatedText text={"Email address"} /></Label><Input id="profile-email" value={profile.email} readOnly type="email" /></div>
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-group"><TranslatedText text={"Blood group"} /></Label>
+              <select id="profile-group" value={group} onChange={(e) => setGroup(e.target.value)} className="block h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <option value=""><TranslatedText text={"Not provided"} /></option>
+                {bloodGroups.map((value) => <option key={value}>{value}</option>)}
+              </select>
             </div>
-          )}
-        </div>
-
-        {/* Username Field */}
-        <div className="bg-gray-50/50 rounded-2xl p-5 border border-gray-100">
-          <Label htmlFor="username" className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2 block">
-            Username
-          </Label>
-          {edit ? (
-            <Input
-              type="text"
-              id="username"
-              value={username}
-              className="bg-white border-gray-200 mt-2 h-12 text-lg focus-visible:ring-primary shadow-sm"
-              placeholder="Username"
-              onChange={(e) => setUsername(e.target.value)}
-            />
-          ) : (
-            <div className="text-xl font-medium text-gray-900 mt-1">
-              {!username ? <Loader className="animate-spin text-primary w-5 h-5" /> : `@${username}`}
-            </div>
-          )}
-        </div>
-
-        {/* Email Field */}
-        <div className="bg-gray-50/50 rounded-2xl p-5 border border-gray-100">
-          <Label htmlFor="email" className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2 block">
-            Email Address
-          </Label>
-          <div className="text-xl font-medium text-gray-900 mt-1">
-            {!email ? <Loader className="animate-spin text-primary w-5 h-5" /> : email}
+          </fieldset>
+          {error && <p role="alert" className="mt-3 text-sm text-rose-700">{uiText(error)}</p>}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button size="sm" type="submit" disabled={saving || !name.trim()}>{saving ? uiText("Saving…") : uiText("Save changes")}</Button>
+            <Button size="sm" variant="outline" type="button" disabled={saving} onClick={() => setEditing(false)}><TranslatedText text={"Cancel"} /></Button>
           </div>
-        </div>
-
-        {/* Blood Type Field */}
-        <div className="bg-gray-50/50 rounded-2xl p-5 border border-gray-100">
-          <Label htmlFor="bloodType" className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2 block">
-            Blood Type
-          </Label>
-          {edit ? (
-            <div className="mt-2">
-              <Select onValueChange={(value: any) => setBloodType(value)} defaultValue={bloodType}>
-                <SelectTrigger className="w-full bg-white border-gray-200 h-12 text-lg focus:ring-primary shadow-sm">
-                  <SelectValue placeholder="Select Blood Group" />
-                </SelectTrigger>
-                <SelectContent>
-                  {bloodcat.map((x) => (
-                    <SelectItem key={x} value={x}>
-                      {x}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          ) : (
-            <div className="text-xl font-bold text-primary mt-1 flex items-center gap-2">
-              {!bloodType ? <Loader className="animate-spin text-primary w-5 h-5" /> : (
-                <span className="bg-red-100 px-3 py-1 rounded-lg">{bloodType}</span>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-      {edit && (
-        <div className="mt-8 flex gap-4">
-          <Button
-            size="lg"
-            className="rounded-full px-8 font-semibold shadow-md"
-            onClick={handleApprove}
-          >
-            Save Changes
-          </Button>
-          <Button
-            size="lg"
-            variant="outline"
-            className="rounded-full px-8 font-semibold"
-            onClick={() => setEdit(false)}
-          >
-            Cancel
-          </Button>
-        </div>
+        </form>
+      ) : (
+        <dl className="grid gap-x-5 divide-y divide-slate-100 rounded-xl border border-slate-200 px-4 sm:grid-cols-2 sm:divide-y-0">
+          {[
+            ["Full name", profile.fullName], ["Username", profile.userName ? "@" + profile.userName : null],
+            ["Email address", profile.email], ["Blood group", profile.bloodType],
+          ].map(([label, value]) => <div key={label} className="min-w-0 py-3"><dt className="text-sm text-slate-600">{uiText(String(label))}</dt><dd className="mt-0.5 break-words font-medium text-slate-950">{value || uiText("Not provided")}</dd></div>)}
+        </dl>
       )}
-    </div>
+      <div className="mt-5 border-t border-slate-200 pt-4">
+        <Link className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline" href="/login/resetPassword"><KeyRound className="h-4 w-4" aria-hidden="true" /><TranslatedText text={"Reset password"} /></Link>
+      </div>
+    </section>
   );
-};
-
-export default ProfileInfo;
+}

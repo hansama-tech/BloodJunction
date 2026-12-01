@@ -3,6 +3,8 @@ import { db } from "../../../../../../db/connect";
 import { getAuthUserFromRequest } from "@/lib/server-auth";
 import { canOperateBloodBank } from "@/lib/bloodbank-access";
 import { incrementUserDonationCount } from "@/lib/user-donation-metrics";
+import { isKnownBloodUnitStatus, UNIT_EXPIRY_WINDOW_MS } from "@/lib/blood-unit-status";
+import type { Prisma } from "@prisma/client";
 
 const stockKeyByGroup: Record<string, string> = {
   "A+": "stockAplus",
@@ -29,17 +31,42 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     const status = url.searchParams.get("status");
     const bloodGroup = url.searchParams.get("bloodGroup");
     const bloodBankCampId = url.searchParams.get("bloodBankCampId");
+    const expiry = url.searchParams.get("expiry");
+    const barcode = url.searchParams.get("barcode")?.trim();
+    const pendingTest = url.searchParams.get("pendingTest") === "true";
+    const issueable = url.searchParams.get("issueable") === "true";
+    const now = new Date();
+    const lifecycleStatus = status && isKnownBloodUnitStatus(status) ? status : undefined;
+    if (status && !lifecycleStatus) {
+      return NextResponse.json({ success: false, message: "Invalid unit status" }, { status: 400 });
+    }
+
+    const filters: Prisma.BloodUnitWhereInput[] = [];
+    if (bloodBankCampId === "__branch_only") {
+      filters.push({ OR: [{ bloodBankCampId: null }, { bloodBankCampId: { isSet: false } }] });
+    } else if (bloodBankCampId) {
+      filters.push({ bloodBankCampId });
+    }
+    if (pendingTest) filters.push({ status: { in: ["COLLECTED", "TESTING", "AVAILABLE"] }, testStatus: "PENDING" });
+    if (expiry === "expired") filters.push({ expiryDate: { lte: now } });
+    if (expiry === "soon") filters.push({ expiryDate: { gt: now, lte: new Date(now.getTime() + UNIT_EXPIRY_WINDOW_MS) } });
+    if (expiry === "notExpired") {
+      filters.push({ OR: [{ expiryDate: { gt: now } }, { expiryDate: null }, { expiryDate: { isSet: false } }] });
+    }
+    if (issueable) filters.push({ status: "AVAILABLE", testStatus: "PASSED", expiryDate: { gt: now } });
 
     const units = await db.bloodUnit.findMany({
       where: {
-        bloodBankId: id as any,
-        ...(status ? { status: status as any } : {}),
-        ...(bloodGroup ? { bloodGroup } : {}),
-        ...(bloodBankCampId ? { bloodBankCampId: bloodBankCampId as any } : {}),
+        bloodBankId: id,
+        status: lifecycleStatus,
+        bloodGroup: bloodGroup || undefined,
+        ...(barcode ? { barcode: { equals: barcode, mode: "insensitive" } } : {}),
+        AND: filters,
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: issueable || expiry === "soon" ? { expiryDate: "asc" } : { createdAt: "desc" },
       take: 200,
       include: {
+        updatedByUser: { select: { fullName: true } },
         camp: { select: { id: true, title: true, startAt: true, status: true } },
         bloodRequest: {
           select: {
@@ -148,6 +175,14 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       bloodBankCampId = camp.id as string;
     }
 
+    if (body?.status != null && body.status !== "COLLECTED") {
+      return NextResponse.json({ success: false, message: "New units must start as collected." }, { status: 400 });
+    }
+    const expiryDate = body?.expiryDate ? new Date(body.expiryDate) : null;
+    if (expiryDate && !Number.isFinite(expiryDate.getTime())) {
+      return NextResponse.json({ success: false, message: "Invalid expiry date." }, { status: 400 });
+    }
+
     const created = await db.bloodUnit.create({
       data: {
         bloodBankId: id as any,
@@ -157,9 +192,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         barcode,
         qrPayload: body?.qrPayload ?? null,
         collectedAt: body?.collectedAt ? new Date(body.collectedAt) : new Date(),
-        expiryDate: body?.expiryDate ? new Date(body.expiryDate) : null,
-        status: body?.status ?? "COLLECTED",
-        testStatus: body?.testStatus ?? "PENDING",
+        expiryDate,
+        status: "COLLECTED",
+        testStatus: "PENDING",
+        updatedByUserId: user.id,
         testNotes: body?.testNotes ?? null,
         ...(bloodBankCampId ? { bloodBankCampId: bloodBankCampId as any } : {}),
       },

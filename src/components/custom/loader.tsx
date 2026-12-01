@@ -1,4 +1,5 @@
 import React from 'react';
+import TranslatedText from '@/components/custom/TranslatedText';
 import { Droplet } from 'lucide-react';
 
 interface LoaderProps {
@@ -37,7 +38,7 @@ const CustomLoader: React.FC<LoaderProps> = ({ className = '', size = 56, text }
       
       {text && (
         <span className="text-xs md:text-sm font-semibold text-gray-400 tracking-[0.25em] uppercase">
-          {text}
+          <TranslatedText text={text} />
         </span>
       )}
     </div>

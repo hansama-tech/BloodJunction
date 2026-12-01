@@ -1,8 +1,9 @@
 "use client";
+import TranslatedText from "@/components/custom/TranslatedText";
+import { usePublicText } from "@/lib/public-page-text";
 import Image from "next/image";
 import CustomLoader from "@/components/custom/loader";
 import React, { useEffect, useState } from "react";
-import whyBlood from "../../assets/whyBlood.jpg";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,11 +13,11 @@ import {
   MapPin,
   User,
   ChevronRight,
-  Activity,
   CalendarDays,
 } from "lucide-react";
 import axios from "axios";
-import parsers from "html-react-parser";
+import parsers from "@/lib/public-rich-text";
+import { indiaToday, isCalendarDate, whatsAppShare } from "@/lib/public-directory";
 import {
   campBannerImageSrc,
   campListingCardGradientClass,
@@ -37,21 +38,27 @@ function sortTime(item: DriveItem): number {
 }
 
 const Event = () => {
+  const uiText = usePublicText();
   const [currentUrl, setCurrentUrl] = useState("");
   const [items, setItems] = useState<DriveItem[]>([]);
-  const [loader, setLoader] = useState(false);
+  const [loader, setLoader] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   const loadDrives = async () => {
     setLoader(true);
+    setLoadError(false);
     try {
-      const [eventsRes, campsRes] = await Promise.all([
+      const [eventsRes, campsRes] = await Promise.allSettled([
         axios.get("/api/event"),
         axios.get("/api/camps/public"),
       ]);
-      const rawEvents = Array.isArray(eventsRes.data?.data)
-        ? [...eventsRes.data.data].reverse()
+      const events = eventsRes.status === "fulfilled" && eventsRes.value.data?.success ? eventsRes.value.data.data : null;
+      const camps = campsRes.status === "fulfilled" && campsRes.value.data?.success ? campsRes.value.data.data : null;
+      setLoadError(!Array.isArray(events) || !Array.isArray(camps));
+      const rawEvents = Array.isArray(events)
+        ? events.filter((event) => isCalendarDate(event.date) && event.date >= indiaToday())
         : [];
-      const rawCamps = Array.isArray(campsRes.data?.data) ? campsRes.data.data : [];
+      const rawCamps = Array.isArray(camps) ? camps : [];
       const merged: DriveItem[] = [
         ...rawEvents.map((data: any) => ({ kind: "event" as const, key: `event-${data.id}`, data })),
         ...rawCamps.map((data: any) => ({ kind: "camp" as const, key: `camp-${data.id}`, data })),
@@ -59,6 +66,7 @@ const Event = () => {
       setItems(merged);
     } catch {
       setItems([]);
+      setLoadError(true);
     } finally {
       setLoader(false);
     }
@@ -76,104 +84,92 @@ const Event = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col relative overflow-hidden">
-      <div className="absolute inset-0 bg-grid-pattern z-0 pointer-events-none opacity-50"></div>
-      <div className="absolute top-0 right-0 -mr-40 -mt-40 w-96 h-96 rounded-full bg-red-100/50 mix-blend-multiply filter blur-3xl opacity-70 animate-blob"></div>
-
-      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 z-10">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-6 mb-8 md:mb-12">
+    <div className="bj-page">
+      <main className="bj-container">
+        <div className="bj-page-heading">
           <div>
-            <div className="inline-flex items-center rounded-full px-3 py-1 text-sm font-medium bg-red-50 text-primary mb-4 border border-red-100">
-              <Activity className="w-4 h-4 mr-2" /> Community Drives
-            </div>
-            <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-gray-900 mb-2">
-              Upcoming <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-600 to-rose-400">Events</span>
-            </h1>
-            <p className="text-gray-600 text-lg max-w-2xl">
-              Approved community events and scheduled blood bank camps in one place.
+            <h1 className="bj-title">{uiText("Upcoming Events")}</h1>
+            <p className="bj-description">
+              {uiText("Approved community events and scheduled blood bank camps in one place.")}
             </p>
           </div>
-          <Link href="/add-event">
-            <Button className="rounded-full shadow-md bg-primary hover:bg-red-700 h-12 px-6">
-              <Plus className="w-5 h-5 mr-2" /> Host an Event
-            </Button>
-          </Link>
+          <Button asChild><Link href="/add-event"><Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />{uiText("Host an Event")}</Link></Button>
         </div>
 
+        {loadError && <div role="alert" className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">
+          {uiText("Some event listings could not be loaded.")}<Button size="sm" variant="outline" onClick={() => void loadDrives()}>{uiText("Try again")}</Button>
+        </div>}
         {loader ? (
-          <div className="flex flex-col items-center justify-center py-20">
-            <CustomLoader size={48} text="Loading events…" />
+          <div className="bj-empty flex items-center justify-center">
+            <CustomLoader size={48} text={uiText("Loading events…")} />
           </div>
-        ) : items.length === 0 ? (
-          <div className="bg-white rounded-3xl soft-shadow border border-gray-100 p-8 md:p-12 text-center max-w-2xl mx-auto mt-10">
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-50 text-primary mb-6">
-              <CalendarDays className="w-8 h-8" />
+        ) : items.length === 0 && loadError ? null : items.length === 0 ? (
+          <div className="bj-empty">
+            <div className="mb-2 inline-flex h-8 w-8 items-center justify-center rounded-md bg-rose-50 text-primary">
+              <CalendarDays className="h-4 w-4" aria-hidden="true" />
             </div>
-            <h3 className="text-xl font-bold text-gray-900 mb-2">No Events Scheduled</h3>
-            <p className="text-gray-500 mb-8 max-w-md mx-auto">
-              There are currently no approved events or upcoming bank camps. Check back later or host your own!
+            <h3 className="text-base font-semibold text-slate-950">{uiText("No Events Scheduled")}</h3>
+            <p className="mx-auto mb-3 mt-1 max-w-md text-slate-600">
+              {uiText("There are currently no approved events or upcoming bank camps. Check back later or host your own!")}
             </p>
-            <Link href="/add-event">
-              <Button variant="outline" className="rounded-full border-gray-200">
-                <Plus className="w-4 h-4 mr-2" /> Host an Event
-              </Button>
-            </Link>
+            <Button asChild size="sm" variant="outline"><Link href="/add-event"><Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />{uiText("Host an Event")}</Link></Button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((item) => {
               if (item.kind === "event") {
                 const e = item.data;
                 return (
                   <div
                     key={item.key}
-                    className="group flex flex-col bg-white rounded-3xl soft-shadow border border-gray-100 overflow-hidden hover-lift"
+                    className="bj-surface group flex flex-col overflow-hidden"
                   >
-                    <div className="relative h-48 w-full overflow-hidden bg-gray-100">
+                    <div className="relative h-36 w-full overflow-hidden bg-gray-100">
                       <Image
                         className="object-cover transition-transform duration-500 group-hover:scale-105"
-                        src={whyBlood}
-                        alt={e.title || "Event Image"}
+                        src="/camp-banners/community-registration.jpg"
+                        alt=""
                         fill
+                        sizes="(min-width: 1024px) 350px, (min-width: 640px) 50vw, 100vw"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
-                      <div className="absolute bottom-4 left-4 right-4 text-white">
+                      <div className="absolute bottom-4 left-4 right-16 text-white">
                         <h2 className="text-xl font-bold line-clamp-2 leading-tight">{e.title}</h2>
                       </div>
                     </div>
 
-                    <div className="flex-1 p-6 flex flex-col relative">
-                      <div className="absolute -top-10 right-6 bg-white rounded-2xl shadow-lg border border-gray-100 p-3 flex flex-col items-center justify-center w-16 h-18 text-center z-10">
+                    <div className="relative flex flex-1 flex-col p-3 sm:p-4">
+                      <div className="absolute -top-6 right-3 rounded-lg bg-white shadow-sm border border-gray-100 flex w-12 flex-col items-center justify-center p-1.5 text-center z-10">
                         <span className="text-primary font-black text-xl leading-none">
                           {e.date ? e.date.split("-")[2] || "00" : "00"}
                         </span>
                         <span className="text-gray-500 text-xs font-bold uppercase mt-1 leading-none">
-                          {e.date ? new Date(e.date).toLocaleString("default", { month: "short" }) : "Mon"}
+                          {e.date ? new Date(e.date).toLocaleString("default", { month: "short" }) : "—"}
                         </span>
                       </div>
 
-                      <div className="flex flex-col gap-3 mt-2 text-sm text-gray-600">
+                      <div className="mt-3 flex flex-col gap-1.5 text-sm text-slate-600">
                         <div className="flex items-start gap-2">
                           <Clock className="w-4 h-4 text-gray-400 mt-0.5 shrink-0" />
-                          <span>{e.time || "To be announced"}</span>
+                          <span>{e.time || uiText("To be announced")}</span>
                         </div>
                         <div className="flex items-start gap-2">
                           <User className="w-4 h-4 text-gray-400 mt-0.5 shrink-0" />
                           <span>
-                            Organized by <span className="font-semibold text-gray-900">{e.author || "Anonymous"}</span>
+                            {uiText("Organized by")} <span className="font-semibold text-gray-900">{e.author || uiText("Anonymous")}</span>
                           </span>
                         </div>
                       </div>
 
-                      <div className="mt-4 pt-4 border-t border-gray-50 pb-6 text-gray-500 text-sm line-clamp-3 prose prose-sm max-w-none">
+                      <div className="my-2 border-t border-slate-100 py-2 text-gray-500 text-sm line-clamp-3 prose prose-sm max-w-none">
                         {parsers(e.description || "")}
                       </div>
 
-                      <div className="mt-auto flex items-center justify-between pt-4 border-t border-gray-100">
+                      <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-2">
                         <Link
-                          href={`whatsapp://send?text=${currentUrl}/${e.id}`}
+                          href={whatsAppShare(`${currentUrl.split("?")[0]}/${e.id}`)}
                           className="inline-flex items-center text-gray-500 hover:text-green-600 transition-colors"
-                          title="Share on WhatsApp"
+                          title={uiText("Share on WhatsApp")}
                         >
                           <Share2 className="w-5 h-5" />
                         </Link>
@@ -183,7 +179,7 @@ const Event = () => {
                             variant="ghost"
                             className="text-primary hover:text-red-700 hover:bg-red-50 rounded-full font-semibold"
                           >
-                            Read More <ChevronRight className="w-4 h-4 ml-1" />
+                            {uiText("Read More")} <ChevronRight className="w-4 h-4 ml-1" />
                           </Button>
                         </Link>
                       </div>
@@ -202,15 +198,16 @@ const Event = () => {
               return (
                 <div
                   key={item.key}
-                  className={`group flex flex-col bg-white rounded-3xl soft-shadow overflow-hidden hover-lift ${
+                  className={`bj-surface group flex flex-col overflow-hidden ${
                     isTealBanner ? "border border-teal-100" : "border border-red-100"
                   }`}
                 >
-                  <div className={`relative h-48 w-full overflow-hidden ${isTealBanner ? "bg-slate-950" : "bg-red-950"}`}>
+                  <div className={`relative h-36 w-full overflow-hidden ${isTealBanner ? "bg-slate-950" : "bg-red-950"}`}>
                     <img
                       src={campBannerImageSrc(c)}
                       alt=""
-                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      className="absolute inset-0 h-full w-full object-cover object-[center_38%] transition-transform duration-500 group-hover:scale-105"
+                      loading="lazy"
                     />
                     <div
                       className={`absolute inset-0 bg-gradient-to-t ${campListingCardGradientClass(c.bannerVariant)}`}
@@ -218,17 +215,17 @@ const Event = () => {
                     <span
                       className={`absolute top-3 left-3 text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded-md ${campListingChipClass(c.bannerVariant)}`}
                     >
-                      Blood bank camp
+                      {uiText("Blood bank camp")}
                     </span>
-                    <div className="absolute bottom-4 left-4 right-4 text-white">
+                    <div className="absolute bottom-4 left-4 right-16 text-white">
                       <h2 className="text-xl font-bold line-clamp-2 leading-tight">{c.title}</h2>
                     </div>
                   </div>
 
-                  <div className="flex-1 p-6 flex flex-col relative">
+                  <div className="relative flex flex-1 flex-col p-3 sm:p-4">
                     {start ? (
                       <div
-                        className={`absolute -top-10 right-6 bg-white rounded-2xl shadow-lg p-3 flex flex-col items-center justify-center w-16 text-center z-10 ${
+                        className={`absolute -top-6 right-3 rounded-lg bg-white shadow-sm flex w-12 flex-col items-center justify-center p-1.5 text-center z-10 ${
                           isTealBanner ? "border border-teal-100" : "border border-red-100"
                         }`}
                       >
@@ -245,7 +242,7 @@ const Event = () => {
                       </div>
                     ) : null}
 
-                    <div className="flex flex-col gap-3 mt-2 text-sm text-gray-600">
+                    <div className="mt-3 flex flex-col gap-1.5 text-sm text-slate-600">
                       {start ? (
                         <div className="flex items-start gap-2">
                           <Clock className="w-4 h-4 text-gray-400 mt-0.5 shrink-0" />
@@ -266,17 +263,17 @@ const Event = () => {
                       </div>
                     </div>
 
-                    <div className="mt-4 pt-4 border-t border-gray-50 pb-6 text-gray-500 text-sm line-clamp-3">
-                      {c.description ? <p>{c.description}</p> : <p className="text-gray-400 italic">Scheduled donation camp</p>}
+                    <div className="my-2 border-t border-slate-100 py-2 text-gray-500 text-sm line-clamp-3">
+                      {c.description ? <p>{c.description}</p> : <p className="text-gray-400 italic">{uiText("Scheduled donation camp")}</p>}
                     </div>
 
-                    <div className="mt-auto flex items-center justify-between pt-4 border-t border-gray-100">
+                    <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-2">
                       <a
                         href={`https://wa.me/?text=${shareCampText(c.title, c.id)}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center text-gray-500 hover:text-green-600 transition-colors"
-                        title="Share on WhatsApp"
+                        title={uiText("Share on WhatsApp")}
                       >
                         <Share2 className="w-5 h-5" />
                       </a>
@@ -289,7 +286,7 @@ const Event = () => {
                               : "text-red-700 hover:text-red-900 hover:bg-red-50 rounded-full font-semibold"
                           }
                         >
-                          Details <ChevronRight className="w-4 h-4 ml-1" />
+                          {uiText("Details")} <ChevronRight className="w-4 h-4 ml-1" />
                         </Button>
                       </Link>
                     </div>

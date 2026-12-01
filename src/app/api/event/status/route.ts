@@ -1,59 +1,43 @@
-import { NextResponse } from "next/server";
+import { recordManualReview } from "@/lib/admin-activity-server";
 import { db } from "../../../../../db/connect";
-import { requireAdmin } from "@/lib/admin-auth";
+import { adminReviewHandlers } from "@/lib/admin-review";
 
-export async function GET(req: Request) {
-  const denied = requireAdmin(req);
-  if (denied) return denied;
+export const dynamic = "force-dynamic";
 
-  try {
-    const PendingEvent = await db.eventBlock.findMany({
-      where: {
-        status: "PENDING",
-      },
+const handlers = adminReviewHandlers({
+  legacyKeys: ["PendingEvent", "ApproveEvent", "RejectedEvent"],
+  list: (status, query, skip, take) => db.eventBlock.findMany({
+    where: {
+      status,
+      ...(query && { OR: [{ title: { contains: query, mode: "insensitive" } }, { author: { contains: query, mode: "insensitive" } }, { address: { contains: query, mode: "insensitive" } }, { email: { contains: query, mode: "insensitive" } }] }),
+    },
+    skip, take, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  }),
+  read: (id) => db.eventBlock.findUnique({ where: { id } }),
+  async update(id, status, previous, actor) {
+    const updated = await db.$transaction(async (tx) => {
+      const result = await tx.eventBlock.updateMany({
+        where: { id, status: previous.status, updatedAt: previous.updatedAt },
+        data: { status },
+      });
+      if (!result.count) return null;
+      await recordManualReview(tx, "events", status, actor, id, previous.title);
+      if (previous.userId) {
+        const decision = status === "APPROVED" ? "approved" : status === "REJECTED" ? "rejected" : "returned to review";
+        await tx.notification.create({
+          data: {
+            userId: previous.userId,
+            title: "Event submission " + decision,
+            message: previous.title + " was " + decision + ".",
+            link: "/profile#events",
+          },
+        });
+      }
+      return tx.eventBlock.findUnique({ where: { id } });
     });
-    const ApproveEvent = await db.eventBlock.findMany({
-      where: {
-        status: "APPROVED",
-      },
-    });
-    const RejectedEvent = await db.eventBlock.findMany({
-      where: {
-        status: "REJECTED",
-      },
-    });
-    return NextResponse.json({
-      success: true,
-      PendingEvent,
-      ApproveEvent,
-      RejectedEvent,
-    });
-  } catch (err) {
-    return NextResponse.json({ success: false, message: err });
-  }
-}
+    return updated;
+  },
+});
 
-
-export async function PUT(req: Request) {
-  const denied = requireAdmin(req);
-  if (denied) return denied;
-
-  try {
-    const data = await req.json();
-
-    if (!data.status || !data.id) {
-      return NextResponse.json({ success: false, data: null }, { status: 400 });
-    }
-
-    const updatedData = await db.eventBlock.update({
-      where: { id: data.id },
-      data: {
-        status:data.status
-      },
-    });
-    return NextResponse.json({ success: true, data: updatedData });
-  } catch (error) {
-    console.error(error);
-    return NextResponse.json({ success: false, data: null }, { status: 400 });
-  }
-}
+export const GET = handlers.GET;
+export const PUT = handlers.PUT;

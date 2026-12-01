@@ -126,16 +126,6 @@ export async function notifyBloodBankApproved(bankId: string): Promise<void> {
     }).catch(console.error);
   }
 
-  if (bank.userId) {
-    await db.notification.create({
-      data: {
-        userId: bank.userId,
-        title: "Blood bank approved",
-        message: `${bank.organization} is now live on BloodJunction.`,
-        link: bloodBankPublicPath(bank),
-      },
-    });
-  }
 }
 
 /** After admin rejects a blood bank. */
@@ -176,14 +166,4 @@ export async function notifyBloodBankRejected(bankId: string): Promise<void> {
     }).catch(console.error);
   }
 
-  if (bank.userId) {
-    await db.notification.create({
-      data: {
-        userId: bank.userId,
-        title: "Blood bank application not approved",
-        message: `${bank.organization} was not approved. Check your email for details.`,
-        link: "/profile",
-      },
-    });
-  }
 }

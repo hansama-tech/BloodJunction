@@ -1,10 +1,12 @@
 "use client";
+import { usePublicText } from "@/lib/public-page-text";
 
 import React, { useEffect, useState } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import "leaflet-defaulticon-compatibility/dist/leaflet-defaulticon-compatibility.css";
 import "leaflet-defaulticon-compatibility";
+import { latLngBounds } from "leaflet";
 import Link from "next/link";
 import { MapPin, Droplets, Phone } from "lucide-react";
 
@@ -31,7 +33,7 @@ function MapController({ items, center, zoom }: { items: MapItem[], center: [num
   useEffect(() => {
     if (items.length > 0) {
       // Calculate bounds
-      const bounds = window.L.latLngBounds(items.map(i => [i.latitude, i.longitude]));
+      const bounds = latLngBounds(items.map(i => [i.latitude, i.longitude]));
       map.fitBounds(bounds, { padding: [50, 50], maxZoom: 13 });
     } else {
       map.setView(center, zoom);
@@ -41,13 +43,14 @@ function MapController({ items, center, zoom }: { items: MapItem[], center: [num
 }
 
 export default function MapComponent({ items, center = [22.2587, 71.1924], zoom = 7 }: MapComponentProps) {
+  const uiText = usePublicText();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  if (!mounted) return <div className="w-full h-full bg-gray-100 rounded-2xl animate-pulse flex items-center justify-center text-gray-400 font-medium">Loading Map...</div>;
+  if (!mounted) return <div className="w-full h-full bg-gray-100 rounded-2xl animate-pulse flex items-center justify-center text-gray-400 font-medium">{uiText("Loading Map...")}</div>;
 
   return (
     <div className="w-full h-full rounded-2xl overflow-hidden border border-gray-200 shadow-sm relative z-0">
@@ -86,12 +89,12 @@ export default function MapComponent({ items, center = [22.2587, 71.1924], zoom 
                 )}
                 {item.type === 'DONOR' && (
                   <Link href={`/find-blood/${item.id}`} className="block w-full py-1.5 mt-2 bg-primary text-white text-center text-xs font-bold rounded-lg hover:bg-primary/90 transition-colors">
-                    View Donor
+                    {uiText("View Donor")}
                   </Link>
                 )}
                 {item.type === 'BLOODBANK' && (
                   <Link href={`/blood-bank/${item.id}`} className="block w-full py-1.5 mt-2 bg-blue-600 text-white text-center text-xs font-bold rounded-lg hover:bg-blue-700 transition-colors">
-                    View Blood Bank
+                    {uiText("View Blood Bank")}
                   </Link>
                 )}
               </div>

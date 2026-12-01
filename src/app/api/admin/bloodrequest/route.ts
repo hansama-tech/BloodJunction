@@ -22,7 +22,7 @@ export async function GET(req: Request) {
       take: scope === "all" ? 200 : 100,
     });
 
-    return NextResponse.json({ success: true, bloodRequestData, count: bloodRequestData.length });
+    return NextResponse.json({ success: true, bloodRequestData, count: bloodRequestData.length }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (err) {
     console.error(err);
     return NextResponse.json({ success: false, message: "Failed to load requests" }, { status: 500 });
@@ -35,8 +35,8 @@ export async function PATCH(req: Request) {
 
   try {
     const { id, action } = await req.json();
-    if (!id || !action) {
-      return NextResponse.json({ success: false, message: "id and action are required" }, { status: 400 });
+    if (typeof id !== "string" || !/^[a-f0-9]{24}$/i.test(id) || (action !== "FULFILL" && action !== "CANCEL")) {
+      return NextResponse.json({ success: false, message: "Choose a valid request and action." }, { status: 400 });
     }
 
     const existing = await db.bloodRequest.findFirst({ where: { id } });
@@ -44,31 +44,21 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ success: false, message: "Request not found" }, { status: 404 });
     }
 
-    if (action === "FULFILL") {
-      const updated = await db.bloodRequest.update({
-        where: { id },
-        data: {
-          status: "APPROVED",
-          stage: "FULFILLED",
-          fulfilledAt: new Date(),
-        },
-      });
-      return NextResponse.json({ success: true, data: updated });
+    if (existing.status !== "PENDING" || existing.stage !== "OPEN") {
+      return NextResponse.json({ success: false, message: "Only open requests can be closed here. Claimed requests are managed by the assigned branch." }, { status: 409 });
     }
 
-    if (action === "CANCEL") {
-      const updated = await db.bloodRequest.update({
-        where: { id },
-        data: {
-          status: "REJECTED",
-          stage: "CANCELLED",
-        },
-      });
-      return NextResponse.json({ success: true, data: updated });
-    }
-
-    return NextResponse.json({ success: false, message: "Unknown action" }, { status: 400 });
+    const updated = await db.bloodRequest.update({
+      where: { id, status: "PENDING", stage: "OPEN", updatedAt: existing.updatedAt },
+      data: action === "FULFILL"
+        ? { status: "APPROVED", stage: "FULFILLED", fulfilledAt: new Date() }
+        : { status: "REJECTED", stage: "CANCELLED" },
+    });
+    return NextResponse.json({ success: true, data: updated });
   } catch (err) {
+    if (err && typeof err === "object" && "code" in err && err.code === "P2025") {
+      return NextResponse.json({ success: false, message: "The request changed. Refresh and try again." }, { status: 409 });
+    }
     console.error(err);
     return NextResponse.json({ success: false, message: "Failed to update request" }, { status: 500 });
   }

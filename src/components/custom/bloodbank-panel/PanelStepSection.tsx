@@ -1,5 +1,7 @@
 "use client";
 
+import { usePanelText } from "@/lib/bloodbank-panel-text";
+
 import React from "react";
 
 type PanelStepSectionProps = {
@@ -19,10 +21,11 @@ export default function PanelStepSection({
   children,
   className = "",
 }: PanelStepSectionProps) {
+  const tr = usePanelText();
   return (
     <section
       className={[
-        "rounded-xl border border-gray-100 bg-white/80 p-3 sm:p-4 space-y-3",
+        "min-w-0 rounded-lg border border-slate-200 bg-white p-2.5 space-y-2.5",
         disabled ? "opacity-60 pointer-events-none" : "",
         className,
       ]
@@ -37,7 +40,7 @@ export default function PanelStepSection({
         <h4 className="text-sm font-black text-gray-900">
           {title}
           {required ? (
-            <span className="ml-1.5 text-xs font-semibold text-red-600 normal-case">(required)</span>
+            <span className="ml-1.5 text-xs font-semibold text-red-600 normal-case">{tr("(required)")}</span>
           ) : null}
         </h4>
       </div>

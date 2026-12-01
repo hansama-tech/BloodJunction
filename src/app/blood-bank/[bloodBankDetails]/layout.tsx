@@ -6,13 +6,13 @@ export async function generateMetadata({
 }: {
   params: { bloodBankDetails: string };
 }): Promise<Metadata> {
-  const identifier = decodeURIComponent(params.bloodBankDetails);
-  const bank = await findBloodBankByIdOrSlug(identifier);
+  const bank = await findBloodBankByIdOrSlug(params.bloodBankDetails);
 
-  if (!bank) {
+  if (!bank || bank.status !== "APPROVED") {
     return {
       title: "Blood Bank Not Found",
       description: "The requested blood bank could not be found.",
+      robots: { index: false, follow: false },
     };
   }
 

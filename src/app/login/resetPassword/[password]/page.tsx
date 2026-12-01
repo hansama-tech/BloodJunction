@@ -1,174 +1,72 @@
 "use client";
-import React, { useEffect, useState } from "react";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
-import Link from "next/link";
+import { usePublicText, usePublicFormMessages } from "@/lib/public-page-text";
+
+import { useEffect, useState, type FormEvent } from "react";
 import { useParams } from "next/navigation";
+import Link from "next/link";
 import axios from "axios";
-import { toast } from "@/components/ui/use-toast";
-// import Loader from "@/components/custom/loader";
-import { ShieldAlert } from "lucide-react";
-import CustomLoader from "@/components/custom/loader";
+import { Button } from "@/components/ui/button";
+import { AuthMessage, AuthPassword, AuthSubmit } from "@/components/custom/AuthControls";
+import AuthRecoveryCard from "../../AuthRecoveryCard";
+import { clearClientAuthSession } from "@/lib/client-auth";
 
-
-const ResetPass = () => {
+export default function SetNewPassword() {
+  const uiText = usePublicText();
+  const validation = usePublicFormMessages();
+  const token = useParams<{ password: string }>().password;
+  const [status, setStatus] = useState<"checking" | "ready" | "expired" | "error" | "done">("checking");
   const [password, setPassword] = useState("");
-  const [comPassword, SetComPassword] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [tokanLoding, setTokanLoding] = useState(true);
+  const [confirmation, setConfirmation] = useState("");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [tokanStatus, setTokanDStatus] = useState("");
-
-  const qs = useParams();
-  const tokanId = qs.password;
-
-  const deleteTokan = async () => {
-    try {
-      const updateTokan = await axios.put(`/api/user/delete_tokan`, {
-        passResToken: tokanId,
-        emptyTokan: "",
-      });
-    } catch (err) {
-      toast({ description: "Error", variant: "destructive" });
-    }
-  };
-
-  const resetPassword = async () => {
-    setError("");
-    if (password && comPassword) {
-      if (tokanId) {
-        setLoading(true);
-        try {
-          const updateTokan = await axios.put(`/api/user/upadete_password`, {
-            passResToken: tokanId,
-            password: password,
-          });
-          toast({
-            description: "✅ password reset succesfully",
-            variant: "default",
-          });
-          await deleteTokan();
-          setPassword("");
-          SetComPassword("");
-        } catch (err) {
-          toast({ description: "Something wrong", variant: "destructive" });
-        } finally {
-          setLoading(false);
-        }
-      }
-    } else {
-      setError("please Enter password");
-    }
-  };
 
   useEffect(() => {
-    const tokanId = qs.password;
-    const loginUser = async () => {
-      setTokanLoding(true);
-      try {
-        const response = await axios.post("/api/user/reset_tokan", {
-          tokanId,
-        });
-        setError(response.data.message);
-        setTokanDStatus(response.data.status);
-        setPassword("")
-        SetComPassword("")
-      } catch (err) {
-      } finally {
-        setTokanLoding(false);
-      }
-    };
-    loginUser();
-  }, []);
+    const controller = new AbortController();
+    axios.post("/api/user/reset_tokan", { tokanId: token }, { signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setStatus(data.success ? "ready" : "expired"); })
+      .catch(() => { if (!controller.signal.aborted) setStatus("error"); });
+    return () => controller.abort();
+  }, [token]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving) return;
+    if (password !== confirmation) { setError("The passwords do not match."); return; }
+    setSaving(true);
+    setError("");
+    try {
+      await axios.put("/api/user/upadete_password", { passResToken: token, password });
+      clearClientAuthSession();
+      setPassword("");
+      setConfirmation("");
+      setStatus("done");
+    } catch (error) {
+      setError(axios.isAxiosError(error) && typeof error.response?.data?.message === "string"
+        ? error.response.data.message : "Could not update your password.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
-    <main className="min-h-[80vh] md:min-h-[89vh] flex justify-center items-center ">
-      {tokanLoding ? (
-        <div className="h-full flex items-center justify-center py-20">
-          <CustomLoader size={64} text="Verifying Token..." />
-        </div>
-      ) : (
-        <>
-          {tokanStatus === "expired" ? (
-            <div className=" p-10 rounded-sm w-fit h-fit box_shadow">
-              <div className="w-full text-center flex justify-center ">
-                {" "}
-                <ShieldAlert className="text-red-600 size-10" />
-              </div>
-              <h1 className="text-xl items-center w-full text-center mt-5">
-                Your password reset token has expired.
-              </h1>
-              <div className="mt-10 flex flex-col gap-5">
-                <p className="text-center">
-                  The link you followed may be broken, or the page may have been
-                  removed. <br />{" "}
-                  <Link
-                    href={"/login/resetPassword"}
-                    className="text-blue-600"
-                  >
-                    Resend reset token.
-                  </Link>
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className=" p-10 rounded-sm w-fit h-fit box_shadow">
-              <h1 className=" text-xl items-center w-full text-center">
-                Reset your password
-              </h1>
-              <div className="mt-10 flex flex-col gap-5">
-                <div className="grid w-full  items-center gap-1.5">
-                  <Label htmlFor="email">Password</Label>
-                  <Input
-                    type="password"
-                    placeholder="Enter password"
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    className="w-full min-w-[300px] box_shadow"
-                  />
-                </div>
-                <div className="grid w-full items-center gap-1.5">
-                  <Label htmlFor="email">Conform Password</Label>
-                  <Input
-                    type="password"
-                    placeholder="Enter conform password"
-                    onChange={(e) => SetComPassword(e.target.value)}
-                    required
-                    className="w-full min-w-[300px] box_shadow"
-                  />
-                </div>
-                <Button
-                  disabled={password != comPassword}
-                  type="submit"
-                  onClick={resetPassword}
-                >
-                  {loading ? <CustomLoader size={20} className="text-white" /> : "Reset Password"}
-                </Button>
-                <div className="text-center">
-                  {password != comPassword ? (
-                    <p className="text-sm text-red-500 ">
-                      password not match
-                    </p>
-                  ) : (
-                    <p className="text-sm text-red-500 ">
-                      {password === comPassword ? (
-                        ""
-                      ) : (
-                        <p className="text-sm text-red-500 ">
-                          {error}
-                        </p>
-                      )}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-        </>
-      )}
-    </main>
+    <AuthRecoveryCard title={uiText("Choose a new password")} backHref="/login" backLabel={uiText("Back to login")}>
+      {status === "checking" && <p role="status" className="text-sm text-slate-600">{uiText("Checking your reset link…")}</p>}
+      {status === "done" && <div className="space-y-3">
+        <AuthMessage tone="success">{uiText("Your password has been updated.")}</AuthMessage>
+        <Button asChild className="h-11 w-full rounded-lg"><Link href="/login">{uiText("Sign in")}</Link></Button>
+      </div>}
+      {(status === "expired" || status === "error") && <div className="space-y-3">
+        <AuthMessage>{uiText(status === "expired" ? "This reset link has expired or was already used." : "Could not check your reset link.")}</AuthMessage>
+        <Button asChild variant="outline" className="min-h-11 w-full rounded-lg"><Link href="/login/resetPassword">{uiText("Request a new link")}</Link></Button>
+      </div>}
+      {status === "ready" && <form {...validation} onSubmit={submit} className="space-y-3" aria-busy={saving}>
+        <AuthPassword id="new-password" label={uiText("New password")} autoComplete="new-password" minLength={8} required
+          value={password} onChange={(event) => setPassword(event.target.value)} />
+        <AuthPassword id="confirm-password" label={uiText("Confirm password")} autoComplete="new-password" minLength={8} required
+          value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+        {error && <AuthMessage>{uiText(error)}</AuthMessage>}
+        <AuthSubmit busy={saving} label={uiText("Update password")} busyLabel={uiText("Updating…")} />
+      </form>}
+    </AuthRecoveryCard>
   );
-};
-
-export default ResetPass;
+}

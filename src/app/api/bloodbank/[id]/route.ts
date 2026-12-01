@@ -21,10 +21,13 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     const bankRow = await findBloodBankByIdOrSlug(params.id);
     if (!bankRow) return NextResponse.json({ success: false, message: "Blood bank not found" }, { status: 404 });
 
-    const access = await canOperateBloodBank(user.id, bankRow.id);
+    const access = await canOperateBloodBank(user.id, bankRow.id, { allowUnapproved: true });
     if (!access.ok) return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
 
     const data = await req.json();
+    if (bankRow.status !== "APPROVED" && (data.inventoryMode !== undefined || data.organizationId !== undefined)) {
+      return NextResponse.json({ success: false, message: "This branch must be approved before changing operational settings." }, { status: 403 });
+    }
 
     const patch: Record<string, unknown> = {
       organization: data.organization,

@@ -1,5 +1,9 @@
 "use client";
 
+import { usePanelLocale, usePanelText } from "@/lib/bloodbank-panel-text";
+
+import { PanelState } from "@/components/custom/bloodbank-panel/PanelState";
+
 import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
@@ -77,6 +81,8 @@ import { useBloodBankPanel } from "../BloodBankPanelContext";
 import { walkinGeoSeedFromBank, unitCardTheme, isoToDatetimeLocalValue, campVenueAddressLine } from "../panel-constants";
 
 export function CampsTab() {
+  const tr = usePanelText();
+  const locale = usePanelLocale();
   const panel = useBloodBankPanel();
   if (panel.tab !== "camps") return null;
   const {
@@ -93,10 +99,15 @@ export function CampsTab() {
     campTitle,
     camps,
     campsLoading,
+    campsError,
+    fetchCamps,
+    upcomingCampsOnly,
+    setUpcomingCampsOnly,
     createCamp,
     donors,
     openCampDriveWorkspace,
     openCampEdit,
+    openUnitQueue,
     setCampAssignedUserIds,
     setCampBannerImageUrl,
     setCampCreateFormOpen,
@@ -106,30 +117,25 @@ export function CampsTab() {
     setCampLocNonce,
     setCampStartAt,
     setCampTitle,
-    setTab,
-    setUnitListCampId,
     tab,
     units,
     updateCampStatus,
     walkinGeoSeedFromBank,
   } = panel;
+  const visibleCamps = upcomingCampsOnly
+    ? camps.filter((camp) => camp.status === "SCHEDULED" && new Date(camp.startAt).getTime() >= Date.now())
+    : camps;
   return (
     <div className="w-full animate-in fade-in duration-500">
                 {!activeBank ? (
-                  <p className="text-gray-600">Please register a blood bank first.</p>
+                  <p className="text-gray-600">{tr("Please register a blood bank first.")}</p>
                 ) : (
                   <>
-                    <div className="space-y-4 mb-8">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <h3 className="text-lg font-black text-gray-900">Donation Camps</h3>
-                          <p className="text-sm text-gray-600">Create and manage your blood donation camps.</p>
-                          {activeBank ? (
-                            <p className="text-xs font-bold text-gray-700 mt-1.5">
-                              Branch ({activeBank.city}, {activeBank.district}):{" "}
-                              <span className="text-gray-900">{activeBank.organization}</span>
-                            </p>
-                          ) : null}
+                    <div className="mb-3 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-2">
+                        <div role="group" aria-label={tr("Camp schedule")} className="flex gap-1">
+                          <Button type="button" size="sm" variant={upcomingCampsOnly ? "ghost" : "secondary"} aria-pressed={!upcomingCampsOnly} onClick={() => setUpcomingCampsOnly(false)}>{tr("All camps")}</Button>
+                          <Button type="button" size="sm" variant={upcomingCampsOnly ? "secondary" : "ghost"} aria-pressed={upcomingCampsOnly} onClick={() => setUpcomingCampsOnly(true)}>{tr("Upcoming")}</Button>
                         </div>
                         <Button
                           type="button"
@@ -142,27 +148,27 @@ export function CampsTab() {
                             }
                           }}
                         >
-                          <Plus className="h-4 w-4 mr-2" aria-hidden /> Add camp
+                          <Plus className="h-4 w-4 mr-2" aria-hidden />{" " + tr("Add camp")}
                         </Button>
                       </div>
     
                       {campCreateFormOpen ? (
-                      <div className="rounded-2xl border border-gray-100 p-4 sm:p-5 bg-gray-50 w-full flex flex-col gap-4">
+                      <div className="flex w-full flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3">
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12 lg:items-end">
                           <div className="flex flex-col gap-1 sm:col-span-2 lg:col-span-5">
-                            <label className="text-[11px] font-black text-gray-600">Title</label>
+                            <label className="text-[11px] font-black text-gray-600">{tr("Title")}</label>
                             <input
-                              aria-label="Camp title"
+                              aria-label={tr("Camp title")}
                               className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                               value={campTitle}
                               onChange={(e) => setCampTitle(e.target.value)}
-                              placeholder="e.g. Mega Donation Drive"
+                              placeholder={tr("e.g. Mega Donation Drive")}
                             />
                           </div>
                           <div className="flex flex-col gap-1 sm:col-span-1 lg:col-span-3">
-                            <label className="text-[11px] font-black text-gray-600">Start</label>
+                            <label className="text-[11px] font-black text-gray-600">{tr("Start")}</label>
                             <input
-                              aria-label="Camp start datetime"
+                              aria-label={tr("Camp start datetime")}
                               type="datetime-local"
                               className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                               value={campStartAt}
@@ -170,9 +176,9 @@ export function CampsTab() {
                             />
                           </div>
                           <div className="flex flex-col gap-1 sm:col-span-1 lg:col-span-4">
-                            <label className="text-[11px] font-black text-gray-600">End (optional)</label>
+                            <label className="text-[11px] font-black text-gray-600">{tr("End (optional)")}</label>
                             <input
-                              aria-label="Camp end datetime"
+                              aria-label={tr("Camp end datetime")}
                               type="datetime-local"
                               className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                               value={campEndAt}
@@ -185,7 +191,7 @@ export function CampsTab() {
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <Label className="text-gray-900 font-black text-[11px] uppercase tracking-wide flex items-center gap-2">
                               <MapPin className="h-4 w-4 text-teal-700" />
-                              Camp venue (search or branch default)
+                              {tr("Camp venue (search or branch default)")}
                             </Label>
                             {activeBank ? (
                               <Button
@@ -197,14 +203,14 @@ export function CampsTab() {
                                   setCampLocNonce((n) => n + 1);
                                 }}
                               >
-                                Use branch defaults
+                                {tr("Use branch defaults")}
                               </Button>
                             ) : null}
                           </div>
-                          <LocationSelector
+                          <LocationSelector panel
                             key={`camp-loc-${campLocNonce}-${activeBank?.id ?? ""}`}
                             defaultAddress={[activeBank?.city, activeBank?.district, activeBank?.state, "India"].filter(Boolean).join(", ")}
-                            placeholder="Search area, landmark, PIN…"
+                            placeholder={tr("Search area, landmark, PIN…")}
                             onLocationSelect={(data) =>
                               setCampLoc({
                                 state: data.state || "",
@@ -220,19 +226,19 @@ export function CampsTab() {
                           />
                           <p className="text-[10px] text-teal-900/90 font-medium flex items-start gap-1.5 leading-snug">
                             <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                            Same as donate-blood search — refine landmark below if needed.
+                            {tr("Same as donate-blood search — refine landmark below if needed.")}
                           </p>
                           <div className="bg-white rounded-xl border border-gray-100 p-2.5 sm:p-3 grid grid-cols-2 md:grid-cols-4 gap-x-3 gap-y-2 text-[11px]">
                             <div>
-                              <p className="font-black uppercase text-gray-400">State</p>
+                              <p className="font-black uppercase text-gray-400">{tr("State")}</p>
                               <p className="font-bold text-gray-900 truncate">{campLoc.state || "—"}</p>
                             </div>
                             <div>
-                              <p className="font-black uppercase text-gray-400">District</p>
+                              <p className="font-black uppercase text-gray-400">{tr("District")}</p>
                               <p className="font-bold text-gray-900 truncate">{campLoc.district || "—"}</p>
                             </div>
                             <div>
-                              <p className="font-black uppercase text-gray-400">City</p>
+                              <p className="font-black uppercase text-gray-400">{tr("City")}</p>
                               <p className="font-bold text-gray-900 truncate">{campLoc.city || "—"}</p>
                             </div>
                             <div>
@@ -241,14 +247,14 @@ export function CampsTab() {
                             </div>
                             <div className="col-span-2 md:col-span-4">
                               <label htmlFor="camp-village" className="font-black uppercase text-gray-400">
-                                Landmark / area (optional)
+                                {tr("Landmark / area (optional)")}
                               </label>
                               <input
                                 id="camp-village"
                                 type="text"
-                                aria-label="Camp landmark or area"
+                                aria-label={tr("Camp landmark or area")}
                                 className="mt-1 w-full h-8 rounded-lg border border-gray-200 bg-white px-2 text-[12px] font-bold text-gray-900"
-                                placeholder="e.g. school hall, sector"
+                                placeholder={tr("e.g. school hall, sector")}
                                 value={campLoc.village}
                                 onChange={(e) => setCampLoc((prev) => ({ ...prev, village: e.target.value }))}
                               />
@@ -257,14 +263,13 @@ export function CampsTab() {
                         </div>
     
                         <div className="rounded-xl border border-gray-200 bg-white p-3 sm:p-4">
-                          <p className="text-[11px] font-black text-gray-600 mb-0.5">Assign staff (optional)</p>
+                          <p className="text-[11px] font-black text-gray-600 mb-0.5">{tr("Assign staff (optional)")}</p>
                           <p className="text-[10px] text-gray-500 mb-2 leading-snug">
-                            Selected people get an in-app notification plus email when they are assigned or when this camp&apos;s schedule or venue changes.
+                            {tr("Selected people get an in-app notification plus email when they are assigned or when this camp's schedule or venue changes.")}
                           </p>
                           {campAssignableStaff.length === 0 ? (
                             <p className="text-xs text-gray-500 leading-snug">
-                              Link this branch to an organization under Settings and add members there — they will appear here for
-                              camp responsibility.
+                              {tr("Link this branch to an organization under Settings and add members there — they will appear here for camp responsibility.")}
                             </p>
                           ) : (
                             <div className="flex flex-wrap gap-x-5 gap-y-2.5">
@@ -291,20 +296,20 @@ export function CampsTab() {
                         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(10.5rem,26%)] lg:gap-5 lg:items-start">
                           <div className="flex flex-col gap-1 min-w-0">
                             <label htmlFor="camp-description" className="text-[11px] font-black text-gray-600">
-                              Description (optional)
+                              {tr("Description (optional)")}
                             </label>
                             <textarea
                               id="camp-description"
-                              aria-label="Camp description"
+                              aria-label={tr("Camp description")}
                               rows={4}
                               className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-800 resize-y min-h-[5.5rem]"
                               value={campDescription}
                               onChange={(e) => setCampDescription(e.target.value)}
-                              placeholder="Notes for staff or donors…"
+                              placeholder={tr("Notes for staff or donors…")}
                             />
                           </div>
                           <div className="flex flex-col gap-2 min-w-0">
-                            <span className="text-[11px] font-black text-gray-600">Banner (optional)</span>
+                            <span className="text-[11px] font-black text-gray-600">{tr("Banner (optional)")}</span>
                             {campBannerImageUrl ? (
                               <div className="relative w-full h-24 sm:h-[5.5rem] rounded-xl border border-gray-200 overflow-hidden bg-gray-100 shrink-0">
                                 <img
@@ -314,7 +319,7 @@ export function CampsTab() {
                                 />
                                 <button
                                   type="button"
-                                  aria-label="Remove banner image"
+                                  aria-label={tr("Remove banner image")}
                                   className="absolute top-1 right-1 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-black/50 text-white shadow-sm backdrop-blur-[2px] hover:bg-black/65 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white"
                                   onClick={() => setCampBannerImageUrl("")}
                                 >
@@ -334,7 +339,7 @@ export function CampsTab() {
                             className="rounded-xl h-11 w-full sm:w-auto px-6 font-black"
                             onClick={() => setCampCreateFormOpen(false)}
                           >
-                            Cancel
+                            {tr("Cancel")}
                           </Button>
                           <Button
                             type="button"
@@ -342,7 +347,7 @@ export function CampsTab() {
                             onClick={createCamp}
                             disabled={!campTitle || !campStartAt}
                           >
-                            Create camp
+                            {tr("Create camp")}
                           </Button>
                         </div>
                       </div>
@@ -350,15 +355,17 @@ export function CampsTab() {
                     </div>
     
                     {campsLoading ? (
-                      <p className="text-gray-600">Loading camps...</p>
-                    ) : camps.length === 0 ? (
-                      <p className="text-gray-600">No camps created yet.</p>
+                      <PanelState loading>{tr("Loading camps…")}</PanelState>
+                    ) : campsError ? (
+                      <PanelState retry={() => fetchCamps(activeBank.id)}>{tr("Could not load camps.")}</PanelState>
+                    ) : visibleCamps.length === 0 ? (
+                      <PanelState>{upcomingCampsOnly ? tr("No upcoming camps.") : tr("No camps created yet.")}</PanelState>
                     ) : (
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        {camps.map((c: any) => (
+                      <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-2">
+                        {visibleCamps.map((c: any) => (
                           <div
                             key={c.id}
-                            className={`rounded-2xl border border-gray-100 p-4 ${
+                            className={`rounded-lg border border-slate-200 bg-white p-3 ${
                               normalizeCampBannerVariant(c.bannerVariant) === "B"
                                 ? "border-l-[6px] border-l-teal-600"
                                 : "border-l-[6px] border-l-red-500"
@@ -367,28 +374,28 @@ export function CampsTab() {
                             <div className="flex flex-col sm:flex-row items-start justify-between gap-3">
                               <div>
                                 <p className="text-[10px] font-black uppercase text-gray-400 tracking-wide mb-1">
-                                  Banner:{" "}
-                                  <span className="text-gray-700">{c.bannerImageUrl ? "Uploaded" : "Default art"}</span>
+                                  {tr("Banner:")}{" "}
+                                  <span className="text-gray-700">{c.bannerImageUrl ? tr("Uploaded") : tr("Default art")}</span>
                                 </p>
                                 {activeBank ? (
                                   <p className="text-[10px] font-bold text-teal-800/90 mb-0.5">
-                                    Branch: {activeBank.organization} · {activeBank.city}
+                                    {tr("Branch:") + " "}{activeBank.organization} · {activeBank.city}
                                   </p>
                                 ) : null}
                                 <p className="font-black text-gray-900">{c.title}</p>
                                 <p className="text-sm text-gray-600 mt-1">
-                                  {c.startAt ? new Date(c.startAt).toLocaleString() : "—"} •{" "}
-                                  <span className="font-semibold">{c.status}</span>
+                                  {c.startAt ? new Date(c.startAt).toLocaleString(locale) : "—"} •{" "}
+                                  <span className="font-semibold">{tr(c.status)}</span>
                                 </p>
                                 <p className="text-xs text-gray-500 mt-1">{c.address || `${c.city}, ${c.district}`}</p>
                                 {c.endAt ? (
                                   <p className="text-xs text-gray-500 mt-0.5">
-                                    Ends {new Date(c.endAt).toLocaleString()}
+                                    {tr("Ends") + " "}{new Date(c.endAt).toLocaleString(locale)}
                                   </p>
                                 ) : null}
                                 {Array.isArray(c.assignedStaff) && c.assignedStaff.length ? (
                                   <p className="text-xs font-semibold text-gray-700 mt-1">
-                                    Assigned:{" "}
+                                    {tr("Assigned:")}{" "}
                                     <span className="font-normal text-gray-600">
                                       {c.assignedStaff.map((s: { fullName?: string }) => s.fullName).filter(Boolean).join(", ")}
                                     </span>
@@ -396,7 +403,7 @@ export function CampsTab() {
                                 ) : null}
                                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
                                   <p className="text-xs font-semibold text-gray-800">
-                                    Bags at this drive:{" "}
+                                    {tr("Bags at this drive:")}{" "}
                                     <span className="font-black text-teal-900 tabular-nums">
                                       {typeof c.unitsCollectedCount === "number" ? c.unitsCollectedCount : 0}
                                     </span>
@@ -407,7 +414,7 @@ export function CampsTab() {
                                     disabled={c.status === "CANCELLED"}
                                     onClick={() => openCampDriveWorkspace(c)}
                                   >
-                                    Drive workspace
+                                    {tr("Drive workspace")}
                                   </Button>
                                   <Button
                                     type="button"
@@ -415,11 +422,10 @@ export function CampsTab() {
                                     className="rounded-lg h-8 px-3 text-[11px] font-black"
                                     disabled={c.status === "CANCELLED"}
                                     onClick={() => {
-                                      setUnitListCampId(String(c.id));
-                                      setTab("units");
+                                      openUnitQueue({ campId: String(c.id) });
                                     }}
                                   >
-                                    Units tab (filter)
+                                    {tr("Units tab (filter)")}
                                   </Button>
                                 </div>
                                 {c.description ? (
@@ -429,21 +435,21 @@ export function CampsTab() {
     
                               <div className="flex flex-col gap-2 shrink-0">
                                 <Button variant="outline" className="rounded-xl" onClick={() => openCampEdit(c)}>
-                                  Edit
+                                  {tr("Edit")}
                                 </Button>
                                 {c.status !== "COMPLETED" && (
                                   <Button variant="outline" className="rounded-xl" onClick={() => updateCampStatus(c.id, "COMPLETED")}>
-                                    Mark completed
+                                    {tr("Mark completed")}
                                   </Button>
                                 )}
                                 {c.status !== "CANCELLED" && (
                                   <Button variant="outline" className="rounded-xl" onClick={() => updateCampStatus(c.id, "CANCELLED")}>
-                                    Cancel
+                                    {tr("Cancel")}
                                   </Button>
                                 )}
                                 {c.status !== "SCHEDULED" && (
                                   <Button variant="outline" className="rounded-xl" onClick={() => updateCampStatus(c.id, "SCHEDULED")}>
-                                    Reschedule
+                                    {tr("Reschedule")}
                                   </Button>
                                 )}
                               </div>

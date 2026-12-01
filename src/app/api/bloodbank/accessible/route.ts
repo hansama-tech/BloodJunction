@@ -9,7 +9,7 @@ export async function GET(req: Request) {
     if (!user) return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
 
     const owned = await db.bloodBank.findMany({
-      where: { userId: user.id },
+      where: { userId: user.id, status: "APPROVED" },
       orderBy: { createdAt: "desc" },
     });
 
@@ -23,7 +23,7 @@ export async function GET(req: Request) {
       orgIds.length === 0
         ? []
         : await db.bloodBank.findMany({
-            where: { organizationId: { in: orgIds as any } },
+            where: { organizationId: { in: orgIds }, status: "APPROVED" },
             orderBy: { createdAt: "desc" },
           });
 
@@ -42,7 +42,7 @@ export async function GET(req: Request) {
       }
     }
 
-    return NextResponse.json({ success: true, data: merged });
+    return NextResponse.json({ success: true, data: merged }, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
     return NextResponse.json({ success: false, message: "Failed to list banks" }, { status: 500 });
   }

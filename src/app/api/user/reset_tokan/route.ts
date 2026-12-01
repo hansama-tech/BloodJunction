@@ -1,39 +1,13 @@
 import { NextResponse } from "next/server";
-import { db } from "../../../../../db/connect";
+import { findActivePasswordReset } from "@/lib/password-reset";
 
 export async function POST(req: Request) {
   try {
-    const data = await req.json();
-    const passResToken = data.tokanId;
-
-    const checkPassResTokan = await db.user.findFirst({
-      where: { passResToken },
-    });
-    if (!checkPassResTokan) {
-      return NextResponse.json({
-        success: false,
-        status: "expired",
-        message: "Your password reset token has expired.",
-      });
-    }
-    return NextResponse.json({ success: true, status: "present" });
-  } catch (err) {
-    return NextResponse.json({ success: false, data: err });
-  }
-}
-
-export async function PUT(req: Request) {
-  try {
-    const data = await req.json();
-    const updatedData = await db.user.update({
-      where: { email: data.email },
-      data: {
-        passResToken: data.passResToken,
-      },
-    });
-    return NextResponse.json({ success: true, data: updatedData });
-  } catch (error) {
-    console.error(error);
-    return NextResponse.json({ success: false, data: null }, { status: 400 });
+    const body = await req.json().catch(() => null);
+    const token = await findActivePasswordReset(body?.tokanId);
+    if (token) return NextResponse.json({ success: true, status: "present" });
+    return NextResponse.json({ success: false, status: "expired", message: "This password reset link has expired or was already used." });
+  } catch {
+    return NextResponse.json({ success: false, message: "Could not verify the reset link." }, { status: 500 });
   }
 }

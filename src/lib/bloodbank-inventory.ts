@@ -33,11 +33,11 @@ export function emptyStockCounts(): Record<string, number> {
   );
 }
 
-/** Count AVAILABLE units per blood group for a branch. */
+/** Count units ready to issue per blood group for a branch. */
 export async function countAvailableStockByGroup(bloodBankId: string): Promise<Record<string, number>> {
   const counts = emptyStockCounts();
   const units = await db.bloodUnit.findMany({
-    where: { bloodBankId: bloodBankId as any, status: "AVAILABLE" as any },
+    where: { bloodBankId, status: "AVAILABLE", testStatus: "PASSED", expiryDate: { gt: new Date() } },
     select: { bloodGroup: true },
   });
   for (const u of units) {
@@ -95,4 +95,29 @@ export async function enrichBloodBankStockForPublic<T extends BankStockRow>(bank
     } as T & { effectiveStock: Record<string, number>; inventoryMode: BloodBankInventoryMode };
   }
   return withEffectiveStock(bank, null);
+}
+
+export async function enrichPublicBankList<T extends BankStockRow & { id: string }>(banks: T[]) {
+  const tracked = banks.filter((bank) => normalizeInventoryMode(bank.inventoryMode) === "UNITS");
+  const counts = new Map(tracked.map((bank) => [bank.id, emptyStockCounts()]));
+  const checkedAt = new Date();
+  if (tracked.length) {
+    const totals = await db.bloodUnit.groupBy({
+      by: ["bloodBankId", "bloodGroup"],
+      where: {
+        bloodBankId: { in: tracked.map(({ id }) => id) },
+        status: "AVAILABLE", testStatus: "PASSED", expiryDate: { gt: checkedAt },
+      },
+      _count: { _all: true },
+    });
+    for (const total of totals) {
+      const group = STOCK_KEY_BY_GROUP[total.bloodGroup];
+      const stock = counts.get(total.bloodBankId);
+      if (group && stock) stock[group] = total._count._all;
+    }
+  }
+  return banks.map((bank) => {
+    const stock = counts.get(bank.id);
+    return { ...withEffectiveStock(stock ? { ...bank, ...stock } : bank, stock), stockCheckedAt: stock ? checkedAt : null };
+  });
 }

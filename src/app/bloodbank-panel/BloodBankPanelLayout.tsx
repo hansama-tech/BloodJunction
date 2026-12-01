@@ -1,5 +1,10 @@
 "use client";
 
+import { usePanelLocale, usePanelText } from "@/lib/bloodbank-panel-text";
+
+import { PanelDialogContent, PanelDialogFooter } from "@/components/custom/bloodbank-panel/PanelDialog";
+import { PanelState } from "@/components/custom/bloodbank-panel/PanelState";
+
 import React from "react";
 import Link from "next/link";
 import axios from "axios";
@@ -8,25 +13,21 @@ import {
   CalendarHeart,
   CheckCircle2,
   ChevronDown,
-  ChevronLeftSquare,
-  ChevronRight,
-  ClipboardList,
+  Menu,
   Droplets,
   ExternalLink,
   MapPin,
   Plus,
-  TestTubeIcon,
   Trash2,
   Users,
+  UserPlus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -44,6 +45,10 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import CustomLoader from "@/components/custom/loader";
+import NotificationMenu from "@/components/custom/NotificationMenu";
+import TranslatedText from "@/components/custom/TranslatedText";
+import WorkspaceHeader from "@/components/custom/WorkspaceHeader";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { CampBannerUploadButton } from "@/components/custom/CampBannerUploadButton";
 import LocationSelector from "@/components/custom/LocationSelector";
 import BloodIssueReceiptPrint from "@/components/custom/BloodIssueReceiptPrint";
@@ -55,6 +60,7 @@ import { bloodBankPublicPath } from "@/lib/bloodbank-slug";
 import { sanitizeBannerImageUrl } from "@/lib/camp-banner";
 import { normalizeReceiptLang } from "@/lib/blood-issue-receipt-i18n";
 import { normalizeReceiptPrintLayout } from "@/lib/blood-issue-receipt-layout";
+import { UnitReleaseDetails } from "@/components/custom/bloodbank-panel/UnitReleaseDetails";
 import {
   ALLOWED_NEXT_BLOOD_UNIT_STATUSES,
   type BloodUnitLifecycleStatus,
@@ -76,15 +82,18 @@ export function BloodBankPanelLayout() {
   const panel = useBloodBankPanel();
   if (panel.loading) {
     return (
-      <div className="min-h-[calc(100vh-80px)] flex items-center justify-center">
-        <CustomLoader />
-      </div>
+      <>
+        <WorkspaceHeader title={<TranslatedText text="Blood Bank Panel" />} />
+        <div className="flex flex-1 items-center justify-center"><CustomLoader /></div>
+      </>
     );
   }
   return <BloodBankPanelLayoutBody panel={panel} />;
 }
 
 function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue }) {
+  const tr = usePanelText();
+  const locale = usePanelLocale();
   const {
     RADIUS_OPTIONS,
     UNIT_DONOR_POOL,
@@ -207,7 +216,6 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
     openRequestsGeoHint,
     openRequestsListUsedKmSort,
     openRequestsRadiusKm,
-    openUnitsForBloodGroup,
     openWalkinDialog,
     orgs,
     reloadCampDriveUnits,
@@ -221,7 +229,6 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
     savePublicSlug,
     saveReceiptSettings,
     selectPanelTab,
-    selectedBankId,
     setAccessibleBanks,
     setCampAssignableStaff,
     setCampAssignedUserIds,
@@ -403,255 +410,139 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
     walkinWeight,
   } = panel;
 
-  return (
-    <div className="min-h-screen bg-gray-50/50 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-[1400px] mx-auto">
+  const closeReceiptPreview = () => {
+    setIssuePrintOpen(false);
+    setIssueReceiptData(null);
+  };
 
-        {/* Mobile Sidebar Trigger */}
-        <div className="w-fit mb-6 lg:hidden">
+  const navigation = (
+    <nav aria-label={tr("Blood bank sections")} className="space-y-1">
+      {navItems.map(({ id, label, icon: Icon, disabled }) => (
+        <button
+          key={id}
+          type="button"
+          aria-current={tab === id ? "page" : undefined}
+          onClick={() => selectPanelTab(id)}
+          disabled={disabled}
+          className={`flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-700 disabled:opacity-40 ${
+            tab === id ? "bg-[#57182d] font-semibold text-white" : "font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950"
+          }`}
+        >
+          <Icon className="h-4 w-4 shrink-0" aria-hidden />
+          {label}
+        </button>
+      ))}
+      <div className="border-t border-slate-200 pt-1">
+        <Button asChild variant="ghost" size="sm" className="w-full justify-start gap-2.5 rounded-md px-2.5 text-slate-600">
+          <Link href="/add-bloodbank"><Plus className="h-4 w-4" aria-hidden />{" " + tr("Add branch")}</Link>
+        </Button>
+      </div>
+    </nav>
+  );
+
+  const ActiveTab = {
+    dashboard: DashboardTab, inventory: InventoryTab, requests: RequestsTab,
+    donors: DonorsTab, units: UnitsTab, camps: CampsTab, reports: ReportsTab,
+    expenses: ExpensesTab, settings: SettingsTab,
+  }[tab];
+  const branchName = (branch: { organization: string; city?: string }) =>
+    [branch.organization, branch.city].filter(Boolean).join(" · ");
+  const initials = String(userData?.fullName || userData?.userName || "").trim()
+    .split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join("").toUpperCase() || "BJ";
+
+  return (
+    <div lang={locale} className="flex-1 bg-slate-50 text-slate-950">
+      <WorkspaceHeader
+        sticky
+        title={tr("Blood Bank Panel")}
+        menu={
           <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
             <SheetTrigger asChild>
-              <Button variant="outline" className="bg-white hover:bg-red-50 text-gray-700 border-gray-200 shadow-sm rounded-xl">
-                <ChevronLeftSquare className="mr-2 h-5 w-5" /> Menu
+              <Button type="button" variant="outline" size="icon" aria-label={tr("Open panel menu")} className="h-9 w-9 shrink-0 lg:hidden">
+                <Menu className="h-4 w-4" aria-hidden="true" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="glass-panel w-[85vw] sm:w-[350px] p-0 flex flex-col h-full">
-              <div className="p-6 pb-4 border-b border-gray-100 flex-shrink-0">
-                <SheetHeader className="text-left">
-                  <SheetTitle className="text-2xl font-bold text-gray-900 mt-2">Panel Menu</SheetTitle>
-                </SheetHeader>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
-                {activeBank ? (
-                <div className="mt-6 rounded-2xl border border-gray-100 bg-gray-50/80 p-4">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Active branch</p>
-                  <p className="font-bold text-gray-900 mt-1">{activeBank.organization}</p>
-                  <p className="text-sm text-gray-600">
-                    {activeBank.city}, {activeBank.district}
-                  </p>
-                </div>
-              ) : null}
-
-              {accessibleBanks.length > 1 && activeBank ? (
-                <div className="mt-4">
-                  <label htmlFor="branch-select-mobile-sheet" className="text-xs font-bold text-gray-500 mb-2 block">
-                    Switch branch
-                  </label>
-                  <select
-                    id="branch-select-mobile-sheet"
-                    aria-label="Switch branch"
-                    className="w-full h-11 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
-                    value={selectedBankId}
-                    onChange={(e) => setSelectedBankId(e.target.value)}
-                  >
-                    {accessibleBanks.map((b: any) => (
-                      <option key={b.id} value={b.id}>
-                        {b.organization} — {b.city}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : null}
-
-              <div className="mt-8 flex flex-col gap-2">
-                {navItems.map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => selectPanelTab(item.id)}
-                    disabled={item.disabled}
-                    className={`text-left px-4 py-3.5 rounded-xl transition-all font-medium text-sm flex items-center gap-3 ${
-                      tab === item.id
-                        ? "bg-red-50 text-primary shadow-sm"
-                        : item.disabled
-                          ? "opacity-50 cursor-not-allowed text-gray-400"
-                          : "text-gray-600 hover:bg-gray-100/50"
-                    }`}
-                  >
-                    <item.icon className="h-5 w-5" />
-                    {item.label}
-                  </button>
-                ))}
-
-                  <div className="mt-6 pt-6 border-t border-gray-100">
-                    <Button variant="outline" className="w-full justify-start rounded-xl border-gray-200 text-gray-700 font-bold" asChild>
-                      <Link href="/add-bloodbank">
-                        <Plus className="mr-3 h-5 w-5" /> Add branch
-                      </Link>
-                    </Button>
-                  </div>
-                </div>
-              </div>
+            <SheetContent side="left" className="w-[min(18rem,85vw)] overflow-y-auto px-3 py-4" aria-describedby={undefined}>
+              <SheetHeader className="mb-3 px-2.5 text-left"><SheetTitle>{tr("Blood Bank Panel")}</SheetTitle></SheetHeader>
+              {navigation}
             </SheetContent>
           </Sheet>
-        </div>
-
-        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 h-full">
-          {/* Desktop Sidebar */}
-          <div className="hidden lg:flex w-full lg:w-72 xl:w-80 flex-col gap-6 shrink-0">
-            {/* Blood Bank Info Card */}
-            <div className="bg-white rounded-[2rem] p-6 soft-shadow border border-gray-100 flex flex-col gap-4 group relative overflow-hidden">
-              <div className="inline-flex items-center gap-2 rounded-full bg-red-50 text-primary border border-red-100 px-4 py-2 w-fit">
-                <Building2 className="h-4 w-4" />
-                <span className="text-[10px] font-black uppercase tracking-widest">Blood Bank</span>
-              </div>
-
-              {activeBank ? (
-                <>
-                  <div className="flex flex-col w-full mt-2">
-                    <h3 className="text-xl font-bold text-gray-900 leading-tight">{activeBank.organization}</h3>
-                    <span className="text-sm font-medium text-gray-500 mt-1">{activeBank.city}, {activeBank.district}</span>
-                    
-                    <div className="mt-4 flex flex-col sm:flex-row items-start gap-2">
-                      <span className="px-3 py-1 bg-emerald-50 text-emerald-700 text-[10px] font-black uppercase tracking-tighter rounded-full border border-emerald-100/50 flex items-center gap-1">
-                        <CheckCircle2 className="h-3 w-3" /> Approved
-                      </span>
-                      {accessibleBanks.length > 1 && (
-                        <span className="px-3 py-1 bg-gray-50 text-gray-600 text-[10px] font-black uppercase tracking-tighter rounded-full border border-gray-200">
-                          {accessibleBanks.length} Branches
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {activeBank.slug && (
-                    <a 
-                      href={bloodBankPublicPath(activeBank.slug)} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="mt-2 text-sm text-blue-600 font-bold hover:text-blue-700 flex items-center gap-1 w-fit transition-colors"
-                    >
-                      View Public Page <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-
-                  {accessibleBanks.length > 1 && (
-                    <div className="mt-4 pt-4 border-t border-gray-100 w-full">
-                      <label htmlFor="branch-select" className="text-xs font-bold text-gray-500 mb-2 block">Switch Branch</label>
-                      <select
-                        id="branch-select"
-                        className="w-full h-11 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm font-bold text-gray-800 focus:ring-2 focus:ring-primary focus:border-primary"
-                        value={selectedBankId}
-                        onChange={(e) => setSelectedBankId(e.target.value)}
-                      >
-                        {accessibleBanks.map((b: any) => (
-                          <option key={b.id} value={b.id}>
-                            {b.organization} — {b.city}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div className="py-4 text-center">
-                  <p className="text-sm text-gray-500">No branch selected</p>
-                </div>
-              )}
-            </div>
-
-            {/* Navigation Menu */}
-            <div className="bg-white rounded-[2rem] p-3 soft-shadow border border-gray-100 flex flex-col gap-1">
-              {navItems.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => selectPanelTab(item.id)}
-                  disabled={item.disabled}
-                  className={`text-left px-5 py-3.5 rounded-2xl transition-all font-bold text-[14px] flex items-center justify-between group ${
-                    tab === item.id
-                      ? "bg-red-50 text-primary shadow-sm"
-                      : item.disabled
-                        ? "opacity-50 cursor-not-allowed text-gray-400"
-                        : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
-                  }`}
-                >
-                  <div className="flex items-center gap-4">
-                    <div className={`p-2 rounded-xl transition-colors ${tab === item.id ? "bg-white shadow-sm" : "bg-gray-50 group-hover:bg-white"}`}>
-                      <item.icon className="h-4 w-4" />
-                    </div>
-                    {item.label}
-                  </div>
-                  {tab === item.id && <ChevronRight size={16} className="animate-in fade-in slide-in-from-left-2" />}
-                </button>
-              ))}
-
-              <div className="mt-4 pt-4 border-t border-gray-50 px-2 flex flex-col gap-2">
-                <Button variant="ghost" className="w-full justify-start px-5 py-6 text-gray-700 hover:bg-gray-50 hover:text-gray-900 rounded-2xl font-bold" asChild>
-                  <Link href="/add-bloodbank">
-                    <Plus className="mr-3 h-5 w-5" /> Add branch
-                  </Link>
-                </Button>
-              </div>
-            </div>
+        }
+        context={
+          accessibleBanks.length > 1 ? (
+            <label className="flex min-w-0 items-center gap-2">
+              <Building2 className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+              <span className="sr-only">{tr("Switch branch")}</span>
+              <select
+                className="h-9 min-w-0 flex-1 truncate rounded-md border border-slate-200 bg-white px-2 text-sm font-medium text-slate-800 focus-visible:ring-2 focus-visible:ring-primary"
+                value={activeBank?.id ?? ""}
+                onChange={(event) => setSelectedBankId(event.target.value)}
+              >
+                {accessibleBanks.map((branch: { id: string; organization: string; city: string }) => (
+                  <option key={branch.id} value={branch.id}>{branchName(branch)}</option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p title={activeBank ? branchName(activeBank) : undefined} className="flex min-w-0 items-center gap-2 text-sm text-slate-600">
+              <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">{activeBank ? branchName(activeBank) : tr("No branch selected")}</span>
+            </p>
+          )
+        }
+        actions={userId ? <>
+          <NotificationMenu enabled />
+          <Link href="/profile" className="rounded-full focus-visible:ring-2 focus-visible:ring-primary">
+            <span className="sr-only"><TranslatedText text="Profile" /></span>
+            <Avatar className="h-9 w-9 border border-rose-100" aria-hidden="true">
+              <AvatarFallback className="bg-rose-50 text-xs font-semibold text-primary">{initials}</AvatarFallback>
+            </Avatar>
+          </Link>
+        </> : undefined}
+      />
+      <div className="mx-auto grid max-w-[1536px] items-start lg:grid-cols-[192px_minmax(0,1fr)]">
+        <aside className="sticky top-14 hidden max-h-[calc(100dvh-3.5rem)] overflow-y-auto py-3 pl-3 lg:block">
+          <div className="bj-surface p-2">
+            {navigation}
           </div>
+        </aside>
 
-          {/* Main Content Area */}
-          <div className="flex-1 flex flex-col gap-4 sm:gap-6 min-w-0">
-            <div className="lg:hidden bg-white rounded-3xl border border-gray-100 soft-shadow p-4 sm:p-5 space-y-3">
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Blood Bank Panel</p>
-                <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900 mt-1">{activeNavLabel}</h1>
-                {activeBank ? (
-                  <p className="text-sm text-gray-600 mt-1 truncate">
-                    {activeBank.organization} · {activeBank.city}
-                  </p>
-                ) : (
-                  <p className="text-sm text-gray-600 mt-1">No active branch</p>
-                )}
-              </div>
-              {accessibleBanks.length > 1 && activeBank ? (
-                <div>
-                  <label htmlFor="branch-select-mobile" className="text-xs font-bold text-gray-500 mb-2 block">
-                    Switch branch
-                  </label>
-                  <select
-                    id="branch-select-mobile"
-                    aria-label="Switch branch"
-                    className="w-full h-11 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm font-bold text-gray-800"
-                    value={selectedBankId}
-                    onChange={(e) => setSelectedBankId(e.target.value)}
-                  >
-                    {accessibleBanks.map((b: any) => (
-                      <option key={b.id} value={b.id}>
-                        {b.organization} — {b.city}
-                      </option>
-                    ))}
-                  </select>
+        <main className="min-w-0 px-3 py-3 sm:px-4">
+          <header className="bj-surface mb-3 space-y-2.5 border-t-2 border-t-[#892544] px-3 py-2.5 shadow-sm sm:px-4">
+            <h1 className="bj-section-title sm:text-xl">{activeNavLabel}</h1>
+            {activeBank && (
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-slate-100 pt-2">
+                <div className="flex items-center gap-2 text-xs">
+                  {activeBank.status && (
+                    <span className={`rounded-md px-2 py-1 font-medium ${activeBank.status === "APPROVED" ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>
+                      {activeBank.status === "APPROVED" ? tr("Approved") : activeBank.status === "PENDING" ? tr("Pending approval") : tr("Rejected")}
+                    </span>
+                  )}
+                  {activeBank.slug && activeBank.status === "APPROVED" && (
+                    <Link href={bloodBankPublicPath(activeBank.slug)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-slate-600 hover:underline">
+                      {tr("Public profile") + " "}<ExternalLink className="h-3 w-3" aria-hidden />
+                    </Link>
+                  )}
                 </div>
-              ) : null}
-            </div>
-
-            <div className="flex-1 bg-white rounded-[2rem] sm:rounded-[2.5rem] soft-shadow border border-gray-100 p-4 sm:p-6 md:p-8 lg:p-10 min-h-[min(60vh,520px)] relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-red-50/30 rounded-full blur-3xl -z-0 pointer-events-none -mr-32 -mt-32" />
-              <div className="relative z-10 w-full min-w-0">
-                <div
-                  className={`hidden lg:flex items-center justify-between gap-4 border-b border-gray-100 ${
-                    tab === "units" ? "mb-4 pb-3" : "mb-8 pb-4"
-                  }`}
-                >
-                  <div>
-                    <h2 className="text-2xl font-bold text-gray-900 tracking-tight">{activeNavLabel}</h2>
-                    {activeBank && tab !== "units" ? (
-                      <p className="text-sm text-gray-500 mt-1">
-                        {activeBank.organization} — {activeBank.city}, {activeBank.district}
-                      </p>
-                    ) : null}
-                  </div>
+                <div className="grid w-full grid-cols-3 gap-1.5 sm:flex sm:w-auto sm:items-center">
+                  <Button type="button" size="sm" variant="outline" className="min-w-0 gap-1 whitespace-normal rounded-md px-1.5 text-xs leading-tight sm:gap-1.5 sm:px-2.5 sm:text-sm" onClick={openWalkinDialog}>
+                    <UserPlus className="h-4 w-4" aria-hidden />{" " + tr("Add donor")}
+                  </Button>
+                  <BarcodeScanButton className="min-w-0 gap-1 whitespace-normal rounded-md px-1.5 text-xs leading-tight sm:gap-1.5 sm:px-2.5 sm:text-sm" label={tr("Find bag")} onScan={panel.openUnitLookup} />
+                  <Button type="button" size="sm" className="min-w-0 gap-1 whitespace-normal rounded-md px-1.5 text-xs leading-tight sm:gap-1.5 sm:px-2.5 sm:text-sm" onClick={() => openIssueDialog()}>
+                    <Droplets className="h-4 w-4" aria-hidden />{" " + tr("Issue blood")}
+                  </Button>
                 </div>
-
-        <DashboardTab />
-        <InventoryTab />
-        <RequestsTab />
-        <DonorsTab />
-        <UnitsTab />
-        <CampsTab />
-        <ReportsTab />
-        <ExpensesTab />
-        <SettingsTab />
               </div>
-            </div>
-          </div>
-        </div>
+            )}
+          </header>
+          {panel.branchesError ? (
+            <PanelState retry={panel.fetchAccessible}>{tr("Could not load branches.")}</PanelState>
+          ) : panel.branchesLoading && !activeBank ? (
+            <PanelState loading>{tr("Loading branches…")}</PanelState>
+          ) : <ActiveTab key={tab === "expenses" ? activeBank?.id : undefined} />}
+        </main>
+      </div>
 
       <Dialog
         open={issueDialogOpen}
@@ -660,27 +551,28 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
           else setIssueDialogOpen(true);
         }}
       >
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto sm:rounded-2xl">
+        <PanelDialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-black pr-6">Issue blood — receipt</DialogTitle>
-            <DialogDescription className="text-left space-y-2">
-              <span className="block">
-                Select one or more AVAILABLE units (each checkbox = one full bag). A numbered receipt is created (patient, doctor,
-                collector, print).
-              </span>
-              <span className="block text-blue-900 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 text-xs font-medium">
-                Example: patient needs ~600 ml → select <strong>2 units</strong> of the same group. This app does not issue partial ml
-                from one bag.
-              </span>
-            </DialogDescription>
+            <DialogTitle className="pr-6 text-lg font-semibold">{tr("Issue blood")}</DialogTitle>
+            <DialogDescription className="text-left">{tr("Select the bags to issue and create a numbered receipt.")}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <Label className="text-sm font-bold text-gray-800">Units to issue</Label>
-              {availableUnitsForIssue.length === 0 ? (
+              <Label className="text-sm font-bold text-gray-800">{tr("Units to issue")}</Label>
+              {issueMode === "request" && issueSelectedRequest && (
+                <p className="text-xs text-slate-600">{tr("Select bags that match the blood group on this request.")}</p>
+              )}
+              {panel.issueUnitsLoading ? (
+                <p role="status" className="text-sm text-slate-600">{tr("Loading bags…")}</p>
+              ) : panel.issueUnitsError ? (
+                <div className="flex items-center justify-between gap-2 rounded-md border border-rose-200 px-2.5 py-1.5">
+                  <p role="alert" className="text-sm text-rose-800">{tr("Could not load bags.")}</p>
+                  <Button type="button" size="sm" variant="outline" onClick={panel.retryIssueUnits}>{tr("Retry")}</Button>
+                </div>
+              ) : availableUnitsForIssue.length === 0 ? (
                 <p className="text-sm text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
-                  No AVAILABLE units. Move units to Available first.
+                  {tr("No AVAILABLE units. Move units to Available first.")}
                 </p>
               ) : (
                 <div className="max-h-40 overflow-y-auto rounded-xl border border-gray-200 divide-y divide-gray-100">
@@ -693,28 +585,27 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                         type="checkbox"
                         className="rounded border-gray-300"
                         checked={issueSelectedUnitIds.includes(u.id)}
+                        disabled={issueMode === "request" && !!issueSelectedRequest && u.bloodGroup !== issueSelectedRequest.bloodGroup && !issueSelectedUnitIds.includes(u.id)}
                         onChange={() => toggleIssueUnit(u.id)}
                       />
                       <span className="font-bold text-gray-900">{u.bloodGroup}</span>
-                      <span className="text-gray-600">{u.barcode || "no barcode"}</span>
+                      <span className="text-gray-600">{u.barcode || tr("no barcode")}</span>
                       {u.donorName ? <span className="text-gray-500 truncate">• {u.donorName}</span> : null}
                     </label>
                   ))}
                 </div>
               )}
               {issueSelectedUnitIds.length > 0 ? (
-                <p className="text-xs font-bold text-gray-600">{issueSelectedUnitIds.length} unit(s) selected</p>
+                <p className="text-xs font-bold text-gray-600">{issueSelectedUnitIds.length}{" " + tr("unit(s) selected")}</p>
               ) : null}
               {issueMode === "request" && issueExpectedUnits != null ? (
                 <p className="text-xs text-gray-600">
-                  Request needs: <span className="font-bold text-gray-900">{issueExpectedUnits} unit(s)</span>
-                  {issueSelectedRequest?.bloodQuantity ? ` (${issueSelectedRequest.bloodQuantity})` : ""}
+                  {tr("Remaining on request:") + " "}<span className="font-bold text-gray-900">{issueExpectedUnits}{" " + tr("unit(s)")}</span>
                 </p>
               ) : null}
               {issueUnitCountMismatch ? (
                 <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 font-medium">
-                  You selected {issueSelectedUnitIds.length} unit(s) but the request asks for {issueExpectedUnits}. Adjust
-                  selection or confirm you intend to issue a different count.
+                  {tr("Select at most") + " "}{issueExpectedUnits}{" " + tr("unit(s) to stay within this request’s remaining quantity.")}
                 </p>
               ) : null}
             </div>
@@ -727,7 +618,7 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                 onClick={() => setIssueMode("request")}
                 disabled={issueableRequests.length === 0}
               >
-                From request
+                {tr("From request")}
               </Button>
               <Button
                 type="button"
@@ -735,7 +626,7 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                 className="rounded-xl"
                 onClick={() => setIssueMode("manual")}
               >
-                Manual entry
+                {tr("Manual entry")}
               </Button>
             </div>
 
@@ -743,27 +634,27 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
               <div className="space-y-3">
                 <div className="space-y-2">
                   <Label htmlFor="issue-request-select" className="text-sm font-bold text-gray-800">
-                    Blood request
+                    {tr("Blood request")}
                   </Label>
                   {requestsLoading ? (
-                    <p className="text-sm text-gray-600">Loading requests…</p>
+                    <p className="text-sm text-gray-600">{tr("Loading requests…")}</p>
                   ) : issueableRequests.length === 0 ? (
                     <p className="text-sm text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
-                      No open or claimed requests. Use manual entry, or claim a request under the Requests tab first.
+                      {tr("No open or claimed requests. Use manual entry, or claim a request under the Requests tab first.")}
                     </p>
                   ) : (
                     <select
                       id="issue-request-select"
-                      aria-label="Blood request for issue"
+                      aria-label={tr("Blood request for issue")}
                       className="w-full h-11 rounded-xl border border-gray-200 px-3 text-sm font-bold text-gray-900"
                       value={issueRequestId}
                       onChange={(e) => setIssueRequestId(e.target.value)}
                     >
-                      <option value="">Select patient request…</option>
+                      <option value="">{tr("Select patient request…")}</option>
                       {issueableRequests.map((r: any) => (
                         <option key={r.id} value={r.id}>
-                          {r.patientName} — {r.bloodGroup} — needs {r.bloodQuantity || "?"} — {r.city}
-                          {r.stage === "OPEN" ? " (open)" : " (claimed)"}
+                          {r.patientName} — {r.bloodGroup}{" " + tr("— needs") + " "}{r.bloodQuantity || "?"} — {r.city}
+                          {r.stage === "OPEN" ? tr(" (open)") : tr(" (claimed)")}
                         </option>
                       ))}
                     </select>
@@ -772,19 +663,19 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                 {issueRequestId ? (
                   <div className="rounded-xl bg-gray-50 border border-gray-100 px-4 py-3 text-sm space-y-1">
                     <p>
-                      <span className="font-bold text-gray-700">Patient:</span> {issuePatientName || "—"}
+                      <span className="font-bold text-gray-700">{tr("Patient:")}</span> {issuePatientName || "—"}
                     </p>
                     <p>
-                      <span className="font-bold text-gray-700">Doctor:</span> {issueDoctorName || "—"}
+                      <span className="font-bold text-gray-700">{tr("Doctor:")}</span> {issueDoctorName || "—"}
                     </p>
                     <p>
-                      <span className="font-bold text-gray-700">Hospital:</span> {issueHospitalName || "—"}
+                      <span className="font-bold text-gray-700">{tr("Hospital:")}</span> {issueHospitalName || "—"}
                     </p>
                     <p>
-                      <span className="font-bold text-gray-700">Units needed:</span>{" "}
+                      <span className="font-bold text-gray-700">{tr("Units needed:")}</span>{" "}
                       {issueSelectedRequest?.bloodQuantity || "—"}
                       {issueExpectedUnits != null ? (
-                        <span className="text-gray-600"> → issue {issueExpectedUnits} bag(s)</span>
+                        <span className="text-gray-600"> · {issueExpectedUnits}{" " + tr("remaining")}</span>
                       ) : null}
                     </p>
                   </div>
@@ -794,36 +685,36 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="issue-patient" className="text-sm font-bold text-gray-800">
-                    Patient name *
+                    {tr("Patient name *")}
                   </Label>
                   <input
                     id="issue-patient"
                     className="w-full h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold text-gray-900"
-                    placeholder="e.g. Ramesh Patel"
+                    placeholder={tr("e.g. Ramesh Patel")}
                     value={issuePatientName}
                     onChange={(e) => setIssuePatientName(e.target.value)}
                   />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="issue-doctor" className="text-sm font-bold text-gray-800">
-                    Doctor
+                    {tr("Doctor")}
                   </Label>
                   <input
                     id="issue-doctor"
                     className="w-full h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold text-gray-900"
-                    placeholder="Dr. name"
+                    placeholder={tr("Dr. name")}
                     value={issueDoctorName}
                     onChange={(e) => setIssueDoctorName(e.target.value)}
                   />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="issue-hospital" className="text-sm font-bold text-gray-800">
-                    Hospital
+                    {tr("Hospital")}
                   </Label>
                   <input
                     id="issue-hospital"
                     className="w-full h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold text-gray-900"
-                    placeholder="Hospital / address"
+                    placeholder={tr("Hospital / address")}
                     value={issueHospitalName}
                     onChange={(e) => setIssueHospitalName(e.target.value)}
                   />
@@ -834,36 +725,36 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
             <div className="grid gap-3 sm:grid-cols-2 border-t border-gray-100 pt-4">
               <div className="space-y-2">
                 <Label htmlFor="issue-collector" className="text-sm font-bold text-gray-800">
-                  Collector name
+                  {tr("Collector name")}
                 </Label>
                 <input
                   id="issue-collector"
                   className="w-full h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold text-gray-900"
-                  placeholder="Who collected from bank"
+                  placeholder={tr("Who collected from bank")}
                   value={issueCollectorName}
                   onChange={(e) => setIssueCollectorName(e.target.value)}
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="issue-collector-mobile" className="text-sm font-bold text-gray-800">
-                  Collector mobile
+                  {tr("Collector mobile")}
                 </Label>
                 <input
                   id="issue-collector-mobile"
                   className="w-full h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold text-gray-900"
-                  placeholder="Mobile"
+                  placeholder={tr("Mobile")}
                   value={issueCollectorMobile}
                   onChange={(e) => setIssueCollectorMobile(e.target.value)}
                 />
               </div>
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="issue-testing" className="text-sm font-bold text-gray-800">
-                  Testing charges (optional)
+                  {tr("Testing charges (optional)")}
                 </Label>
                 <input
                   id="issue-testing"
                   className="w-full h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold text-gray-900"
-                  placeholder="e.g. ₹500 or as per policy"
+                  placeholder={tr("e.g. ₹500 or as per policy")}
                   value={issueTestingCharges}
                   onChange={(e) => setIssueTestingCharges(e.target.value)}
                 />
@@ -871,87 +762,74 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0">
+          <PanelDialogFooter className="gap-2 sm:gap-0">
             <Button type="button" variant="outline" className="rounded-xl" onClick={closeIssueDialog}>
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button
               type="button"
               className="rounded-xl"
               onClick={confirmIssueUnit}
-              disabled={issueSaving || availableUnitsForIssue.length === 0}
+              disabled={issueSaving || panel.issueUnitsLoading || panel.issueUnitsError || issueSelectedUnitIds.length === 0 || issueUnitCountMismatch || (issueMode === "request" && !issueRequestId)}
             >
-              {issueSaving ? "Saving…" : "Create receipt & issue"}
+              {issueSaving ? tr("Saving…") : tr("Create receipt & issue")}
             </Button>
-          </DialogFooter>
-        </DialogContent>
+          </PanelDialogFooter>
+        </PanelDialogContent>
       </Dialog>
 
-      {issuePrintOpen && issueReceiptData ? (
-        <div className="fixed inset-0 z-[100] flex items-start justify-center p-4 sm:p-8">
-          <button
-            type="button"
-            className="absolute inset-0 bg-black/80"
-            aria-label="Close receipt preview"
-            onClick={() => {
-              setIssuePrintOpen(false);
-              setIssueReceiptData(null);
-            }}
-          />
-          <div className="relative z-10 w-full max-w-3xl max-h-[95vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="mb-4 pr-8">
-              <h2 className="text-xl font-black text-gray-900">Issue receipt</h2>
-              <p className="text-sm text-gray-600 mt-1">
-                Receipt {issueReceiptData.receiptNumber} — choose print layout below (one page per bag, or all bags on one
-                page). Use <strong>Download PDF</strong> or <strong>Print</strong>.
-              </p>
-            </div>
+      <Dialog open={issuePrintOpen && Boolean(issueReceiptData)} onOpenChange={(open) => {
+        if (!open) closeReceiptPreview();
+      }}>
+        {issueReceiptData && (
+          <PanelDialogContent className="max-w-3xl">
+            <DialogHeader className="pr-7 text-left">
+              <DialogTitle>{tr("Issue receipt")}</DialogTitle>
+              <DialogDescription>{tr("Receipt") + " "}{issueReceiptData.receiptNumber}</DialogDescription>
+            </DialogHeader>
             <BloodIssueReceiptPrint
               receipt={issueReceiptData}
               lang={issueReceiptLang}
               layout={issueReceiptPrintLayout}
               onLangChange={setIssueReceiptLang}
               onLayoutChange={setIssueReceiptPrintLayout}
-              onClose={() => {
-                setIssuePrintOpen(false);
-                setIssueReceiptData(null);
-              }}
+              onClose={closeReceiptPreview}
             />
-          </div>
-        </div>
-      ) : null}
+          </PanelDialogContent>
+        )}
+      </Dialog>
 
       <Dialog open={donorDetailOpen} onOpenChange={(o) => (!o ? closeDonorDetail() : setDonorDetailOpen(true))}>
-        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto sm:rounded-2xl">
+        <PanelDialogContent className="max-w-xl">
           <DialogHeader>
             <DialogTitle className="text-xl font-black pr-6">
-              {donorDetailLoading ? "Loading…" : donorDetail?.fullName || "Donor details"}
+              {donorDetailLoading ? tr("Loading…") : donorDetail?.fullName || tr("Donor details")}
             </DialogTitle>
             <DialogDescription className="text-left">
-              Same district as this branch. Registry record read-only preview.
+              {tr("Same district as this branch. Registry record read-only preview.")}
             </DialogDescription>
           </DialogHeader>
           {donorDetailLoading ? (
-            <p className="text-sm text-gray-600 py-6">Fetching donor profile…</p>
+            <p className="text-sm text-gray-600 py-6">{tr("Fetching donor profile…")}</p>
           ) : donorDetailError ? (
             <p className="text-sm text-red-700 font-semibold py-4">{donorDetailError}</p>
           ) : donorDetail ? (
             <div className="space-y-0 text-sm divide-y divide-gray-100 pt-2">
               <div className="grid grid-cols-1 sm:grid-cols-[128px_1fr] gap-1 py-2.5 items-start border-0 border-b border-gray-100">
-                <span className="text-[11px] font-black uppercase tracking-wide text-gray-500 pt-0.5">Blood group</span>
+                <span className="text-[11px] font-black uppercase tracking-wide text-gray-500 pt-0.5">{tr("Blood group")}</span>
                 <span className="font-bold text-gray-900">{donorDetail.bloodGroup}</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-[128px_1fr] gap-1 py-2.5 items-start">
-                <span className="text-[11px] font-black uppercase tracking-wide text-gray-500 pt-0.5">Mobile</span>
+                <span className="text-[11px] font-black uppercase tracking-wide text-gray-500 pt-0.5">{tr("Mobile")}</span>
                 <span className="font-bold text-gray-900">{donorDetail.mobileNo ?? "—"}</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-[128px_1fr] gap-1 py-2.5 items-start">
-                <span className="text-[11px] font-black uppercase tracking-wide text-gray-500 pt-0.5">Email</span>
+                <span className="text-[11px] font-black uppercase tracking-wide text-gray-500 pt-0.5">{tr("Email")}</span>
                 <span className="font-bold text-gray-900 break-all">{donorDetail.email ?? "—"}</span>
               </div>
               {(donorDetail.registryUserName || donorDetail.registryEmail) && (
                 <div className="grid grid-cols-1 sm:grid-cols-[128px_1fr] gap-1 py-2.5 items-start">
-                  <span className="text-[11px] font-black uppercase tracking-wide text-gray-500 pt-0.5">Account</span>
+                  <span className="text-[11px] font-black uppercase tracking-wide text-gray-500 pt-0.5">{tr("Account")}</span>
                   <span className="font-bold text-gray-900 break-all">
                     {donorDetail.registryUserName ? `@${donorDetail.registryUserName}` : null}
                     {donorDetail.registryUserName && donorDetail.registryEmail ? " · " : null}
@@ -960,18 +838,18 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                 </div>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-[128px_1fr] gap-1 py-2.5 items-start">
-                <span className="text-[11px] font-black uppercase tracking-wide text-gray-500 pt-0.5">Gender / DOB</span>
+                <span className="text-[11px] font-black uppercase tracking-wide text-gray-500 pt-0.5">{tr("Gender / DOB")}</span>
                 <span className="font-bold text-gray-900">
                   {donorDetail.gender ?? "—"}
                   {donorDetail.birthDate ? ` · ${donorDetail.birthDate}` : ""}
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-[128px_1fr] gap-1 py-2.5 items-start">
-                <span className="text-[11px] font-black uppercase tracking-wide text-gray-500 pt-0.5">Weight</span>
+                <span className="text-[11px] font-black uppercase tracking-wide text-gray-500 pt-0.5">{tr("Weight")}</span>
                 <span className="font-bold text-gray-900">{donorDetail.weight ?? "—"}</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-[128px_1fr] gap-1 py-2.5 items-start">
-                <span className="text-[11px] font-black uppercase tracking-wide text-gray-500 pt-0.5">Area</span>
+                <span className="text-[11px] font-black uppercase tracking-wide text-gray-500 pt-0.5">{tr("Area")}</span>
                 <span className="font-bold text-gray-900">
                   {[donorDetail.village, donorDetail.city].filter(Boolean).join(", ") || "—"}
                   <br />
@@ -986,28 +864,28 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
               </div>
               {donorDetail.fullAddress ? (
                 <div className="grid grid-cols-1 sm:grid-cols-[128px_1fr] gap-1 py-2.5 items-start">
-                  <span className="text-[11px] font-black uppercase tracking-wide text-gray-500 pt-0.5">Full address</span>
+                  <span className="text-[11px] font-black uppercase tracking-wide text-gray-500 pt-0.5">{tr("Full address")}</span>
                   <span className="font-bold text-gray-900">{donorDetail.fullAddress}</span>
                 </div>
               ) : null}
               <div className="grid grid-cols-1 sm:grid-cols-[128px_1fr] gap-1 py-2.5 items-start">
-                <span className="text-[11px] font-black uppercase tracking-wide text-gray-500 pt-0.5">Donation rhythm</span>
+                <span className="text-[11px] font-black uppercase tracking-wide text-gray-500 pt-0.5">{tr("Donation rhythm")}</span>
                 <span className="font-bold text-gray-900">
-                  Last: {donorDetail.lastDonationDate || "—"}
+                  {tr("Last:") + " "}{donorDetail.lastDonationDate || "—"}
                   {donorDetail.intervalEligible === false && donorDetail.coolingOffUntil
-                    ? ` · Cool until ${donorDetail.coolingOffUntil}`
+                    ? tr(" · Cool until {0}", [donorDetail.coolingOffUntil])
                     : donorDetail.intervalEligible
-                      ? " · Interval OK"
+                      ? tr(" · Interval OK")
                       : ""}
-                  {donorDetail.isAvailable === false ? " · Flagged not available" : ""}
+                  {donorDetail.isAvailable === false ? tr(" · Flagged not available") : ""}
                 </span>
               </div>
             </div>
           ) : null}
           {!donorDetailLoading && donorDetail?.mobileNo && (
-            <DialogFooter className="flex-wrap gap-2 sm:justify-start pt-4">
+            <PanelDialogFooter className="flex-wrap gap-2 sm:justify-start pt-4">
               <Button variant="outline" className="rounded-xl" asChild>
-                <a href={`tel:${donorDetail.mobileNo}`}>Call</a>
+                <a href={`tel:${donorDetail.mobileNo}`}>{tr("Call")}</a>
               </Button>
               <Button className="rounded-xl bg-emerald-600 hover:bg-emerald-700" asChild>
                 <a
@@ -1020,9 +898,9 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                   WhatsApp
                 </a>
               </Button>
-            </DialogFooter>
+            </PanelDialogFooter>
           )}
-        </DialogContent>
+        </PanelDialogContent>
       </Dialog>
 
       <Dialog
@@ -1032,24 +910,22 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
           if (!o) resetWalkinForm();
         }}
       >
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto sm:rounded-2xl">
+        <PanelDialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-lg font-black pr-8">Walk-in donor</DialogTitle>
+            <DialogTitle className="text-lg font-black pr-8">{tr("Walk-in donor")}</DialogTitle>
             <DialogDescription className="text-left text-xs">
-              Address defaults to this branch; search India (same state) if the donor lives elsewhere. Saves donor in chosen district.
-              <span className="font-semibold text-gray-900"> If you fill email:</span> matching login → donor is linked + email notice;
-              new email → BloodJunction <span className="font-semibold">User</span> is created, random password sent by email (change after
-              login). No email → donor only, no login. Same blood group as the unit bag. Then <span className="font-semibold">Add unit</span>.
+              {tr("Address defaults to this branch; search India (same state) if the donor lives elsewhere. Saves donor in chosen district.")}
+              <span className="font-semibold text-gray-900">{" " + tr("If you fill email:")}</span>{" " + tr("matching login → donor is linked + email notice; new email → BloodJunction") + " "}<span className="font-semibold">{tr("User")}</span>{" " + tr("is created, random password sent by email (change after login). No email → donor only, no login. Same blood group as the unit bag. Then") + " "}<span className="font-semibold">{tr("Add unit")}</span>.
             </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-sm">
             <div className="sm:col-span-2 flex flex-col gap-1">
               <label htmlFor="walkin-full" className="text-[11px] font-black text-gray-600">
-                Full name
+                {tr("Full name")}
               </label>
               <input
                 id="walkin-full"
-                aria-label="Walk-in full name"
+                aria-label={tr("Walk-in full name")}
                 className="h-10 rounded-xl border border-gray-200 px-3 font-bold text-gray-800"
                 value={walkinFullName}
                 onChange={(e) => setWalkinFullName(e.target.value)}
@@ -1057,14 +933,14 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor="walkin-mobile" className="text-[11px] font-black text-gray-600">
-                Mobile <span className="font-bold text-red-600">*</span>
+                {tr("Mobile") + " "}<span className="font-bold text-red-600">*</span>
               </label>
               <input
                 id="walkin-mobile"
-                aria-label="Walk-in mobile"
+                aria-label={tr("Walk-in mobile")}
                 required
                 autoComplete="tel"
-                placeholder="10-digit number"
+                placeholder={tr("10-digit number")}
                 className="h-10 rounded-xl border border-gray-200 px-3 font-bold text-gray-800"
                 value={walkinMobile}
                 onChange={(e) => setWalkinMobile(e.target.value)}
@@ -1073,12 +949,12 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
             </div>
             <div className="flex flex-col gap-1 sm:col-span-2">
               <label htmlFor="walkin-email" className="text-[11px] font-black text-gray-600">
-                Email (optional · enables app account)
+                {tr("Email (optional · enables app account)")}
               </label>
               <input
                 id="walkin-email"
                 type="email"
-                aria-label="Walk-in email for account link or create"
+                aria-label={tr("Walk-in email for account link or create")}
                 className="h-10 rounded-xl border border-gray-200 px-3 font-bold text-gray-800"
                 value={walkinEmail}
                 onChange={(e) => setWalkinEmail(e.target.value)}
@@ -1086,11 +962,11 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor="walkin-bg" className="text-[11px] font-black text-gray-600">
-                Blood group
+                {tr("Blood group")}
               </label>
               <select
                 id="walkin-bg"
-                aria-label="Walk-in blood group"
+                aria-label={tr("Walk-in blood group")}
                 className="h-10 rounded-xl border border-gray-200 px-3 font-bold text-gray-800"
                 value={walkinBloodGroup}
                 onChange={(e) => setWalkinBloodGroup(e.target.value)}
@@ -1104,29 +980,29 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor="walkin-gender" className="text-[11px] font-black text-gray-600">
-                Gender
+                {tr("Gender")}
               </label>
               <select
                 id="walkin-gender"
-                aria-label="Walk-in gender"
+                aria-label={tr("Walk-in gender")}
                 className="h-10 rounded-xl border border-gray-200 px-3 font-bold text-gray-800"
                 value={walkinGender}
                 onChange={(e) => setWalkinGender(e.target.value)}
               >
-                <option value="">Choose</option>
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-                <option value="Other">Other</option>
+                <option value="">{tr("Choose")}</option>
+                <option value="Male">{tr("Male")}</option>
+                <option value="Female">{tr("Female")}</option>
+                <option value="Other">{tr("Other")}</option>
               </select>
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor="walkin-dob" className="text-[11px] font-black text-gray-600">
-                Birth date
+                {tr("Birth date")}
               </label>
               <input
                 id="walkin-dob"
                 type="date"
-                aria-label="Walk-in birth date"
+                aria-label={tr("Walk-in birth date")}
                 className="h-10 rounded-xl border border-gray-200 px-3 font-bold text-gray-800"
                 value={walkinBirthDate}
                 onChange={(e) => setWalkinBirthDate(e.target.value)}
@@ -1134,11 +1010,11 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor="walkin-weight" className="text-[11px] font-black text-gray-600">
-                Weight (e.g. 65 kg)
+                {tr("Weight (e.g. 65 kg)")}
               </label>
               <input
                 id="walkin-weight"
-                aria-label="Walk-in weight"
+                aria-label={tr("Walk-in weight")}
                 className="h-10 rounded-xl border border-gray-200 px-3 font-bold text-gray-800"
                 placeholder="65"
                 value={walkinWeight}
@@ -1150,7 +1026,7 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label className="text-gray-900 font-black text-[11px] uppercase tracking-wide flex items-center gap-2">
                   <MapPin className="h-4 w-4 text-blue-700" />
-                  Donor address (search or branch default)
+                  {tr("Donor address (search or branch default)")}
                 </Label>
                 {activeBank ? (
                   <Button
@@ -1162,15 +1038,15 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                       setWalkinLocNonce((n) => n + 1);
                     }}
                   >
-                    Use branch defaults
+                    {tr("Use branch defaults")}
                   </Button>
                 ) : null}
               </div>
               {activeBank ? (
-                <LocationSelector
+                <LocationSelector panel
                   key={`walkin-loc-${walkinLocNonce}`}
                   defaultAddress={[activeBank.city, activeBank.district, activeBank.state, "India"].filter(Boolean).join(", ")}
-                  placeholder="Search village, town, district…"
+                  placeholder={tr("Search village, town, district…")}
                   onLocationSelect={(data) =>
                     setWalkinLoc({
                       state: data.state || "",
@@ -1186,20 +1062,19 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                 />
               ) : null}
               <p className="text-[11px] text-blue-900 font-semibold flex items-start gap-2">
-                <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /> Same workflow as donate-blood forms. Selected state must match this branch
-                ({activeBank?.state}); district/city can change.
+                <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />{" " + tr("Same workflow as donate-blood forms. Selected state must match this branch (")}{activeBank?.state}{tr("); district/city can change.")}
               </p>
               <div className="bg-white rounded-xl border border-gray-100 p-3 grid grid-cols-2 md:grid-cols-4 gap-2 text-[11px]">
                 <div>
-                  <p className="font-black uppercase text-gray-400">State</p>
+                  <p className="font-black uppercase text-gray-400">{tr("State")}</p>
                   <p className="font-bold text-gray-900 truncate">{walkinLoc.state || "—"}</p>
                 </div>
                 <div>
-                  <p className="font-black uppercase text-gray-400">District</p>
+                  <p className="font-black uppercase text-gray-400">{tr("District")}</p>
                   <p className="font-bold text-gray-900 truncate">{walkinLoc.district || "—"}</p>
                 </div>
                 <div>
-                  <p className="font-black uppercase text-gray-400">City</p>
+                  <p className="font-black uppercase text-gray-400">{tr("City")}</p>
                   <p className="font-bold text-gray-900 truncate">{walkinLoc.city || "—"}</p>
                 </div>
                 <div>
@@ -1208,14 +1083,14 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                 </div>
                 <div className="col-span-2 md:col-span-4">
                   <label htmlFor="walkin-village" className="font-black uppercase text-gray-400">
-                    Area / village
+                    {tr("Area / village")}
                   </label>
                   <input
                     id="walkin-village"
                     type="text"
-                    aria-label="Donor area or village"
+                    aria-label={tr("Donor area or village")}
                     className="mt-1 w-full max-w-md h-8 rounded-lg border border-gray-200 bg-white px-2 text-[12px] font-bold text-gray-900 placeholder:font-semibold placeholder:text-gray-400"
-                    placeholder="Refine area (optional)"
+                    placeholder={tr("Refine area (optional)")}
                     value={walkinLoc.village}
                     onChange={(e) =>
                       setWalkinLoc((prev) => ({ ...prev, village: e.target.value }))
@@ -1225,7 +1100,7 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
               </div>
             </div>
           </div>
-          <DialogFooter className="flex-wrap gap-2 sm:justify-end pt-4">
+          <PanelDialogFooter className="flex-wrap gap-2 sm:justify-end pt-4">
             <Button
               type="button"
               variant="outline"
@@ -1235,7 +1110,7 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                 resetWalkinForm();
               }}
             >
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button
               type="button"
@@ -1243,10 +1118,10 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
               disabled={walkinSubmitting}
               onClick={() => submitWalkInDonor()}
             >
-              {walkinSubmitting ? "Saving…" : "Save & link donor"}
+              {walkinSubmitting ? tr("Saving…") : tr("Save & link donor")}
             </Button>
-          </DialogFooter>
-        </DialogContent>
+          </PanelDialogFooter>
+        </PanelDialogContent>
       </Dialog>
 
       <Dialog
@@ -1259,72 +1134,72 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
           }
         }}
       >
-        <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto sm:rounded-2xl gap-0 p-4 sm:p-6">
+        <PanelDialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle className="text-lg font-black pr-8">Camp drive — collect &amp; advance</DialogTitle>
+            <DialogTitle className="text-lg font-black pr-8">{tr("Camp drive — collect & advance")}</DialogTitle>
             <DialogDescription className="text-left text-xs space-y-2 pt-1">
               {campDriveCamp ? (
                 <>
                   <p className="font-black text-gray-900 text-sm">{campDriveCamp.title}</p>
                   <p className="text-gray-600">
-                    {campDriveCamp.startAt ? new Date(campDriveCamp.startAt).toLocaleString() : "—"} · Status:{" "}
-                    <span className="font-bold">{campDriveCamp.status}</span>
+                    {campDriveCamp.startAt ? new Date(campDriveCamp.startAt).toLocaleString(locale) : "—"}{" " + tr("· Status:")}{" "}
+                    <span className="font-bold">{tr(campDriveCamp.status)}</span>
                   </p>
                   <p className="text-gray-700">{campDriveCamp.address || `${campDriveCamp.city}, ${campDriveCamp.district}`}</p>
                 </>
               ) : null}
               <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-950 leading-snug">
-                New bags are saved as <strong>Collected</strong>. Branch <strong>stock counts</strong> only change when you mark{" "}
-                <strong>Available</strong> (after Testing). Continue the same pathway as branch units — just scoped to this drive.
+                {tr("New bags are saved as") + " "}<strong>{tr("Collected")}</strong>{tr(". Branch") + " "}<strong>{tr("stock counts")}</strong>{" " + tr("only change when you mark")}{" "}
+                <strong>{tr("Available")}</strong>{" " + tr("(after Testing). Continue the same pathway as branch units — just scoped to this drive.")}
               </div>
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-5 mt-5">
             <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4 space-y-4">
-              <p className="text-sm font-black text-gray-900">Collect bag at drive</p>
+              <p className="text-sm font-black text-gray-900">{tr("Collect bag at drive")}</p>
 
-              <PanelStepSection step={1} title="Donor" required className="bg-white">
+              <PanelStepSection step={1} title={tr("Donor")} required className="bg-white">
                 <div className="flex flex-wrap gap-2 items-end">
                   <div className="flex flex-col gap-1 flex-1 w-full sm:w-auto ">
                     <label htmlFor="campdesk-donor-q" className="text-[10px] font-black text-gray-500">
-                      Search
+                      {tr("Search")}
                     </label>
                     <input
                       id="campdesk-donor-q"
                       className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm font-bold text-gray-800"
                       value={campDeskDonorQuery}
                       onChange={(e) => setCampDeskDonorQuery(e.target.value)}
-                      placeholder="Name, mobile, email…"
+                      placeholder={tr("Name, mobile, email…")}
                       autoComplete="off"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="text-[10px] font-black text-gray-500">Pool</label>
+                    <label className="text-[10px] font-black text-gray-500">{tr("Pool")}</label>
                     <select
-                      aria-label="Camp drive donor pool filter"
+                      aria-label={tr("Camp drive donor pool filter")}
                       className="h-10 w-full sm:w-auto rounded-xl border border-gray-200 px-3 text-xs font-black text-gray-800"
                       value={campDeskPool}
                       onChange={(e) => setCampDeskPool(e.target.value as "all" | "ready" | "soon")}
                     >
                       {UNIT_DONOR_POOL.map((o) => (
                         <option key={`cd-${o.value}`} value={o.value}>
-                          {o.label}
+                          {tr(o.label)}
                         </option>
                       ))}
                     </select>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="text-[10px] font-black text-gray-500">Radius</label>
+                    <label className="text-[10px] font-black text-gray-500">{tr("Radius")}</label>
                     <select
-                      aria-label="Camp drive donor search radius"
+                      aria-label={tr("Camp drive donor search radius")}
                       className="h-10 w-full sm:w-auto rounded-xl border border-gray-200 px-3 text-xs font-black text-gray-800"
                       value={campDeskKm}
                       onChange={(e) => setCampDeskKm(e.target.value)}
                     >
                       {RADIUS_OPTIONS.map((o) => (
                         <option key={`cdr-${o.value || "none"}`} value={o.value}>
-                          {o.label}
+                          {tr(o.label)}
                         </option>
                       ))}
                     </select>
@@ -1335,10 +1210,10 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                     className="rounded-xl h-10 text-[11px] font-black whitespace-nowrap"
                     onClick={openWalkinDialog}
                   >
-                    Walk‑in
+                    {tr("Walk‑in")}
                   </Button>
                 </div>
-                {campDeskDonorLoading ? <p className="text-[11px] text-gray-500">Searching…</p> : null}
+                {campDeskDonorLoading ? <p className="text-[11px] text-gray-500">{tr("Searching…")}</p> : null}
                 {campDeskDonorSuggestions.length > 0 ? (
                   <ul className="max-h-32 overflow-y-auto rounded-lg border border-gray-100 divide-y text-xs bg-white">
                     {campDeskDonorSuggestions.map((d: any) => (
@@ -1366,30 +1241,30 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                     ))}
                   </ul>
                 ) : campDeskDonorDebounced.length >= 2 && !campDeskDonorLoading ? (
-                  <p className="text-[11px] text-gray-500">No registry matches.</p>
+                  <p className="text-[11px] text-gray-500">{tr("No registry matches.")}</p>
                 ) : null}
                 {campDeskDonorPick ? (
                   <div className="flex flex-wrap gap-2 items-center text-[11px] font-bold">
-                    Linked:{" "}
+                    {tr("Linked:")}{" "}
                     <button type="button" className="text-primary underline underline-offset-2" onClick={() => openDonorDetail(campDeskDonorPick.id)}>
                       {campDeskDonorPick.fullName}
                     </button>
                     <Button type="button" variant="outline" size="sm" className="h-7 text-[11px]" onClick={() => setCampDeskDonorPick(null)}>
-                      Clear
+                      {tr("Clear")}
                     </Button>
                   </div>
                 ) : null}
               </PanelStepSection>
 
-              <PanelStepSection step={2} title="Bag details" disabled={!campDeskDonorPick} className="bg-white">
+              <PanelStepSection step={2} title={tr("Bag details")} disabled={!campDeskDonorPick} className="bg-white">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-end">
                   <div className="flex flex-col gap-1">
                     <label htmlFor="campdesk-bg" className="text-[11px] font-black text-gray-600">
-                      Group
+                      {tr("Group")}
                     </label>
                     <select
                       id="campdesk-bg"
-                      aria-label="Drive unit blood group"
+                      aria-label={tr("Drive unit blood group")}
                       className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                       value={campDeskBloodGroup}
                       onChange={(e) => setCampDeskBloodGroup(e.target.value)}
@@ -1404,20 +1279,20 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                   </div>
                   <div className="flex flex-col gap-1">
                     <label htmlFor="campdesk-barcode" className="text-[11px] font-black text-gray-600">
-                      Barcode
+                      {tr("Barcode")}
                     </label>
                     <input
                       id="campdesk-barcode"
                       className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
                       value={campDeskBarcode}
                       onChange={(e) => setCampDeskBarcode(e.target.value)}
-                      placeholder="optional"
+                      placeholder={tr("optional")}
                       disabled={!campDeskDonorPick}
                     />
                   </div>
                   <div className="flex flex-col gap-1">
                     <label htmlFor="campdesk-expiry" className="text-[11px] font-black text-gray-600">
-                      Expiry
+                      {tr("Expiry")}
                     </label>
                     <input
                       id="campdesk-expiry"
@@ -1435,15 +1310,15 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                   disabled={!campDeskDonorPick}
                   onClick={() => addCampDeskUnit()}
                 >
-                  Add collected bag
+                  {tr("Add collected bag")}
                 </Button>
               </PanelStepSection>
             </div>
 
             <div>
               <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                <p className="text-[11px] font-black uppercase text-gray-600">Drive units &amp; next steps</p>
-                {campDriveUnitsLoading ? <span className="text-[11px] text-gray-500">Loading…</span> : null}
+                <p className="text-[11px] font-black uppercase text-gray-600">{tr("Drive units & next steps")}</p>
+                {campDriveUnitsLoading ? <span className="text-[11px] text-gray-500">{tr("Loading…")}</span> : null}
               </div>
               <p className="text-xs text-gray-600 mb-3">
                 {(() => {
@@ -1461,7 +1336,7 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
 
               <div className="max-h-[min(48vh,480px)] overflow-y-auto space-y-3">
                 {!campDriveUnitsLoading && campDriveUnits.length === 0 ? (
-                  <p className="text-sm text-gray-500">Collect the first bag with the form above.</p>
+                  <p className="text-sm text-gray-500">{tr("Collect the first bag with the form above.")}</p>
                 ) : (
                   campDriveUnits.map((u: any) => {
                     const theme = unitCardTheme(u.status);
@@ -1475,12 +1350,12 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                               " "
                             )}
                             >
-                              {u.status}
+                              {tr(u.status)}
                             </span>
                           </p>
                           {(u.donorName || u.donorId) && (
                             <p className="text-[12px] text-gray-700 mt-0.5">
-                              Donor:{" "}
+                              {tr("Donor:")}{" "}
                               {u.donorId ? (
                                 <button
                                   type="button"
@@ -1495,9 +1370,20 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                             </p>
                           )}
                           <p className="text-[11px] text-gray-500 mt-0.5">
-                            Barcode: {u.barcode || "—"} · Collected:{" "}
-                            {u.collectedAt ? new Date(u.collectedAt).toLocaleString() : "—"}
+                            {tr("Barcode:") + " "}{u.barcode || "—"}{" " + tr("· Collected:")}{" "}
+                            {u.collectedAt ? new Date(u.collectedAt).toLocaleString(locale) : "—"}
                           </p>
+                          {u.updatedByUser?.fullName && (
+                            <p className="mt-1 text-xs text-slate-600">{tr("Updated by") + " "}{u.updatedByUser.fullName} · {new Date(u.updatedAt).toLocaleString(locale)}</p>
+                          )}
+                          {u.status !== "ISSUED" && u.status !== "DISCARDED" && (
+                            <UnitReleaseDetails
+                              key={u.updatedAt}
+                              testStatus={u.testStatus}
+                              expiryDate={u.expiryDate}
+                              onSave={(details) => bumpDriveUnitStatus(u.id, u.status, details)}
+                            />
+                          )}
                         </div>
                         <div className="flex flex-col gap-1.5 shrink-0 w-full sm:w-auto ">
                           {(isKnownBloodUnitStatus(u.status)
@@ -1516,7 +1402,7 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                           ))}
                           {isKnownBloodUnitStatus(u.status) &&
                             ALLOWED_NEXT_BLOOD_UNIT_STATUSES[u.status as BloodUnitLifecycleStatus].length === 0 && (
-                              <p className="text-[10px] font-bold text-gray-500 px-1">Final status.</p>
+                              <p className="text-[10px] font-bold text-gray-500 px-1">{tr("Final status.")}</p>
                             )}
                         </div>
                       </div>
@@ -1527,12 +1413,12 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:justify-end border-t pt-4 mt-4">
+          <PanelDialogFooter className="gap-2 sm:justify-end border-t pt-4 mt-4">
             <Button type="button" variant="outline" className="rounded-xl" onClick={() => setCampDriveOpen(false)}>
-              Close workspace
+              {tr("Close workspace")}
             </Button>
-          </DialogFooter>
-        </DialogContent>
+          </PanelDialogFooter>
+        </PanelDialogContent>
       </Dialog>
 
       <Dialog
@@ -1542,21 +1428,21 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
           if (!o) setCampEditSaving(false);
         }}
       >
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto sm:rounded-2xl">
+        <PanelDialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-lg font-black pr-8">Edit camp</DialogTitle>
+            <DialogTitle className="text-lg font-black pr-8">{tr("Edit camp")}</DialogTitle>
             <DialogDescription className="text-left text-xs">
-              Change timings, venue line, or notes. Leave end empty to clear an end time. Clear description to remove it.
+              {tr("Change timings, venue line, or notes. Leave end empty to clear an end time. Clear description to remove it.")}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3 pt-2">
             <div className="flex flex-col gap-1">
               <label htmlFor="camp-edit-title" className="text-[11px] font-black text-gray-600">
-                Title
+                {tr("Title")}
               </label>
               <input
                 id="camp-edit-title"
-                aria-label="Edit camp title"
+                aria-label={tr("Edit camp title")}
                 className="h-10 rounded-xl border border-gray-200 px-3 text-sm font-bold text-gray-800"
                 value={campEditTitle}
                 onChange={(e) => setCampEditTitle(e.target.value)}
@@ -1565,11 +1451,11 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="flex flex-col gap-1">
                 <label htmlFor="camp-edit-start" className="text-[11px] font-black text-gray-600">
-                  Start
+                  {tr("Start")}
                 </label>
                 <input
                   id="camp-edit-start"
-                  aria-label="Edit camp start"
+                  aria-label={tr("Edit camp start")}
                   type="datetime-local"
                   className="h-10 rounded-xl border border-gray-200 px-3 text-sm font-bold text-gray-800"
                   value={campEditStartAt}
@@ -1578,11 +1464,11 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
               </div>
               <div className="flex flex-col gap-1">
                 <label htmlFor="camp-edit-end" className="text-[11px] font-black text-gray-600">
-                  End (optional)
+                  {tr("End (optional)")}
                 </label>
                 <input
                   id="camp-edit-end"
-                  aria-label="Edit camp end"
+                  aria-label={tr("Edit camp end")}
                   type="datetime-local"
                   className="h-10 rounded-xl border border-gray-200 px-3 text-sm font-bold text-gray-800"
                   value={campEditEndAt}
@@ -1594,7 +1480,7 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label className="text-gray-900 font-black text-[11px] uppercase tracking-wide flex items-center gap-2">
                   <MapPin className="h-4 w-4 text-teal-700" />
-                  Camp venue (search)
+                  {tr("Camp venue (search)")}
                 </Label>
                 {activeBank ? (
                   <Button
@@ -1606,14 +1492,14 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                       setCampEditLocNonce((n) => n + 1);
                     }}
                   >
-                    Use branch defaults
+                    {tr("Use branch defaults")}
                   </Button>
                 ) : null}
               </div>
-              <LocationSelector
+              <LocationSelector panel
                 key={`camp-edit-loc-${campEditLocNonce}-${campEditId}`}
                 defaultAddress={[campEditLoc.city, campEditLoc.district, campEditLoc.state, "India"].filter(Boolean).join(", ")}
-                placeholder="Search area, landmark, PIN…"
+                placeholder={tr("Search area, landmark, PIN…")}
                 onLocationSelect={(data) =>
                   setCampEditLoc({
                     state: data.state || "",
@@ -1629,15 +1515,15 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
               />
               <div className="bg-white rounded-xl border border-gray-100 p-3 grid grid-cols-2 md:grid-cols-4 gap-2 text-[11px]">
                 <div>
-                  <p className="font-black uppercase text-gray-400">State</p>
+                  <p className="font-black uppercase text-gray-400">{tr("State")}</p>
                   <p className="font-bold text-gray-900 truncate">{campEditLoc.state || "—"}</p>
                 </div>
                 <div>
-                  <p className="font-black uppercase text-gray-400">District</p>
+                  <p className="font-black uppercase text-gray-400">{tr("District")}</p>
                   <p className="font-bold text-gray-900 truncate">{campEditLoc.district || "—"}</p>
                 </div>
                 <div>
-                  <p className="font-black uppercase text-gray-400">City</p>
+                  <p className="font-black uppercase text-gray-400">{tr("City")}</p>
                   <p className="font-bold text-gray-900 truncate">{campEditLoc.city || "—"}</p>
                 </div>
                 <div>
@@ -1646,14 +1532,14 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                 </div>
                 <div className="col-span-2 md:col-span-4">
                   <label htmlFor="camp-edit-village" className="font-black uppercase text-gray-400">
-                    Landmark / area (optional)
+                    {tr("Landmark / area (optional)")}
                   </label>
                   <input
                     id="camp-edit-village"
                     type="text"
-                    aria-label="Edit camp landmark"
+                    aria-label={tr("Edit camp landmark")}
                     className="mt-1 w-full max-w-md h-8 rounded-lg border border-gray-200 bg-white px-2 text-[12px] font-bold text-gray-900"
-                    placeholder="e.g. hall name, sector"
+                    placeholder={tr("e.g. hall name, sector")}
                     value={campEditLoc.village}
                     onChange={(e) =>
                       setCampEditLoc((prev) => ({ ...prev, village: e.target.value }))
@@ -1663,14 +1549,13 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
               </div>
             </div>
             <div className="rounded-xl border border-gray-200 bg-white p-3">
-              <p className="text-[11px] font-black text-gray-600 mb-0.5">Assign staff (optional)</p>
+              <p className="text-[11px] font-black text-gray-600 mb-0.5">{tr("Assign staff (optional)")}</p>
               <p className="text-[10px] text-gray-500 mb-2 leading-snug">
-                Notifications + email when assigned or when time/venue/title/contact/status changes (not banner-only edits).
+                {tr("Notifications + email when assigned or when time/venue/title/contact/status changes (not banner-only edits).")}
               </p>
               {campAssignableStaff.length === 0 ? (
                 <p className="text-xs text-gray-500 leading-snug">
-                  Assignees list loads from your organization (Settings → staff). Solo branches still include the registering user when
-                  available.
+                  {tr("Assignees list loads from your organization (Settings → staff). Solo branches still include the registering user when available.")}
                 </p>
               ) : (
                 <div className="flex flex-wrap gap-x-5 gap-y-2.5 max-h-[9rem] overflow-y-auto">
@@ -1693,20 +1578,20 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(9.5rem,30%)] sm:gap-4 sm:items-start">
               <div className="flex flex-col gap-1 min-w-0">
                 <label htmlFor="camp-edit-desc" className="text-[11px] font-black text-gray-600">
-                  Description
+                  {tr("Description")}
                 </label>
                 <textarea
                   id="camp-edit-desc"
-                  aria-label="Edit camp description"
+                  aria-label={tr("Edit camp description")}
                   rows={4}
                   className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-800 resize-y min-h-[5rem]"
                   value={campEditDescription}
                   onChange={(e) => setCampEditDescription(e.target.value)}
-                  placeholder="Optional notes…"
+                  placeholder={tr("Optional notes…")}
                 />
               </div>
               <div className="flex flex-col gap-2 min-w-0">
-                <span className="text-[11px] font-black text-gray-600">Banner (optional)</span>
+                <span className="text-[11px] font-black text-gray-600">{tr("Banner (optional)")}</span>
                 {campEditBannerImageUrl ? (
                   <div className="relative w-full h-24 sm:h-[5.5rem] rounded-xl border border-gray-200 overflow-hidden bg-gray-100 shrink-0">
                     <img
@@ -1716,7 +1601,7 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
                     />
                     <button
                       type="button"
-                      aria-label="Remove banner image"
+                      aria-label={tr("Remove banner image")}
                       className="absolute top-1 right-1 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-black/50 text-white shadow-sm backdrop-blur-[2px] hover:bg-black/65 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white"
                       onClick={() => setCampEditBannerImageUrl("")}
                     >
@@ -1729,7 +1614,7 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
               </div>
             </div>
           </div>
-          <DialogFooter className="flex-wrap gap-2 sm:justify-end pt-4">
+          <PanelDialogFooter className="flex-wrap gap-2 sm:justify-end pt-4">
             <Button
               type="button"
               variant="outline"
@@ -1737,7 +1622,7 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
               disabled={campEditSaving}
               onClick={() => setCampEditOpen(false)}
             >
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button
               type="button"
@@ -1745,12 +1630,11 @@ function BloodBankPanelLayoutBody({ panel }: { panel: BloodBankPanelContextValue
               disabled={campEditSaving}
               onClick={() => saveCampEdit()}
             >
-              {campEditSaving ? "Saving…" : "Save changes"}
+              {campEditSaving ? tr("Saving…") : tr("Save changes")}
             </Button>
-          </DialogFooter>
-        </DialogContent>
+          </PanelDialogFooter>
+        </PanelDialogContent>
       </Dialog>
-      </div>
     </div>
   );
 }

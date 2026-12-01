@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
-import Navbar from "@/components/custom/Navbar";
+import { SiteHeader, SiteFooter } from "@/components/custom/SiteChrome";
 import { Toast } from "@/components/ui/toast";
 import { Toaster } from "@/components/ui/toaster";
-import Footer from "@/components/custom/Footer";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -94,10 +93,10 @@ export default function RootLayout({
         <NextSSRPlugin routerConfig={extractRouterConfig(ourFileRouter)} />
         <PwaRegistrar />
         <LanguageProvider>
-          <Navbar />
+          <SiteHeader />
           <Toaster />
           {children}
-          <Footer />
+          <SiteFooter />
         </LanguageProvider>
       </body>
     </html>

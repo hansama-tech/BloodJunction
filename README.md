@@ -2,6 +2,8 @@
 
 A full-stack blood donation platform connecting donors, recipients, and blood banks across India.
 
+See the [BloodJunction Platform Reference](docs/PLATFORM.md) for end-to-end workflows, roles, marketing copy, and technical details.
+
 ## ✨ Features
 
 - **Donor Registration** — Register as a blood donor with location & blood group
